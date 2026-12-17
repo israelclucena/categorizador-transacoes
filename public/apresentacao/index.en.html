@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transaction Categorizer — categorize your bank statement automatically</title>
+<meta name="description" content="Imports a CSV bank statement, auto-suggests a category per transaction and learns from your corrections — 100% in the browser, no backend.">
+<link rel="stylesheet" href="apresentacao.css">
+</head>
+<body class="site">
+<header class="cabecalho">
+  <span class="cabecalho__marca">Transaction Categorizer</span>
+  <nav class="cabecalho__idiomas" aria-label="Language">
+    <a href="index.html" class="idioma">PT</a>
+    <a href="index.en.html" class="idioma idioma--ativo">EN</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Categorize your bank statement in minutes, nothing ever leaves your browser</h1>
+    <p class="hero__tagline">Imports a CSV bank statement, automatically suggests a category for
+      each transaction and learns from your manual corrections — everything stays saved only in
+      your browser, no backend and no account.</p>
+    <a class="botao-cta" href="../index.html">Open local demo</a>
+  </section>
+
+  <section class="passos" aria-label="How it works">
+    <h2>How it works</h2>
+    <ol class="passos__lista">
+      <li class="passo">
+        <span class="passo__numero">1</span>
+        <h3 class="passo__titulo">Import</h3>
+        <p class="passo__texto">Upload a CSV with date, description and amount — or use the sample
+          CSV to try it without uploading anything of yours.</p>
+      </li>
+      <li class="passo">
+        <span class="passo__numero">2</span>
+        <h3 class="passo__titulo">Correct</h3>
+        <p class="passo__texto">Every transaction already comes with a suggested category;
+          correcting one becomes a learned rule, taking priority the next time the same
+          description shows up.</p>
+      </li>
+      <li class="passo">
+        <span class="passo__numero">3</span>
+        <h3 class="passo__titulo">Export</h3>
+        <p class="passo__texto">Download the categorized statement as CSV, ready to open in any
+          spreadsheet.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="demo" aria-label="Demo screenshot">
+    <h2>See it in action</h2>
+    <figure class="demo__captura">
+      <img src="screenshot-demo.png" width="1440" height="900" loading="lazy"
+        alt="Transaction Categorizer desktop screen, showing a transaction with the category corrected by the user">
+      <figcaption>Real demo capture: a corrected transaction becomes a rule, visible in the rules
+        panel.</figcaption>
+    </figure>
+    <a class="botao-cta botao-cta--secundario" href="../index.html">Open local demo</a>
+  </section>
+</main>
+
+<footer class="rodape">
+  <p>100% client-side: no data ever leaves your browser. <a href="../index.html">Open local
+    demo</a> · Portfolio project, built with Angular + ng-m3.</p>
+</footer>
+</body>
+</html>

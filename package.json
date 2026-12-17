@@ -1,0 +1,50 @@
+{
+  "name": "categorizador-transacoes",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "lint": "eslint .",
+    "verificar": "npm run lint && npm test && npm run build && npm run evals",
+    "evals": "node scripts/run-evals.mjs",
+    "verificar:ci": "npm run lint && npm test && npm run build",
+    "screenshots": "node scripts/capture-screenshots.mjs",
+    "screenshots:fluxo": "node scripts/capture-fluxo-completo.mjs",
+    "e2e": "node scripts/e2e-fluxo-completo.mjs",
+    "demo": "node scripts/serve-dist.mjs",
+    "demo:smoke": "node scripts/smoke-demo.mjs",
+    "build:pages": "node scripts/build-pages.mjs"
+  },
+  "private": true,
+  "packageManager": "npm@10.9.9",
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "@israelclucena/core": "file:vendor/israelclucena-core-1.0.1.tgz",
+    "@material/web": "^2.5.0",
+    "leaflet": "^1.9.4",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.1",
+    "@angular/cli": "^22.3.1",
+    "@angular/compiler-cli": "^22.3.0",
+    "angular-eslint": "^22.8.0",
+    "axe-core": "^4.14.1",
+    "eslint": "^9.39.5",
+    "jsdom": "^31.0.0",
+    "playwright": "1.56.1",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.0.0"
+  }
+}

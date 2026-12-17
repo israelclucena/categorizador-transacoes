@@ -1,0 +1,11 @@
+/* You can add global styles to this file, and also import other style files */
+
+/* Alvo de toque >=44px (nng-c15, ux-review): os botoes "sm" do painel de
+   regras (setas subir/descer, remover) vem do @israelclucena/core a 32px
+   de altura real (md-outlined-button.iu-btn--sm). A var CSS que o
+   componente consome so pode ser sobrescrita a partir de um stylesheet
+   global (sem o escopo _ngcontent do Angular) -- por isso vive aqui, e
+   nao em app.css. */
+.regra-acoes md-outlined-button.iu-btn--sm {
+  --md-outlined-button-container-height: 44px !important;
+}

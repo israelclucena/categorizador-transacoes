@@ -1,0 +1,186 @@
+/* Página de apresentação estática do Categorizador de Transações.
+   Composição própria (não reaproveita o layout do app em src/app/app.css),
+   mas herda os mesmos tokens de cor M3 da marca para manter consistência
+   visual com a demo real. */
+
+:root {
+  --cor-primaria: #3a5ba0;
+  --cor-sobre-primaria: #ffffff;
+  --cor-superficie: #fdf8ff;
+  --cor-superficie-alt: #f1ecf4;
+  --cor-texto: #1b1b1f;
+  --cor-texto-variante: #46464f;
+  --cor-contorno: #c9c5d0;
+  --raio-grande: 16px;
+  --raio-medio: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body.site {
+  margin: 0;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font-family: Roboto, 'Segoe UI', system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+.cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--cor-contorno);
+}
+
+.cabecalho__marca {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.cabecalho__idiomas {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.idioma {
+  color: var(--cor-texto-variante);
+  text-decoration: none;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--raio-medio);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.idioma--ativo {
+  background: var(--cor-superficie-alt);
+  color: var(--cor-texto);
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 1.25rem 3rem;
+}
+
+.hero {
+  padding: 2.5rem 0 2rem;
+  text-align: center;
+}
+
+.hero h1 {
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  margin: 0 0 0.75rem;
+}
+
+.hero__tagline {
+  color: var(--cor-texto-variante);
+  max-width: 640px;
+  margin: 0 auto 1.5rem;
+}
+
+.botao-cta {
+  display: inline-block;
+  background: var(--cor-primaria);
+  color: var(--cor-sobre-primaria);
+  text-decoration: none;
+  font-weight: 600;
+  padding: 0.7rem 1.4rem;
+  border-radius: var(--raio-medio);
+}
+
+.botao-cta--secundario {
+  background: transparent;
+  color: var(--cor-primaria);
+  border: 1px solid var(--cor-primaria);
+}
+
+.passos h2,
+.demo h2 {
+  font-size: 1.3rem;
+  text-align: center;
+  margin: 0 0 1.25rem;
+}
+
+.passos__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+.passo {
+  background: var(--cor-superficie-alt);
+  border-radius: var(--raio-grande);
+  padding: 1.25rem;
+}
+
+.passo__numero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--cor-primaria);
+  color: var(--cor-sobre-primaria);
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.passo__titulo {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.passo__texto {
+  margin: 0;
+  color: var(--cor-texto-variante);
+  font-size: 0.92rem;
+}
+
+.demo {
+  margin-top: 2.5rem;
+  text-align: center;
+}
+
+.demo__captura {
+  margin: 0 0 1.25rem;
+}
+
+.demo__captura img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--raio-grande);
+  border: 1px solid var(--cor-contorno);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+.demo__captura figcaption {
+  margin-top: 0.6rem;
+  color: var(--cor-texto-variante);
+  font-size: 0.85rem;
+}
+
+.rodape {
+  text-align: center;
+  padding: 1.5rem 1.25rem 2.5rem;
+  color: var(--cor-texto-variante);
+  font-size: 0.85rem;
+}
+
+.rodape a {
+  color: var(--cor-primaria);
+}
+
+@media (max-width: 640px) {
+  .passos__lista {
+    grid-template-columns: 1fr;
+  }
+}
