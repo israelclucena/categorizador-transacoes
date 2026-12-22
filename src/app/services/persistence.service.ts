@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { Transacao } from '../models/transaction';
 import { RegraCategorizacao } from '../models/rule';
 import { CategoriaItem } from '../models/category';
@@ -6,16 +6,29 @@ import { CategoriaItem } from '../models/category';
 const CHAVE_TRANSACOES = 'categorizador-transacoes:transacoes';
 const CHAVE_REGRAS = 'categorizador-transacoes:regras';
 const CHAVE_CATEGORIAS = 'categorizador-transacoes:categorias';
+const CHAVE_FILTRO_MES = 'categorizador-transacoes:filtro-mes';
+const CHAVE_METAS = 'categorizador-transacoes:metas';
+const TODAS_AS_CHAVES = [CHAVE_TRANSACOES, CHAVE_REGRAS, CHAVE_CATEGORIAS, CHAVE_FILTRO_MES, CHAVE_METAS];
+
+/** Versão do formato do envelope salvo. Dados gravados antes desta versão (array "cru",
+ * sem envelope) continuam lidos normalmente — ver `carregar()`. Só sobe quando o formato
+ * do envelope muda de um jeito que exige migração. */
+const VERSAO_ATUAL = 1;
 
 /**
  * Persistência local via localStorage — nenhum dado sai do navegador.
  * Qualquer falha de armazenamento (indisponível, cota excedida, JSON
  * corrompido, item com formato inesperado) é absorvida: o app segue
- * funcionando em memória, apenas sem persistir.
+ * funcionando em memória, apenas sem persistir. Cada falha absorvida fica
+ * disponível em `aviso()` para a UI avisar discretamente o usuário.
  */
 @Injectable({ providedIn: 'root' })
 export class PersistenceService {
+  private readonly _aviso = signal<string | null>(null);
   private readonly disponivel = this.verificarDisponibilidade();
+
+  /** Último aviso de armazenamento (dado ignorado, cota cheia etc.); null = nada a avisar agora. */
+  readonly aviso = this._aviso.asReadonly();
 
   get armazenamentoDisponivel(): boolean {
     return this.disponivel;
@@ -26,7 +39,11 @@ export class PersistenceService {
     if (!Array.isArray(bruto)) {
       return [];
     }
-    return bruto.filter(ehTransacaoValida);
+    const validas = bruto.filter(ehTransacaoValida);
+    if (validas.length !== bruto.length) {
+      this._aviso.set('Algumas transações salvas estavam com formato inválido e foram ignoradas.');
+    }
+    return validas;
   }
 
   salvarTransacoes(transacoes: Transacao[]): void {
@@ -38,7 +55,11 @@ export class PersistenceService {
     if (!Array.isArray(bruto)) {
       return [];
     }
-    return bruto.filter(ehRegraValida);
+    const validas = bruto.filter(ehRegraValida);
+    if (validas.length !== bruto.length) {
+      this._aviso.set('Algumas regras salvas estavam com formato inválido e foram ignoradas.');
+    }
+    return validas;
   }
 
   salvarRegras(regras: RegraCategorizacao[]): void {
@@ -50,50 +71,110 @@ export class PersistenceService {
     if (!Array.isArray(bruto)) {
       return [];
     }
-    return bruto.filter(ehCategoriaValida);
+    const validas = bruto.filter(ehCategoriaValida);
+    if (validas.length !== bruto.length) {
+      this._aviso.set('Algumas categorias salvas estavam com formato inválido e foram ignoradas.');
+    }
+    return validas;
   }
 
   salvarCategorias(categorias: CategoriaItem[]): void {
     this.salvar(CHAVE_CATEGORIAS, categorias);
   }
 
-  /** Apaga todos os dados persistidos (transações, regras e categorias personalizadas). */
+  /** Mês escolhido no filtro da tela principal ("aaaa-mm" ou "todos"); 'todos' se nunca foi salvo ou o valor é inválido. */
+  carregarFiltroMes(): string {
+    const bruto = this.carregar(CHAVE_FILTRO_MES);
+    return typeof bruto === 'string' && bruto.trim() !== '' ? bruto : 'todos';
+  }
+
+  salvarFiltroMes(mes: string): void {
+    this.salvar(CHAVE_FILTRO_MES, mes);
+  }
+
+  /** Metas mensais por categoria (nome da categoria -> valor). Entradas com formato inválido
+   * (valor não numérico, não finito ou <= 0) são descartadas -- meta é opcional, então um dado
+   * ruim vira "sem meta" nessa categoria em vez de quebrar a carga inteira. */
+  carregarMetas(): Record<string, number> {
+    const bruto = this.carregar(CHAVE_METAS);
+    if (bruto === null || typeof bruto !== 'object' || Array.isArray(bruto)) {
+      return {};
+    }
+    const entradas = Object.entries(bruto as Record<string, unknown>);
+    const validas = entradas.filter(
+      ([nome, valor]) => ehNomeCategoriaValido(nome) && typeof valor === 'number' && Number.isFinite(valor) && valor > 0,
+    ) as Array<[string, number]>;
+    if (validas.length !== entradas.length) {
+      this._aviso.set('Algumas metas salvas estavam com formato inválido e foram ignoradas.');
+    }
+    return Object.fromEntries(validas);
+  }
+
+  salvarMetas(metas: Record<string, number>): void {
+    this.salvar(CHAVE_METAS, metas);
+  }
+
+  /** Apaga todos os dados persistidos (transações, regras, categorias, filtro de mês e metas). */
   apagarTudo(): void {
     if (!this.disponivel) {
       return;
     }
     try {
-      localStorage.removeItem(CHAVE_TRANSACOES);
-      localStorage.removeItem(CHAVE_REGRAS);
-      localStorage.removeItem(CHAVE_CATEGORIAS);
+      for (const chave of TODAS_AS_CHAVES) {
+        localStorage.removeItem(chave);
+      }
     } catch {
       // armazenamento ficou indisponível entre a checagem inicial e agora: nada a fazer.
     }
   }
 
+  /** Lê e desembrulha uma chave salva. Aceita dois formatos: o atual, com envelope
+   * `{ versao, dados }`, e o legado (array ou string "crus", sem envelope) de antes
+   * desta versão existir — assim dados salvos por uma versão anterior do app continuam
+   * carregando normalmente em vez de serem tratados como corrompidos. */
   private carregar(chave: string): unknown {
     if (!this.disponivel) {
       return null;
     }
+    let bruto: string | null;
     try {
-      const bruto = localStorage.getItem(chave);
-      if (!bruto) {
-        return null;
-      }
-      return JSON.parse(bruto);
+      bruto = localStorage.getItem(chave);
     } catch {
       return null;
     }
+    if (!bruto) {
+      return null;
+    }
+    let interpretado: unknown;
+    try {
+      interpretado = JSON.parse(bruto);
+    } catch {
+      this._aviso.set('Dados salvos neste navegador ficaram corrompidos e foram ignorados.');
+      return null;
+    }
+    if (Array.isArray(interpretado) || typeof interpretado === 'string') {
+      return interpretado; // formato legado, sem envelope de versão
+    }
+    if (interpretado && typeof interpretado === 'object' && 'versao' in interpretado && 'dados' in interpretado) {
+      const envelope = interpretado as { versao: unknown; dados: unknown };
+      if (typeof envelope.versao === 'number' && envelope.versao <= VERSAO_ATUAL) {
+        return envelope.dados;
+      }
+      this._aviso.set('Dados salvos por uma versão mais nova do app foram ignorados.');
+      return null;
+    }
+    return null;
   }
 
   private salvar(chave: string, valor: unknown): void {
     if (!this.disponivel) {
+      this._aviso.set('Armazenamento deste navegador está indisponível — os dados não serão salvos ao fechar a aba.');
       return;
     }
     try {
-      localStorage.setItem(chave, JSON.stringify(valor));
+      localStorage.setItem(chave, JSON.stringify({ versao: VERSAO_ATUAL, dados: valor }));
     } catch {
-      // cota excedida ou storage bloqueado em tempo de escrita: segue só em memória.
+      this._aviso.set('Não foi possível salvar: armazenamento cheio ou bloqueado. Os dados seguem só nesta aba.');
     }
   }
 
@@ -104,6 +185,7 @@ export class PersistenceService {
       localStorage.removeItem(chaveTeste);
       return true;
     } catch {
+      this._aviso.set('Armazenamento deste navegador está indisponível (aba privada?) — os dados não serão salvos ao fechar a aba.');
       return false;
     }
   }

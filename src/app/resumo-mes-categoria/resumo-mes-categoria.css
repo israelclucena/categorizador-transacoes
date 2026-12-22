@@ -1,0 +1,143 @@
+:host {
+  display: contents;
+}
+
+.painel-resumo-mes-categoria {
+  margin-top: 1.25rem;
+}
+
+.resumo-mes-categoria-titulo {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem;
+}
+
+.resumo-mes-categoria-vazio {
+  color: var(--md-sys-color-on-surface-variant);
+  margin: 0;
+}
+
+.barras-resumo-mes-categoria {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.tabela-resumo-mes-categoria {
+  overflow-x: auto;
+  border-radius: var(--md-sys-shape-corner-medium);
+  border: 1px solid var(--md-sys-color-outline);
+  width: 100%;
+}
+
+.tabela-resumo-mes-categoria td.negativo {
+  color: var(--md-sys-color-error);
+}
+
+.metas-categoria {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--md-sys-color-outline);
+}
+
+.metas-categoria-titulo {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.metas-categoria-ajuda {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.meta-linha {
+  display: grid;
+  grid-template-columns: 6rem 6rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  font-size: 0.85rem;
+}
+
+.meta-linha + .meta-linha {
+  border-top: 1px solid var(--md-sys-color-surface-container);
+}
+
+.meta-rotulo {
+  text-align: right;
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta-input {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+.meta-trilha {
+  position: relative;
+  display: block;
+  height: 10px;
+  min-width: 4rem;
+  background: var(--md-sys-color-surface-container);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.meta-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 4px;
+  background: var(--md-sys-color-primary);
+}
+
+.meta-fill.perto {
+  background: var(--md-sys-color-tertiary);
+}
+
+.meta-fill.acima {
+  background: var(--md-sys-color-error);
+}
+
+.meta-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.meta-estado--sem-meta {
+  font-weight: 400;
+  font-style: italic;
+}
+
+.meta-estado.perto {
+  color: var(--md-sys-color-tertiary);
+}
+
+.meta-estado.acima {
+  color: var(--md-sys-color-error);
+}
+
+.meta-icone {
+  font-style: normal;
+}
+
+@media (max-width: 420px) {
+  .meta-linha {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+
+  .meta-rotulo {
+    text-align: left;
+  }
+}

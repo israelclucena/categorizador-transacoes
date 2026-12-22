@@ -26,17 +26,19 @@ export class RulesService {
     return null;
   }
 
-  /** Cria uma regra nova a partir de uma correção manual, ou atualiza a existente com o mesmo padrão. */
-  aprender(descricao: string, categoria: Categoria): void {
+  /** Cria uma regra nova a partir de uma correção manual, ou atualiza a existente com o mesmo
+   * padrão. Retorna a regra criada/atualizada (null se a descrição estiver vazia), para quem
+   * precisar do id dela em seguida -- ex.: oferecer generalizar o padrão (ver app.ts). */
+  aprender(descricao: string, categoria: Categoria): RegraCategorizacao | null {
     const padrao = descricao.trim();
     if (!padrao) {
-      return;
+      return null;
     }
     const padraoNormalizado = padrao.toLowerCase();
     const existente = this._regras().find((regra) => regra.padrao.toLowerCase() === padraoNormalizado);
     if (existente) {
       this.atualizarCategoria(existente.id, categoria);
-      return;
+      return { ...existente, categoria };
     }
     const nova: RegraCategorizacao = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -45,6 +47,7 @@ export class RulesService {
     };
     this._regras.update((lista) => [nova, ...lista]);
     this.persistir();
+    return nova;
   }
 
   atualizarPadrao(id: string, padrao: string): void {

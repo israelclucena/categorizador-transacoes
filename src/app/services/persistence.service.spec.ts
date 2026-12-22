@@ -50,6 +50,10 @@ describe('PersistenceService', () => {
     expect(service.carregarCategorias()).toEqual([]);
   });
 
+  it('retorna objeto vazio de metas quando não há nada salvo', () => {
+    expect(service.carregarMetas()).toEqual({});
+  });
+
   it('salva e recarrega transações (simula reload da página mantendo os dados)', () => {
     service.salvarTransacoes([TRANSACAO_FALSA]);
 
@@ -71,10 +75,28 @@ describe('PersistenceService', () => {
     expect(novaInstancia.carregarCategorias()).toEqual([CATEGORIA_FALSA]);
   });
 
-  it('apagarTudo limpa transações, regras e categorias persistidas', () => {
+  it('salva e recarrega metas (simula reload da página mantendo os dados)', () => {
+    service.salvarMetas({ Transporte: 300 });
+
+    const novaInstancia = new PersistenceService();
+    expect(novaInstancia.carregarMetas()).toEqual({ Transporte: 300 });
+  });
+
+  it('carregarMetas descarta entradas com valor inválido (<=0, não numérico) sem quebrar as outras', () => {
+    localStorage.setItem(
+      'categorizador-transacoes:metas',
+      JSON.stringify({ versao: 1, dados: { Transporte: 300, Lazer: 0, Saúde: -10, Moradia: 'muito' } }),
+    );
+
+    expect(service.carregarMetas()).toEqual({ Transporte: 300 });
+    expect(service.aviso()).toContain('formato inválido');
+  });
+
+  it('apagarTudo limpa transações, regras, categorias e metas persistidas', () => {
     service.salvarTransacoes([TRANSACAO_FALSA]);
     service.salvarRegras([REGRA_FALSA]);
     service.salvarCategorias([CATEGORIA_FALSA]);
+    service.salvarMetas({ Transporte: 300 });
 
     service.apagarTudo();
 
@@ -82,6 +104,7 @@ describe('PersistenceService', () => {
     expect(novaInstancia.carregarTransacoes()).toEqual([]);
     expect(novaInstancia.carregarRegras()).toEqual([]);
     expect(novaInstancia.carregarCategorias()).toEqual([]);
+    expect(novaInstancia.carregarMetas()).toEqual({});
   });
 
   it('JSON corrompido em transações não quebra: volta lista vazia', () => {
@@ -192,5 +215,107 @@ describe('PersistenceService', () => {
 
     expect(() => service.carregarTransacoes()).not.toThrow();
     expect(service.carregarTransacoes()).toEqual([]);
+  });
+
+  it('retorna "todos" de filtro de mês quando não há nada salvo', () => {
+    expect(service.carregarFiltroMes()).toBe('todos');
+  });
+
+  it('salva e recarrega o mês escolhido no filtro (simula reload mantendo o mês selecionado)', () => {
+    service.salvarFiltroMes('2026-02');
+
+    const novaInstancia = new PersistenceService();
+    expect(novaInstancia.carregarFiltroMes()).toBe('2026-02');
+  });
+
+  it('apagarTudo também limpa o filtro de mês persistido', () => {
+    service.salvarFiltroMes('2026-02');
+
+    service.apagarTudo();
+
+    const novaInstancia = new PersistenceService();
+    expect(novaInstancia.carregarFiltroMes()).toBe('todos');
+  });
+
+  it('formato antigo (array cru, de antes do envelope de versão existir) continua carregando normalmente', () => {
+    localStorage.setItem('categorizador-transacoes:transacoes', JSON.stringify([TRANSACAO_FALSA]));
+
+    expect(service.carregarTransacoes()).toEqual([TRANSACAO_FALSA]);
+  });
+
+  it('formato antigo de filtro de mês (string crua, sem envelope) continua carregando normalmente', () => {
+    localStorage.setItem('categorizador-transacoes:filtro-mes', JSON.stringify('2026-03'));
+
+    expect(service.carregarFiltroMes()).toBe('2026-03');
+  });
+
+  it('envelope com versão futura (desconhecida) é ignorado com aviso, em vez de usado como se fosse válida', () => {
+    localStorage.setItem(
+      'categorizador-transacoes:transacoes',
+      JSON.stringify({ versao: 99, dados: [TRANSACAO_FALSA] }),
+    );
+
+    expect(service.carregarTransacoes()).toEqual([]);
+    expect(service.aviso()).toContain('versão mais nova');
+  });
+
+  it('JSON corrompido gera aviso explicando que o dado foi ignorado', () => {
+    localStorage.setItem('categorizador-transacoes:transacoes', '{isso nao é json válido');
+
+    service.carregarTransacoes();
+
+    expect(service.aviso()).toContain('corromp');
+  });
+
+  it('item com formato inválido filtrado gera aviso explicando que algo foi ignorado', () => {
+    localStorage.setItem(
+      'categorizador-transacoes:transacoes',
+      JSON.stringify([TRANSACAO_FALSA, { id: 'sem-os-outros-campos' }]),
+    );
+
+    service.carregarTransacoes();
+
+    expect(service.aviso()).toContain('ignoradas');
+  });
+
+  it('armazenamento indisponível na checagem inicial já deixa um aviso pronto', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('SecurityError: localStorage bloqueado');
+    });
+
+    const indisponivel = new PersistenceService();
+
+    expect(indisponivel.aviso()).toContain('indisponível');
+  });
+
+  it('cota excedida ao salvar gera aviso avisando que o dado não foi salvo', () => {
+    const setItemOriginal = Storage.prototype.setItem;
+    let chamadas = 0;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, chave: string, valor: string) {
+      chamadas += 1;
+      if (chamadas === 1) {
+        return setItemOriginal.call(this, chave, valor);
+      }
+      throw new Error('QuotaExceededError');
+    });
+    const comCota = new PersistenceService();
+
+    comCota.salvarTransacoes([TRANSACAO_FALSA]);
+
+    expect(comCota.aviso()).toContain('Não foi possível salvar');
+  });
+
+  it('round trip (ida e volta) preserva transações, regras, categorias e mês do filtro juntos', () => {
+    service.salvarTransacoes([TRANSACAO_FALSA]);
+    service.salvarRegras([REGRA_FALSA]);
+    service.salvarCategorias([CATEGORIA_FALSA]);
+    service.salvarFiltroMes('2026-01');
+
+    const novaInstancia = new PersistenceService();
+
+    expect(novaInstancia.carregarTransacoes()).toEqual([TRANSACAO_FALSA]);
+    expect(novaInstancia.carregarRegras()).toEqual([REGRA_FALSA]);
+    expect(novaInstancia.carregarCategorias()).toEqual([CATEGORIA_FALSA]);
+    expect(novaInstancia.carregarFiltroMes()).toBe('2026-01');
   });
 });

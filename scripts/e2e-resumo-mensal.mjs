@@ -87,6 +87,53 @@ function valorSelect(page, testid) {
   );
 }
 
+/** Confere, sob mídia de impressão, o que soma (ações da tela) e o que aparece (conteúdo da folha),
+ * mais a cor de fundo/texto fixa (clara) mesmo com o tema escuro ativo -- os critérios do card
+ * ("sem botões, sem navegação, fundo branco e texto escuro mesmo no tema escuro"), repetido nos 2
+ * temas pelo chamador. */
+async function checarApareceESome(page, rotuloTema) {
+  await page.emulateMedia({ media: 'print' });
+
+  const acoesEscondidas = await page.evaluate(() => {
+    const el = document.querySelector('.resumo-impressao-acoes');
+    return el ? getComputedStyle(el).display === 'none' : null;
+  });
+  assert(`[tema ${rotuloTema}] .resumo-impressao-acoes some sob mídia print`, acoesEscondidas === true);
+
+  const botaoVoltarVisivel = await page.locator('[data-testid="botao-voltar-resumo-impressao"]').isVisible();
+  assert(`[tema ${rotuloTema}] botão Voltar não aparece impresso`, botaoVoltarVisivel === false);
+
+  const conteudoVisivel = await page.evaluate(() => {
+    const ids = ['folha-resumo-total', 'folha-resumo-categorias', 'folha-resumo-barras', 'folha-resumo-maiores-gastos'];
+    return ids.every((id) => {
+      const el = document.querySelector(`[data-testid="${id}"]`);
+      return !!el && getComputedStyle(el).display !== 'none';
+    });
+  });
+  assert(`[tema ${rotuloTema}] total, categorias, barras e maiores gastos aparecem impressos`, conteudoVisivel === true);
+
+  const cores = await page.evaluate(() => {
+    const folha = document.querySelector('.folha-resumo');
+    const estilo = getComputedStyle(folha);
+    return { fundo: estilo.backgroundColor, texto: estilo.color };
+  });
+  // --md-sys-color-surface/on-surface forçados pro par claro (#fdf8ff / #1b1b1f) no
+  // :host sob @media print, mesmo com .tema-escuro aplicado -- texto escuro sobre
+  // fundo branco também no papel/PDF gerado em tema escuro.
+  assert(
+    `[tema ${rotuloTema}] fundo impresso é claro (#fdf8ff) mesmo com tema escuro ativo`,
+    cores.fundo === 'rgb(253, 248, 255)',
+    `fundo=${cores.fundo}`,
+  );
+  assert(
+    `[tema ${rotuloTema}] texto impresso é escuro (#1b1b1f) mesmo com tema escuro ativo`,
+    cores.texto === 'rgb(27, 27, 31)',
+    `texto=${cores.texto}`,
+  );
+
+  await page.emulateMedia({ media: 'screen' });
+}
+
 const servidor = subindoServidorProprio()
   ? spawn('npx', ['ng', 'serve', '--port', String(port), '--no-live-reload', '--no-hmr'], {
       cwd: root,
@@ -109,6 +156,10 @@ async function main() {
     // como já visto antes de navegar, igual um usuário que já passou por ele.
     await page.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
+      window.__printCalls = 0;
+      window.print = () => {
+        window.__printCalls += 1;
+      };
     });
     await page.goto(url);
 
@@ -138,6 +189,52 @@ async function main() {
 
     const linhasCategoria = await page.locator('[data-testid="folha-resumo-categorias"] tbody tr').count();
     assert('a tabela de categorias do mês tem ao menos 1 linha', linhasCategoria >= 1, `linhas=${linhasCategoria}`);
+
+    // --- Emula mídia de impressão e confere o que aparece/some, no tema claro (padrão) primeiro.
+    await checarApareceESome(page, 'claro');
+
+    // --- Troca pro tema escuro (botão só existe na tela principal) e repete a mesma checagem --
+    // Nos 2 temas a folha impressa tem que ficar igual (clara) nos dois.
+    await page.click('[data-testid="botao-voltar-resumo-impressao"]');
+    await page.waitForSelector('[data-testid="painel-resumo"]');
+    const temaEscuroClaro = await page.evaluate(() => document.querySelector('app-root')?.classList.contains('tema-escuro'));
+    // Tema padrão (sem preferência salva) segue prefers-color-scheme do sistema -- pode já
+    // começar escuro dependendo do ambiente. Clica até ficar escuro em vez de assumir a direção.
+    if (!temaEscuroClaro) {
+      await page.click('[data-testid="botao-tema"]');
+      // A classe "tema-escuro" no host só reflete a mudança depois do próximo ciclo de
+      // change detection do Angular -- checar logo após o click é uma corrida (achado
+      // rodando este e2e: falhava ~metade das vezes sem esperar).
+      await page.waitForFunction(() => document.querySelector('app-root')?.classList.contains('tema-escuro'));
+    }
+    const temaEscuroAtivo = await page.evaluate(() => document.querySelector('app-root')?.classList.contains('tema-escuro'));
+    assert('o tema escuro fica ativo (classe "tema-escuro" no host) antes de checar a impressão', temaEscuroAtivo === true);
+    await page.click('[data-testid="botao-abrir-resumo-impressao"]');
+    await page.waitForSelector('[data-testid="folha-resumo"]');
+
+    await checarApareceESome(page, 'escuro');
+
+    // --- Acessibilidade por teclado: tabula a partir do topo da página até o botão
+    // "Imprimir" (sem clicar com o mouse) e ativa via Enter -- window.print (stubado no
+    // addInitScript) precisa disparar, confirmando que o botão é alcançável e ativável só
+    // pelo teclado.
+    await page.evaluate(() => {
+      window.__printCalls = 0;
+      (document.activeElement)?.blur?.();
+    });
+    let focoNoImprimir = false;
+    for (let tentativa = 0; tentativa < 20 && !focoNoImprimir; tentativa += 1) {
+      await page.keyboard.press('Tab');
+      focoNoImprimir = await page.evaluate(() => {
+        const alvo = document.querySelector('[data-testid="botao-imprimir-resumo"]');
+        const ativo = document.activeElement;
+        return !!alvo && !!ativo && (alvo === ativo || alvo.contains(ativo) || ativo.getRootNode()?.host === alvo);
+      });
+    }
+    assert('o botão "Imprimir" é alcançável navegando só com Tab', focoNoImprimir);
+    await page.keyboard.press('Enter');
+    const chamouPrintViaTeclado = await page.evaluate(() => window.__printCalls > 0);
+    assert('Enter no botão "Imprimir" focado dispara window.print (ativação só por teclado)', chamouPrintViaTeclado);
 
     // --- Geração real do PDF (o critério do card: e2e gera PDF por page.pdf() e confere 1 página)
     await page.emulateMedia({ media: 'print' });

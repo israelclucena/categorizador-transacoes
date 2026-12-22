@@ -126,6 +126,116 @@ def check_fluxo_completo_arquivos() -> None:
     record("fluxo completo: arquivos existem em disco", not faltando, f"faltando={faltando}" if faltando else "")
 
 
+FUNCOES_PORTFOLIO = [
+    {
+        "chave": "resumo_por_categoria",
+        "pt": re.compile(r"resumo por categoria", re.IGNORECASE),
+        "en": re.compile(r"summary by category", re.IGNORECASE),
+        "imagem": "docs/screenshots/desktop-resumo-mensal.png",
+    },
+    {
+        "chave": "revisao_por_teclado",
+        "pt": re.compile(r"revis[ãa]o por teclado", re.IGNORECASE),
+        "en": re.compile(r"keyboard review", re.IGNORECASE),
+        "imagem": "docs/screenshots/mobile-360-ajuda.png",
+    },
+    {
+        "chave": "desfazer",
+        "pt": re.compile(r"\bdesfaz(er|ida|ido)?\b", re.IGNORECASE),
+        "en": re.compile(r"\bundo(es|ne)?\b", re.IGNORECASE),
+        "imagem": "docs/screenshots/mobile-360-ajuda.png",
+    },
+    {
+        "chave": "editar_apagar_regras",
+        "pt": re.compile(r"(editad[ao]|apagad[ao]|removid[ao])\s*/?\s*regra|regra[^.\n]{0,25}(editad|apagad|removid)", re.IGNORECASE),
+        "en": re.compile(r"(edited|deleted|removed)\s*/?\s*rule|rule[^.\n]{0,25}(edited|deleted|removed)", re.IGNORECASE),
+        "imagem": "docs/screenshots/mobile-360-regras.png",
+    },
+    {
+        "chave": "grafico_por_categoria",
+        "pt": re.compile(r"gr[áa]fico (de barras )?por categoria|gr[áa]fico de barras", re.IGNORECASE),
+        "en": re.compile(r"bar chart|chart by category", re.IGNORECASE),
+        "imagem": "docs/screenshots/mobile-360-grafico-categoria.png",
+    },
+    {
+        "chave": "oferta_criar_regra",
+        "pt": re.compile(r"oferta de criar regra|oferece aplicar a mesma corre[çc][ãa]o", re.IGNORECASE),
+        "en": re.compile(r"offer to (create|apply) a? ?rule|offers to apply the same correction", re.IGNORECASE),
+        "imagem": "docs/screenshots/mobile-360-oferta-regra.png",
+    },
+    {
+        "chave": "metas_por_categoria",
+        "pt": re.compile(r"metas? por categoria", re.IGNORECASE),
+        "en": re.compile(r"goals? per category", re.IGNORECASE),
+        "imagem": "docs/screenshots/mobile-360-metas-categoria.png",
+    },
+    {
+        "chave": "comparacao_mes_anterior",
+        "pt": re.compile(r"compara[çc][ãa]o com o m[êe]s anterior|comparativo (do|com o) m[êe]s anterior", re.IGNORECASE),
+        "en": re.compile(r"comparison with the previous month", re.IGNORECASE),
+        "imagem": "docs/screenshots/mobile-360-comparativo-mes-anterior.png",
+    },
+]
+
+FUNCOES_PORTFOLIO_SEM_IMAGEM = [
+    {
+        "chave": "importacao_varios_formatos",
+        "pt": re.compile(r"v[áa]rios formatos de extrato|formatos? de extrato aceitos", re.IGNORECASE),
+        "en": re.compile(r"(several|multiple) statement formats", re.IGNORECASE),
+    },
+    {
+        "chave": "aviso_transacao_repetida",
+        "pt": re.compile(r"aviso de transa[çc][ãa]o repetida|transa[çc][õo]es? repetidas?", re.IGNORECASE),
+        "en": re.compile(r"duplicate transaction warning|duplicates?", re.IGNORECASE),
+    },
+    {
+        "chave": "salvar_carregar_regras",
+        "pt": re.compile(r"salvar e carregar regras|carregar regras em arquivo", re.IGNORECASE),
+        "en": re.compile(r"save and load rules|load rules as a file", re.IGNORECASE),
+    },
+    {
+        "chave": "continuar_de_onde_parou",
+        "pt": re.compile(r"continuar de onde parou", re.IGNORECASE),
+        "en": re.compile(r"pick up where you left off", re.IGNORECASE),
+    },
+    {
+        "chave": "exportacoes_csv",
+        "pt": re.compile(r"duas exporta[çc][õo]es em csv|exporta[çc][ãa]o em csv", re.IGNORECASE),
+        "en": re.compile(r"two csv exports|csv export", re.IGNORECASE),
+    },
+]
+
+
+def check_quatro_funcoes_portfolio(readme: Path, idioma: str, label: str) -> None:
+    """As funções de hoje do app têm de continuar citadas no README -- as
+    mais antigas (resumo por categoria, revisão por teclado, desfazer,
+    editar/apagar regras) e as mais recentes (gráfico por categoria, oferta
+    de regra, metas, comparação com o mês anterior), cada uma com pelo menos
+    uma imagem real (`![...](...)`) embutida no documento -- não só o texto.
+    As funções sem screenshot dedicado (formatos de importação, aviso de
+    repetida, salvar/carregar regras, continuar de onde parou, exportações
+    CSV) exigem só o texto. Falha se qualquer uma sumir."""
+    texto = readme.read_text(encoding="utf-8")
+    imagens_embutidas = set(re.findall(r"!\[[^\]]*\]\(([^)]+)\)", texto))
+    for funcao in FUNCOES_PORTFOLIO:
+        padrao = funcao[idioma]
+        tem_texto = bool(padrao.search(texto))
+        tem_imagem = funcao["imagem"] in imagens_embutidas
+        record(
+            f"{label}: função '{funcao['chave']}' citada com imagem",
+            tem_texto and tem_imagem,
+            f"texto={tem_texto} imagem={tem_imagem}" if not (tem_texto and tem_imagem) else "",
+        )
+    for funcao in FUNCOES_PORTFOLIO_SEM_IMAGEM:
+        padrao = funcao[idioma]
+        tem_texto = bool(padrao.search(texto))
+        record(
+            f"{label}: função '{funcao['chave']}' citada",
+            tem_texto,
+            "" if tem_texto else "texto não encontrado",
+        )
+
+
 JARGAO_PATTERN = re.compile(r"saas-[0-9]|card |nesta máquina|ralph|motor", re.IGNORECASE)
 TESTE_COUNT_PATTERN = re.compile(r"\b\d{2,}\s*/\s*\d{2,}\b")
 
@@ -170,6 +280,8 @@ def main() -> int:
     check_fluxo_completo_referenciado(readme_pt, "README.md")
     check_fluxo_completo_referenciado(readme_en, "README.en.md")
     check_fluxo_completo_arquivos()
+    check_quatro_funcoes_portfolio(readme_pt, "pt", "README.md")
+    check_quatro_funcoes_portfolio(readme_en, "en", "README.en.md")
     _sem_jargao_interno()
 
     with tempfile.TemporaryDirectory(prefix="eval-readme-portfolio-") as tmp:

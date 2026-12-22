@@ -6,10 +6,13 @@ botão imprimir.
 Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
 1. A UI expõe a página de resumo (`data-testid="pagina-resumo-impressao"`),
    o botão que a abre (`botao-abrir-resumo-impressao`), a folha em si
-   (`folha-resumo`) e o botão de imprimir (`botao-imprimir-resumo`).
+   (`folha-resumo`), o botão de imprimir (`botao-imprimir-resumo`), as
+   barras por categoria (`folha-resumo-barras`) e a seção de metas
+   (`folha-resumo-metas`, condicional a existir meta definida).
 2. `app.css` tem uma regra `@media print` que esconde as ações da tela
-   (`.resumo-impressao-acoes`) e define `@page` — a folha de estilo de
-   impressão limpa.
+   (`.resumo-impressao-acoes`), define `@page` — a folha de estilo de
+   impressão limpa — e evita cortar uma linha de tabela/barra/meta entre
+   páginas (`break-inside: avoid`).
 3. `app.spec.ts` tem um bloco de testes dedicado ao resumo mensal com pelo
    menos 6 `it(...)`.
 4. `ng test` roda e passa (suite inteira).
@@ -54,7 +57,7 @@ from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 exigir_playwright_ou_pular(ROOT, __file__)
 E2E_SCRIPT = ROOT / "scripts" / "e2e-resumo-mensal.mjs"
 PORT = 4323
-MINIMO_ASSERTS = 8
+MINIMO_ASSERTS = 18
 SECRET_PATTERN = re.compile(
     r"senha\s*[:=]|password\s*[:=]|secret\s*[:=]|api[_-]?key\s*[:=]"
     r"|BEGIN (RSA|OPENSSH|PRIVATE) KEY|AKIA[0-9A-Z]{16}"
@@ -71,8 +74,14 @@ def record(name: str, ok: bool, detail: str = "") -> None:
     print(f"[{status}] {name}" + (f" — {detail}" if detail else ""))
 
 
+def _concat_app_sources(sufixo: str) -> str:
+    """Concatena todos os arquivos `*{sufixo}` de `src/app` -- a área de resumo mensal vive em
+    `app-resumo-impressao` (src/app/resumo-impressao/), não mais só em app.html/app.css."""
+    return "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "src/app").rglob(f"*{sufixo}")))
+
+
 def check_ui_testids() -> None:
-    texto = (ROOT / "src/app/app.html").read_text(encoding="utf-8")
+    texto = _concat_app_sources(".html")
     checks = {
         "pagina-resumo-impressao": 'data-testid="pagina-resumo-impressao"' in texto,
         "botao-abrir-resumo-impressao": 'data-testid="botao-abrir-resumo-impressao"' in texto,
@@ -80,22 +89,25 @@ def check_ui_testids() -> None:
         "botao-imprimir-resumo": 'data-testid="botao-imprimir-resumo"' in texto,
         "folha-resumo-total": 'data-testid="folha-resumo-total"' in texto,
         "folha-resumo-categorias": 'data-testid="folha-resumo-categorias"' in texto,
+        "folha-resumo-barras": 'data-testid="folha-resumo-barras"' in texto,
+        "folha-resumo-metas": 'data-testid="folha-resumo-metas"' in texto,
         "folha-resumo-maiores-gastos": 'data-testid="folha-resumo-maiores-gastos"' in texto,
     }
     ok = all(checks.values())
-    record("app.html expõe os testids da página de resumo mensal", ok, str(checks))
+    record("app.html expõe os testids da página de resumo mensal (inclui barras e metas)", ok, str(checks))
 
 
 def check_css_print() -> None:
-    texto = (ROOT / "src/app/app.css").read_text(encoding="utf-8")
+    texto = _concat_app_sources(".css")
     tem_media_print = "@media print" in texto
     tem_esconde_acoes = ".resumo-impressao-acoes" in texto and "display: none" in texto
     tem_page = "@page" in texto and "A4" in texto
-    ok = tem_media_print and tem_esconde_acoes and tem_page
+    tem_break_inside = "break-inside: avoid" in texto
+    ok = tem_media_print and tem_esconde_acoes and tem_page and tem_break_inside
     record(
-        "app.css tem @media print com @page A4 e esconde as ações da tela",
+        "app.css tem @media print com @page A4, esconde as ações da tela e evita cortar linha no page-break",
         ok,
-        f"media_print={tem_media_print} esconde_acoes={tem_esconde_acoes} page_a4={tem_page}",
+        f"media_print={tem_media_print} esconde_acoes={tem_esconde_acoes} page_a4={tem_page} break_inside={tem_break_inside}",
     )
 
 

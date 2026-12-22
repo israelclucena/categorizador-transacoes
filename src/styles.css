@@ -1,11 +1,231 @@
 /* You can add global styles to this file, and also import other style files */
 
 /* Alvo de toque >=44px (nng-c15, ux-review): os botoes "sm" do painel de
-   regras (setas subir/descer, remover) vem do @israelclucena/core a 32px
+   regras (setas subir/descer, remover) vem do ng-m3 a 32px
    de altura real (md-outlined-button.iu-btn--sm). A var CSS que o
    componente consome so pode ser sobrescrita a partir de um stylesheet
    global (sem o escopo _ngcontent do Angular) -- por isso vive aqui, e
    nao em app.css. */
 .regra-acoes md-outlined-button.iu-btn--sm {
   --md-outlined-button-container-height: 44px !important;
+}
+
+/* Regras de app.css usadas tanto no app-root quanto nos componentes extraídos do resumo
+   (app-resumo-impressao, app-painel-resumo, app-resumo-mes-categoria) -- o escopo _ngcontent
+   do Angular não atravessa fronteira de componente, então o que é reaproveitado por mais de
+   um componente vive aqui (mesmo padrão do bloco acima). */
+
+/* Visível só para leitor de tela (região aria-live do anúncio de correção, legendas de tabela). */
+.apenas-leitor-de-tela {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Foco visível (teclado): halo de 2 anéis, legível sobre fundo claro e sobre a cor primária. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--md-sys-color-surface),
+    0 0 0 4px var(--md-sys-color-on-surface);
+  border-radius: var(--md-sys-shape-corner-small);
+}
+
+iu-select {
+  min-width: 10rem;
+}
+
+.input-padrao {
+  width: 100%;
+  min-width: 140px;
+  border-radius: var(--md-sys-shape-corner-small);
+  border: 1px solid var(--md-sys-color-outline);
+  padding: 0.3rem 0.5rem;
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--md-sys-color-outline);
+  font-size: 0.9rem;
+}
+
+th {
+  background: var(--md-sys-color-surface-container);
+  font-weight: 600;
+}
+
+/* Barra horizontal rotulada (categoria + trilha + valor), usada no gráfico de "Por categoria"
+   (app-painel-resumo) e no resumo por categoria do recorte (app-resumo-mes-categoria). */
+.barra-linha {
+  display: grid;
+  grid-template-columns: 6rem 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.barra-rotulo {
+  text-align: right;
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.barra-trilha {
+  position: relative;
+  display: block;
+  height: 20px;
+  background: var(--md-sys-color-surface-container);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.barra-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--md-sys-color-primary);
+  border-radius: 0 4px 4px 0;
+}
+
+.barra-fill.negativo {
+  background: var(--md-sys-color-error);
+}
+
+.barra-valor {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.barra-percentual {
+  font-weight: 400;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+@media (max-width: 420px) {
+  .barra-linha {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+
+  .barra-rotulo {
+    text-align: left;
+  }
+
+  .barra-valor {
+    text-align: left;
+  }
+}
+
+@media (max-width: 480px) {
+  .painel-tabela,
+  .tabela-regras,
+  .tabela-categorias,
+  .tabela-resumo-mes-categoria {
+    font-size: 0.8rem;
+  }
+}
+
+/* Tabela larga -> lista empilhada no celular (ux-review, nng-c15): abaixo
+   de 640px a tabela de transacoes e a de regras viravam scroll horizontal
+   (a de regras ate estourava a pagina inteira, docScrollWidth > innerWidth
+   -- medido com Playwright antes desta mudanca). Cada <tr> vira um cartao
+   e cada <td> mostra seu rotulo via data-label (ver app.html), sem alterar
+   a estrutura de dados nem os data-testid existentes. Classe compartilhada
+   .tabela-responsiva (ver app.html) evita repetir a regra pra cada tabela. */
+@media (max-width: 640px) {
+  .tabela-responsiva {
+    display: block;
+    border-collapse: separate;
+  }
+
+  .tabela-responsiva thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .tabela-responsiva tbody,
+  .tabela-responsiva tr {
+    display: block;
+    width: 100%;
+  }
+
+  .tabela-responsiva tr {
+    padding: 0.5rem 0;
+  }
+
+  .tabela-responsiva tr:last-child {
+    border-bottom: none;
+  }
+
+  .tabela-responsiva td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-bottom: none;
+    padding: 0.3rem 0.75rem;
+  }
+
+  .tabela-responsiva td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--md-sys-color-on-surface-variant);
+    flex-shrink: 0;
+  }
+
+  .regra-acoes,
+  .categoria-acoes {
+    justify-content: flex-end;
+  }
+
+  /* O rotulo "Ações" ao lado dos botoes de ação some: eles ja tem aria-label
+     proprio e o texto extra estourava a largura da linha em 360px. */
+  .regra-acoes::before,
+  .categoria-acoes::before {
+    display: none;
+  }
+
+  /* Célula de categoria: rótulo + select empilhados (o select tem
+     min-width:10rem fixo no desktop e nao cabe ao lado do rotulo). */
+  .tabela-transacoes td[data-label='Categoria'] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+  }
+
+  .tabela-transacoes iu-select {
+    width: 100%;
+    min-width: 0;
+  }
 }

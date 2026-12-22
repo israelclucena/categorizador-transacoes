@@ -19,6 +19,13 @@ Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
 6. Nenhum dado real (não fictício) de finanças aparece nos arquivos
    versionados tocados por esta mudança (grep por padrões de segredo/e-mail
    real -- mesmo padrão do eval_resumo_mensal_impressao.py).
+7. O resumo também expõe barras horizontais por categoria do mês
+   selecionado (valor + % do recorte), em HTML/CSS puro reaproveitando as
+   classes `.barra-*` já provadas em contraste AA -- sem biblioteca nova
+   --, com `role="img"` +
+   texto alternativo (sinal não depende só da cor) e a tabela acessível
+   como equivalente textual. O e2e dedicado também troca o filtro de mês
+   e confere que as barras acompanham.
 
 Nota: roda só o e2e desta funcionalidade (não a bateria completa do
 projeto) -- `npm run evals` já cobre o agregado ao fechar a mudança.
@@ -58,8 +65,14 @@ def record(name: str, ok: bool, detail: str = "") -> None:
     print(f"[{status}] {name}" + (f" — {detail}" if detail else ""))
 
 
+def _concat_app_html() -> str:
+    """Concatena todos os `*.html` de `src/app` -- o resumo por categoria do recorte vive em
+    `app-resumo-mes-categoria` (src/app/resumo-mes-categoria/), não mais só em app.html."""
+    return "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "src/app").rglob("*.html")))
+
+
 def check_ui_testids() -> None:
-    texto = (ROOT / "src/app/app.html").read_text(encoding="utf-8")
+    texto = _concat_app_html()
     checks = {
         "painel-resumo-mes-categoria": 'data-testid="painel-resumo-mes-categoria"' in texto,
         "tabela-resumo-mes-categoria": 'data-testid="tabela-resumo-mes-categoria"' in texto,
@@ -70,6 +83,25 @@ def check_ui_testids() -> None:
     }
     ok = all(checks.values())
     record("app.html expõe os testids e a estrutura acessível do resumo por categoria", ok, str(checks))
+
+
+def check_barras_mes() -> None:
+    """Barras horizontais por categoria do mês selecionado: reaproveitam as
+    classes .barra-* já provadas em contraste AA (eval_contraste_aa.py) --
+    sem biblioteca nova -- e têm texto alternativo pra leitor de tela,
+    acompanhadas pela tabela já acessível (equivalente textual)."""
+    texto = _concat_app_html()
+    checks = {
+        "barras-resumo-mes-categoria": 'data-testid="barras-resumo-mes-categoria"' in texto,
+        "role=img": 'role="img"' in texto and 'descricaoResumoCategoriasRecorte()' in texto,
+        "barra por categoria com data-testid dinâmico": "'barra-resumo-mes-categoria-' + item.categoria" in texto,
+        "reaproveita classes barra-linha/barra-trilha/barra-fill (sem CSS novo de cor)": (
+            "barra-linha" in texto and "barra-trilha" in texto and "barra-fill" in texto
+        ),
+        "sinal não depende só da cor (classe negativo + valor numérico com sinal)": "[class.negativo]=\"item.valor < 0\"" in texto,
+    }
+    ok = all(checks.values())
+    record("app.html tem as barras horizontais do mês selecionado, acessíveis e sem lib nova", ok, str(checks))
 
 
 def check_spec_coverage() -> None:
@@ -179,6 +211,7 @@ def check_no_real_data() -> None:
 
 def main() -> int:
     check_ui_testids()
+    check_barras_mes()
     check_spec_coverage()
     run_cmd("npm test -- --watch=false", ["npm", "test", "--", "--watch=false"], timeout=180)
     check_e2e()

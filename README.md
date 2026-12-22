@@ -1,23 +1,23 @@
 # Categorizador de Transações
 
-[🇬🇧 English version](README.en.md)
+[🇬🇧 English version](README.en.md) · [🚀 Live demo](https://israelclucena.github.io/categorizador-transacoes/)
 
 Micro-SaaS de portfólio: importa um extrato em CSV, sugere automaticamente
 uma categoria para cada transação e aprende com as correções manuais do
 usuário. Construído em Angular standalone + Signals, usando de verdade os
 componentes da biblioteca [ng-m3](https://github.com/israelclucena/ng-m3)
-(`@israelclucena/core`: `iu-button`, `iu-select`, `iu-card`, `iu-list` e
-`iu-chip`, instalados via `npm pack` local — ver `vendor/`), não só os
-tokens M3 `--md-sys-*`.
+(`iu-button`, `iu-select`, `iu-card`, `iu-list` e `iu-chip`, instalados com
+`npm i ng-m3` direto do registro), não só os tokens M3 `--md-sys-*`.
 
 > Produto 1 de uma série de 3 projetos de portfólio (categorização → ng-m3
 > para devs → finanças pessoais). Todos os dados usados aqui são fictícios.
 
 > 🔒 **Privacidade:** este app não tem backend. **Seus dados não saem do
-> navegador** — transações importadas, correções, regras aprendidas e
-> categorias personalizadas ficam só no `localStorage` do seu dispositivo.
-> Nada é enviado para nenhum servidor. O botão **Apagar tudo** remove tudo
-> que foi salvo localmente.
+> navegador** — transações importadas, correções, regras aprendidas,
+> categorias personalizadas e o mês escolhido no filtro ficam só no
+> `localStorage` do seu dispositivo. Nada é enviado para nenhum servidor. O
+> botão **Apagar tudo** (com confirmação) remove tudo que foi salvo
+> localmente.
 
 ## Problema
 
@@ -58,18 +58,25 @@ npm run screenshots:fluxo   # sobe ng serve temporário, roda o fluxo real, mont
 | ![Mobile 360px, CSV importado](docs/screenshots/mobile-360-importado.png) | ![Mobile 360px, painel de regras](docs/screenshots/mobile-360-regras.png) | ![Mobile 360px, painel de categorias](docs/screenshots/mobile-360-categorias.png) | ![Desktop, transação corrigida](docs/screenshots/desktop-corrigido.png) | ![Desktop, resumo mensal pronto pra imprimir](docs/screenshots/desktop-resumo-mensal.png) |
 
 Fluxo mostrado: importar `public/dados-exemplo.csv` → categorização automática
-por palavra-chave → resumo com o total geral em destaque (um número grande,
-a maior categoria em texto, detalhes por categoria atrás de "Ver totais por
-categoria") → corrigir uma categoria no `iu-select` (ng-m3) → a correção vira uma
-regra aprendida, visível no painel de regras, com prioridade sobre a regra
-padrão na próxima transação com a mesma descrição. O botão **Exportar CSV**
-baixa o extrato categorizado (`data,descricao,valor,categoria`). As categorias
+por palavra-chave → um **resumo por categoria** com o total geral em destaque
+(um número grande, a maior categoria em texto, detalhes por categoria atrás
+de "Ver totais por categoria") → corrigir uma categoria no `iu-select`
+(ng-m3) → a correção vira uma regra aprendida, visível no painel de regras,
+com prioridade sobre a regra padrão na próxima transação com a mesma
+descrição. Cada regra aprendida pode ser **editada** (trocar o padrão de
+busca ou a categoria) ou **apagada**/removida (com confirmação antes de
+remover) direto nesse painel — foto do painel de regras acima. O botão **Exportar CSV**
+baixa as transações visíveis na tela (respeita busca e filtros ativos) num
+CSV com colunas `data;descricao;valor;categoria`, separador `;` e BOM UTF-8
+(abre certo no Excel em pt-BR), nome do arquivo com a data de hoje. As categorias
 em si são editáveis no painel **Categorias**: criar uma nova, renomear (a
 mudança propaga pras transações e regras que já usavam o nome antigo) ou
 arquivar (some das opções de novas escolhas, mas nunca apaga o histórico).
 Tudo isso persiste no navegador: recarregar a página mantém transações,
-regras e categorias; o botão **Apagar tudo** (com confirmação) limpa tudo de
-uma vez, inclusive categorias personalizadas. O botão **Resumo do mês para
+regras, categorias e o mês escolhido no filtro; se o armazenamento do
+navegador estiver indisponível (aba privada) ou cheio, um aviso discreto
+avisa em vez do app quebrar. O botão **Apagar tudo** (com confirmação) limpa
+tudo de uma vez, inclusive categorias personalizadas. O botão **Resumo do mês para
 impressão** abre uma folha com total do mês, total por categoria e as
 maiores despesas, com uma folha de estilo própria (`@media print`) que
 isola só essa folha numa única página A4 e esconde os controles da tela —
@@ -89,16 +96,80 @@ explícitos (não telas quebradas) — spec completa em
 
 Um painel **Como usar** (4 passos: importar, conferir, corrigir,
 exportar) abre sozinho na primeira visita e reabre pelo botão **Ajuda**
-no cabeçalho ou pelo atalho `?`; lista também os atalhos de teclado
-disponíveis (`Ctrl`/`Cmd`+`Z` para desfazer, `?` e `Esc`). Fecha com
-`Esc`, com o botão de fechar ou clicando fora do painel — ver
-`docs/screenshots/mobile-360-ajuda.png`.
+no cabeçalho ou pelo atalho `?`. Ele documenta a **revisão por teclado**
+da lista de transações (`↑`/`↓` move o foco entre as linhas sem precisar
+de `Tab`, `Enter` na linha focada abre o seletor pra trocar a categoria)
+e o atalho de **desfazer** (`Ctrl`/`Cmd`+`Z`, desfaz a última correção de
+categoria ou edição/remoção de regra). Fecha com `Esc`, com o botão de
+fechar ou clicando fora do painel:
+
+![Painel de ajuda mobile: 4 passos de uso e tabela de atalhos de teclado, incluindo ↑/↓ para revisão por teclado e Ctrl+Z para desfazer](docs/screenshots/mobile-360-ajuda.png)
+
+### Mais o que o app faz hoje
+
+Além do fluxo básico acima, o app cresceu nestas frentes:
+
+- **Gráfico por categoria.** Abaixo da tabela de transações, um gráfico de
+  barras mostra o peso de cada categoria no mês (valor e percentual ao lado
+  de cada barra), com uma tabela equivalente atrás de "Ver tabela" pra quem
+  prefere números a barra:
+
+  ![Gráfico de barras por categoria, mobile 360px](docs/screenshots/mobile-360-grafico-categoria.png)
+
+- **Vários formatos de extrato aceitos.** Além do CSV no formato padrão, a
+  importação lida com cabeçalho com linhas de preâmbulo antes da tabela e
+  arquivos em Latin-1 (não só UTF-8), e aponta exatamente qual coluna faltou
+  quando o arquivo não bate com o esperado — sem pedir pra reformatar o
+  extrato manualmente antes de importar.
+- **Aviso de transação repetida.** Se uma transação já importada aparecer de
+  novo (mesma data, descrição e valor), um aviso aparece na tela de
+  conferência antes de confirmar a importação, com a opção de pular as
+  repetidas (padrão) ou importar todas mesmo assim.
+- **Oferta de criar regra ao corrigir.** Corrigir a categoria de uma
+  transação oferece aplicar a mesma correção de uma vez a todas as outras
+  transações com a mesma descrição, não só à que foi corrigida:
+
+  ![Oferta de aplicar a correção a todas as transações com a mesma descrição, mobile 360px](docs/screenshots/mobile-360-oferta-regra.png)
+
+- **Salvar e carregar regras em arquivo.** O painel de regras baixa um
+  arquivo `.json` com todas as regras aprendidas e também carrega um arquivo
+  salvo antes (mostra quantas regras vão entrar e só substitui as atuais
+  depois de confirmar); arquivo com versão de formato desconhecida ou JSON
+  corrompido é recusado com um aviso claro, sem mudar nada.
+- **Metas por categoria.** Cada categoria pode receber um valor opcional de
+  meta mensal; uma barra de progresso mostra quanto já foi gasto dela no mês
+  e muda de estado (dentro da meta, perto do limite, estourou):
+
+  ![Metas por categoria com barra de progresso, mobile 360px](docs/screenshots/mobile-360-metas-categoria.png)
+
+- **Comparação com o mês anterior.** O resumo mensal mostra as categorias
+  que mais subiram e mais caíram em relação ao mês anterior, lado a lado com
+  o total de cada uma:
+
+  ![Comparação com o mês anterior, mobile 360px](docs/screenshots/mobile-360-comparativo-mes-anterior.png)
+
+- **Continuar de onde parou.** Recarregar a página ou voltar outro dia
+  mantém transações, regras, categorias, metas e o mês escolhido no filtro —
+  tudo salvo no `localStorage` do navegador (ver "Privacidade" no topo).
+- **Duas exportações em CSV**, não só uma: as transações visíveis na tela
+  (respeitando busca e filtros ativos) e, separadamente, o resumo mensal por
+  categoria — ambas com separador `;` e BOM UTF-8 pra abrir certo no Excel em
+  pt-BR.
+
+### Temas claro e escuro
+
+O app respeita o tema do sistema operacional e também deixa trocar
+manualmente, com os controles revisados pra funcionar nos dois temas:
+
+| Claro | Escuro | Escuro, com o comparativo do mês anterior |
+| --- | --- | --- |
+| ![Tema claro, mobile 360px](docs/screenshots/mobile-360-tema-claro.png) | ![Tema escuro, mobile 360px](docs/screenshots/mobile-360-tema-escuro.png) | ![Tema escuro no desktop, mostrando o comparativo com o mês anterior](docs/screenshots/desktop-tema-escuro-comparativo-mes-anterior.png) |
 
 ## Stack
 
 - Angular 22 (standalone components, Signals, zero NgModules)
 - TypeScript, sem RxJS no caminho principal
-- `@israelclucena/core` (ng-m3) + `@material/web` — componentes reais, não CSS copiado
+- `ng-m3` + `@material/web` — componentes reais, não CSS copiado
 - Vitest para testes unitários e de componente
 - Playwright (dev-only) para gerar os screenshots de portfólio
 
@@ -286,10 +357,14 @@ Cobertura:
   testa o `localStorage` uma vez (modo privado/navegador bloqueando storage
   não quebra nada) e envolve toda leitura/escrita em `try/catch` — JSON
   corrompido, item com formato inesperado ou cota excedida fazem o app
-  voltar a funcionar só em memória, nunca lançam erro para quem chama.
-  `RulesService` e `App` chamam o serviço depois de cada mutação (sem
-  `effect()`, para o momento em que o dado é salvo ficar determinístico e
-  fácil de testar).
+  voltar a funcionar só em memória, nunca lançam erro para quem chama. Cada
+  falha absorvida fica em `aviso()` (um signal) para a tela avisar
+  discretamente, em vez de sumir sem dizer nada. O formato salvo tem um
+  envelope `{ versao, dados }`, mas dado salvo por uma versão anterior do
+  app (sem envelope) continua lido normalmente — só uma versão futura
+  desconhecida é ignorada (com aviso). `RulesService` e `App` chamam o
+  serviço depois de cada mutação (sem `effect()`, para o momento em que o
+  dado é salvo ficar determinístico e fácil de testar).
 - **Teste de regressão no DOM real.** Um bug real apareceu na revisão
   (`<select>` mostrando sempre a primeira opção por timing de `[value]` com
   `@for`); a correção (`[selected]` por `<option>`) ganhou um teste que lê o
@@ -306,6 +381,27 @@ Cobertura:
   mesmo dia do mês sugerem "Moradia"/"Salário" mesmo sem palavra-chave na
   descrição).
 - Diagrama de arquitetura no README (hoje é só texto).
+
+## Funcionalidades e o eval que prova cada uma
+
+Toda função citada acima tem um eval com placar que a confere de verdade
+(ver seção "Testes"); nenhuma é promessa sem teste por trás.
+
+| Função | Eval |
+| --- | --- |
+| Resumo por categoria | `scripts/eval_resumo_categoria_tela.py` |
+| Revisão por teclado | `scripts/eval_navegacao_linhas_teclado.py` |
+| Desfazer | `scripts/eval_desfazer_correcao.py` |
+| Editar/apagar regras | `scripts/eval_regras_editar_apagar_desfazer.py` |
+| Gráfico por categoria | `scripts/eval_dados_exemplo.py` |
+| Vários formatos de extrato | `scripts/eval_importar_csv_formatos.py`, `scripts/eval_importar_formatos_extrato.py` |
+| Aviso de transação repetida | `scripts/eval_avisar_transacao_repetida.py` |
+| Oferta de criar regra ao corrigir | `scripts/eval_oferta_regra.py` |
+| Salvar/carregar regras em arquivo | `scripts/eval_regras_salvar_carregar_arquivo.py` |
+| Metas por categoria | `scripts/eval_meta_categoria.py` |
+| Comparação com o mês anterior | `scripts/eval_comparativo_mes_anterior.py` |
+| Continuar de onde parou | `scripts/eval_persistencia_local.py` |
+| Exportação em CSV (transações e resumo mensal) | `scripts/eval_export_resumo.py` |
 
 ## Licença
 

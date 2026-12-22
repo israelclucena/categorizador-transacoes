@@ -38,6 +38,9 @@ PARES = [
     ("barra-rotulo / surface-container", ".barra-rotulo dentro de .barra-trilha (app.css:264-276)", "--md-sys-color-on-surface-variant", "--md-sys-color-surface-container"),
     ("texto principal / surface", "corpo da página (:host, app.css:1-18)", "--md-sys-color-on-surface", "--md-sys-color-surface"),
     ("th tabela / surface-container", "th (app.css:378-381)", "--md-sys-color-on-surface", "--md-sys-color-surface-container"),
+    ("meta-estado perto / surface", ".meta-estado.perto (metas por categoria)", "--md-sys-color-tertiary", "--md-sys-color-surface"),
+    ("comparativo 'subiu' / surface", ".comparativo-subiu (comparativo do resumo mensal com o mês anterior)", "--md-sys-color-sucesso", "--md-sys-color-surface"),
+    ("comparativo 'caiu' / surface", ".comparativo-caiu (comparativo do resumo mensal com o mês anterior)", "--md-sys-color-error", "--md-sys-color-surface"),
 ]
 
 resultados: list[tuple[str, bool, str]] = []

@@ -1,0 +1,243 @@
+<section class="resumo-impressao" aria-label="Resumo mensal para impressão" data-testid="pagina-resumo-impressao">
+  <div class="resumo-impressao-acoes">
+    <iu-button
+      variant="outlined"
+      label="Voltar"
+      data-testid="botao-voltar-resumo-impressao"
+      (clicked)="fechar.emit()"
+    ></iu-button>
+
+    <iu-select
+      variant="outlined"
+      label="Mês"
+      data-testid="select-mes-resumo-impressao"
+      (change)="mudarMes.emit($any($event.target).value)"
+    >
+      @for (mes of mesesDisponiveis(); track mes) {
+        <md-select-option [value]="mes" [selected]="mes === mesResumoEfetivo()">
+          <div slot="headline">{{ rotuloMes(mes) }}</div>
+        </md-select-option>
+      }
+    </iu-select>
+
+    <iu-button
+      variant="primary"
+      label="Imprimir"
+      data-testid="botao-imprimir-resumo"
+      (clicked)="imprimir.emit()"
+    ></iu-button>
+  </div>
+
+  <article class="folha-resumo" data-testid="folha-resumo">
+    <header class="folha-resumo-cabecalho">
+      <h1>Resumo do mês</h1>
+      <p class="folha-resumo-mes" data-testid="folha-resumo-mes">
+        {{ mesResumoEfetivo() ? rotuloMes(mesResumoEfetivo()!) : 'Sem transações importadas' }}
+      </p>
+    </header>
+
+    <section class="folha-resumo-total" aria-label="Total do mês" data-testid="folha-resumo-total">
+      <span class="folha-resumo-total-rotulo">Total do mês</span>
+      <span class="folha-resumo-total-numero" [class.negativo]="totalMesResumo() < 0">{{
+        totalMesResumo() | number: '1.2-2'
+      }}</span>
+    </section>
+
+    <section class="folha-resumo-categorias" aria-label="Total por categoria" data-testid="folha-resumo-categorias">
+      <h2>Por categoria</h2>
+      @if (categoriasMesResumo().length === 0) {
+        <p class="folha-resumo-vazio">Nenhuma transação neste mês.</p>
+      } @else {
+        <div
+          class="barras-resumo-mes-categoria"
+          role="img"
+          [attr.aria-label]="descricaoBarrasMesResumo()"
+          data-testid="folha-resumo-barras"
+        >
+          @for (item of categoriasMesResumo(); track item.categoria) {
+            <div class="barra-linha" [attr.data-testid]="'folha-resumo-barra-' + item.categoria">
+              <span class="barra-rotulo">{{ item.categoria }}</span>
+              <span class="barra-trilha">
+                <span class="barra-fill" [class.negativo]="item.valor < 0" [style.width.%]="item.largura"></span>
+              </span>
+              <span class="barra-valor">
+                {{ item.valor | number: '1.2-2' }}
+                <span class="barra-percentual">({{ item.percentual | number: '1.0-1' }}%)</span>
+              </span>
+            </div>
+          }
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Categoria</th>
+              <th scope="col">Valor</th>
+              <th scope="col">%</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of categoriasMesResumo(); track item.categoria) {
+              <tr>
+                <td>{{ item.categoria }}</td>
+                <td [class.negativo]="item.valor < 0">{{ item.valor | number: '1.2-2' }}</td>
+                <td>{{ item.percentual | number: '1.0-1' }}%</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+
+    @if (mesResumoEfetivo()) {
+      <section
+        class="folha-resumo-comparativo"
+        aria-label="Comparado ao mês anterior"
+        data-testid="folha-resumo-comparativo"
+      >
+        <h2>Comparado ao mês anterior</h2>
+        @if (comparativoCategoriasMesResumo() === null) {
+          <p class="folha-resumo-vazio" data-testid="comparativo-sem-anterior">
+            Sem transações em {{ rotuloMes(mesAnteriorResumo()!) }} para comparar com
+            {{ rotuloMes(mesResumoEfetivo()!) }}.
+          </p>
+        } @else {
+          @if (maioresAltasComparativo().length > 0 || maioresQuedasComparativo().length > 0) {
+            <div class="comparativo-destaques">
+              @if (maioresAltasComparativo().length > 0) {
+                <div class="comparativo-destaque-grupo" data-testid="comparativo-maiores-altas">
+                  <h3>Maiores altas</h3>
+                  <ul>
+                    @for (item of maioresAltasComparativo(); track item.categoria) {
+                      <li class="comparativo-subiu">
+                        <span aria-hidden="true">{{ setaSinalComparativo(item.sinal) }}</span>
+                        {{ item.categoria }}: {{ rotuloSinalComparativo(item.sinal) }}
+                        {{ item.diferencaPercentual! | number: '1.0-1' }}%
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+              @if (maioresQuedasComparativo().length > 0) {
+                <div class="comparativo-destaque-grupo" data-testid="comparativo-maiores-quedas">
+                  <h3>Maiores quedas</h3>
+                  <ul>
+                    @for (item of maioresQuedasComparativo(); track item.categoria) {
+                      <li class="comparativo-caiu">
+                        <span aria-hidden="true">{{ setaSinalComparativo(item.sinal) }}</span>
+                        {{ item.categoria }}: {{ rotuloSinalComparativo(item.sinal) }}
+                        {{ item.diferencaPercentual! | number: '1.0-1' }}%
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+            </div>
+          }
+          <div class="tabela-resumo-impressao-wrapper">
+            <table class="tabela-responsiva" data-testid="tabela-comparativo-categorias">
+              <thead>
+                <tr>
+                  <th scope="col">Categoria</th>
+                  <th scope="col">Atual</th>
+                  <th scope="col">Anterior</th>
+                  <th scope="col">Diferença</th>
+                  <th scope="col">Sinal</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of comparativoCategoriasMesResumo(); track item.categoria) {
+                  <tr>
+                    <td data-label="Categoria">{{ item.categoria }}</td>
+                    <td data-label="Atual" [class.negativo]="item.valor < 0">{{
+                      item.valor | number: '1.2-2'
+                    }}</td>
+                    <td data-label="Anterior" [class.negativo]="item.valorAnterior < 0">{{
+                      item.valorAnterior | number: '1.2-2'
+                    }}</td>
+                    <td data-label="Diferença">
+                      @if (item.nova) {
+                        nova
+                      } @else {
+                        {{ item.diferencaValor >= 0 ? '+' : '' }}{{ item.diferencaValor | number: '1.2-2' }} ({{
+                          item.diferencaPercentual! >= 0 ? '+' : ''
+                        }}{{ item.diferencaPercentual! | number: '1.0-1' }}%)
+                      }
+                    </td>
+                    <td data-label="Sinal" class="comparativo-{{ item.sinal }}">
+                      <span aria-hidden="true">{{ setaSinalComparativo(item.sinal) }}</span>
+                      {{ rotuloSinalComparativo(item.sinal) }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    @if (temMetasMesResumo()) {
+      <section class="folha-resumo-metas" aria-label="Metas por categoria" data-testid="folha-resumo-metas">
+        <h2>Metas por categoria</h2>
+        @for (item of metasMesResumo(); track item.categoria) {
+          @if (item.meta !== null) {
+            <div class="meta-linha" [attr.data-testid]="'folha-resumo-meta-linha-' + item.categoria">
+              <span class="meta-rotulo">{{ item.categoria }}</span>
+              <span class="meta-trilha" role="img" [attr.aria-label]="descricaoProgressoMeta(item)">
+                <span
+                  class="meta-fill"
+                  [class.dentro]="item.estadoMeta === 'dentro'"
+                  [class.perto]="item.estadoMeta === 'perto'"
+                  [class.acima]="item.estadoMeta === 'acima'"
+                  [style.width.%]="item.larguraMeta"
+                ></span>
+              </span>
+              <span
+                class="meta-estado"
+                [class.dentro]="item.estadoMeta === 'dentro'"
+                [class.perto]="item.estadoMeta === 'perto'"
+                [class.acima]="item.estadoMeta === 'acima'"
+                [attr.data-testid]="'folha-resumo-meta-estado-' + item.categoria"
+              >
+                <span aria-hidden="true" class="meta-icone">{{ iconeEstadoMeta(item.estadoMeta) }}</span>
+                {{ rotuloEstadoMeta(item.estadoMeta) }} — {{ item.valor | number: '1.2-2' }} /
+                {{ item.meta | number: '1.2-2' }} ({{ item.percentualMeta | number: '1.0-1' }}%)
+              </span>
+            </div>
+          }
+        }
+      </section>
+    }
+
+    <section class="folha-resumo-maiores-gastos" aria-label="Maiores gastos do mês" data-testid="folha-resumo-maiores-gastos">
+      <h2>Maiores gastos</h2>
+      @if (maioresGastosMesResumo().length === 0) {
+        <p class="folha-resumo-vazio">Nenhum gasto neste mês.</p>
+      } @else {
+        <div class="tabela-resumo-impressao-wrapper">
+          <table class="tabela-responsiva">
+            <thead>
+              <tr>
+                <th scope="col">Data</th>
+                <th scope="col">Descrição</th>
+                <th scope="col">Categoria</th>
+                <th scope="col">Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (transacao of maioresGastosMesResumo(); track transacao.id) {
+                <tr>
+                  <td data-label="Data">{{ transacao.data }}</td>
+                  <td data-label="Descrição">{{ transacao.descricao }}</td>
+                  <td data-label="Categoria">{{ transacao.categoria }}</td>
+                  <td data-label="Valor" class="negativo">{{ transacao.valor | number: '1.2-2' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </article>
+</section>

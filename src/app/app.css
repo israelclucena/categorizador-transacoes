@@ -8,6 +8,13 @@
   --md-sys-color-outline: #c9c5d0;
   --md-sys-color-error: #ba1a1a;
   --md-sys-color-on-error: #ffffff;
+  /* Estado "perto da meta" (texto/ícone, nunca só a cor) -- contraste AA calculado em
+     scripts/eval_contraste_aa.py (par "meta-estado perto / surface"). */
+  --md-sys-color-tertiary: #7a4a00;
+  /* Verde "subiu" da comparação com o mês anterior -- M3 não define esse papel,
+     então o tom foi escolhido e medido por scripts/eval_contraste_aa.py (>=4.5:1
+     sobre --md-sys-color-surface neste tema). */
+  --md-sys-color-sucesso: #146c2e;
   --md-sys-shape-corner-medium: 12px;
   --md-sys-shape-corner-small: 8px;
 
@@ -33,6 +40,8 @@
   --md-sys-color-outline: #8f909a;
   --md-sys-color-error: #ffb4ab;
   --md-sys-color-on-error: #690005;
+  --md-sys-color-tertiary: #ffb74d;
+  --md-sys-color-sucesso: #8fdb9a;
 }
 
 .pagina {
@@ -51,31 +60,6 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.5rem;
-}
-
-/* Visível só para leitor de tela (região aria-live do anúncio de correção). */
-.apenas-leitor-de-tela {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* Foco visível (teclado): halo de 2 anéis, legível sobre fundo claro e sobre a cor primária. */
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-summary:focus-visible {
-  outline: none;
-  box-shadow:
-    0 0 0 2px var(--md-sys-color-surface),
-    0 0 0 4px var(--md-sys-color-on-surface);
-  border-radius: var(--md-sys-shape-corner-small);
 }
 
 /* Linha da tabela de transações (tabindex roving: setas movem o foco entre linhas). box-shadow
@@ -169,6 +153,33 @@ summary:focus-visible {
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
   border-color: var(--md-sys-color-outline);
+}
+
+.oferta-regra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--md-sys-shape-corner-medium);
+  border: 1px solid var(--md-sys-color-outline);
+  background: var(--md-sys-color-surface-container);
+  font-size: 0.9rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.oferta-regra-texto {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.oferta-regra-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  flex-shrink: 0;
 }
 
 .sobreposicao-ajuda {
@@ -295,6 +306,52 @@ summary:focus-visible {
   white-space: nowrap;
 }
 
+.aviso-privacidade {
+  margin: 0.5rem 0 0;
+  font-size: 0.8rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.aviso-privacidade-indisponivel,
+.aviso-armazenamento {
+  color: var(--md-sys-color-error);
+}
+
+.aviso-repetidas {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.aviso-repetidas p {
+  margin: 0 0 0.5rem;
+}
+
+.opcoes-repetidas {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.opcoes-repetidas legend {
+  font-size: 0.8rem;
+  opacity: 0.8;
+  padding: 0;
+  margin-bottom: 0.25rem;
+}
+
+.opcoes-repetidas label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
 .acoes-conferencia {
   display: flex;
   flex-wrap: wrap;
@@ -302,263 +359,16 @@ summary:focus-visible {
   margin-top: 1rem;
 }
 
-.painel-resumo {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-.cartao-total,
-.cartao-frase {
-  width: 100%;
-  max-width: 28rem;
-}
-
-.cartao-total {
-  text-align: center;
-}
-
-.resumo-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-}
-
-.resumo-numero {
-  font-size: clamp(2.4rem, 8vw, 3.25rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  color: var(--md-sys-color-primary);
-}
-
-.resumo-rotulo {
-  font-size: 0.8rem;
-  line-height: 1.3;
-  letter-spacing: 0.02em;
-  color: var(--md-sys-color-on-surface-variant);
-  text-transform: uppercase;
-}
-
-.resumo-frase {
-  margin: 0;
-  max-width: 32rem;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.resumo-frase strong {
-  color: var(--md-sys-color-on-surface);
-  font-variant-numeric: tabular-nums;
-}
-
-.painel-grafico {
-  width: 100%;
-  max-width: 28rem;
-  text-align: left;
-}
-
-.grafico-titulo {
-  font-size: 0.95rem;
-  font-weight: 600;
-  text-align: center;
-  margin: 0 0 0.75rem;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.grafico-barras {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.barra-linha {
-  display: grid;
-  grid-template-columns: 6rem 1fr auto;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.85rem;
-}
-
-.barra-rotulo {
-  text-align: right;
-  color: var(--md-sys-color-on-surface-variant);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.barra-trilha {
-  position: relative;
-  display: block;
-  height: 20px;
-  background: var(--md-sys-color-surface-container);
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.barra-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  display: block;
-  height: 100%;
-  width: 0%;
-  background: var(--md-sys-color-primary);
-  border-radius: 0 4px 4px 0;
-}
-
-.barra-fill.negativo {
-  background: var(--md-sys-color-error);
-}
-
-.barra-valor {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  white-space: nowrap;
-  text-align: right;
-}
-
-.barra-percentual {
-  font-weight: 400;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.grafico-tabela-detalhes {
-  margin-top: 0.75rem;
-  text-align: center;
-}
-
-.grafico-tabela-detalhes summary {
-  cursor: pointer;
-  font-weight: 500;
-  color: var(--md-sys-color-primary);
-  padding: 0.3rem;
-}
-
-.grafico-tabela {
-  width: 100%;
-  margin-top: 0.5rem;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-.grafico-tabela th,
-.grafico-tabela td {
-  padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid var(--md-sys-color-outline);
-  font-size: 0.85rem;
-}
-
-/* Resumo mensal para impressão: tela separada dentro do
-   mesmo componente (sem Router — o build é um site estático de página
-   só, ver README) com folha de estilo própria pra imprimir uma única
-   folha A4 limpa (@page abaixo + .resumo-impressao-acoes escondida no
-   print). */
-.resumo-impressao-acoes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-.folha-resumo {
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: 1.5rem;
-  border: 1px solid var(--md-sys-color-outline);
-  border-radius: var(--md-sys-shape-corner-medium);
-  background: var(--md-sys-color-surface);
-}
-
-.folha-resumo-cabecalho {
-  text-align: center;
-  margin-bottom: 1.25rem;
-}
-
-.folha-resumo-cabecalho h1 {
-  font-size: 1.3rem;
-  margin: 0 0 0.25rem;
-}
-
-.folha-resumo-mes {
-  margin: 0;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.folha-resumo-total {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-  margin: 0 0 1.5rem;
-  padding: 1rem;
-  border-radius: var(--md-sys-shape-corner-medium);
-  background: var(--md-sys-color-surface-container);
-}
-
-.folha-resumo-total-rotulo {
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.folha-resumo-total-numero {
-  font-size: 2rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--md-sys-color-primary);
-}
-
-.folha-resumo-total-numero.negativo {
-  color: var(--md-sys-color-error);
-}
-
-.folha-resumo-categorias,
-.folha-resumo-maiores-gastos {
-  margin-bottom: 1.5rem;
-}
-
-.folha-resumo-categorias h2,
-.folha-resumo-maiores-gastos h2 {
-  font-size: 1rem;
-  margin: 0 0 0.5rem;
-}
-
-.folha-resumo-categorias table td.negativo,
-.folha-resumo-maiores-gastos table td.negativo {
-  color: var(--md-sys-color-error);
-  font-variant-numeric: tabular-nums;
-}
-
-.folha-resumo-vazio {
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-/* @page + esconder ações só na impressão real: a tela (preview no
-   navegador) continua mostrando Voltar/Mês/Imprimir; o PDF/papel gerado
-   mostra só a folha. Margem pequena + conteúdo compacto (categorias
-   ordenadas por valor absoluto, top 8 maiores gastos) pra caber numa
-   página A4 só — é o que o e2e (scripts/e2e-resumo-mensal.mjs) confere
-   gerando o PDF de verdade com page.pdf() e contando as páginas.
-   Fonte/espaçamento das tabelas reduzidos só aqui (não na tela): com as 7
-   categorias padrão cabia folgado, mas um usuário com várias categorias
-   personalizadas (ex.: 13 linhas em "Por categoria") estourava pra 2
-   páginas com o tamanho de tabela padrão do app — achado rodando o
-   resumo com categorias extras antes de fechar o card, não só com o CSV
-   de exemplo. */
+/* Resumo mensal para impressão (app-resumo-impressao): força os tokens claros mesmo com o tema
+   escuro ativo -- a maioria dos navegadores não imprime cor de fundo por padrão (precisa do
+   usuário marcar "gráficos de fundo"), então um resumo escuro acabaria com texto claro sobre o
+   branco do papel -- ilegível. Declarado aqui (no :host do app-root, não só no :host do
+   app-resumo-impressao) porque `color` só é redeclarado como `var(--md-sys-color-on-surface)`
+   neste :host -- sem o reset aqui, o valor de `color` herdado pelos componentes filhos continua
+   sendo o calculado em tela (claro), mesmo a variável estando correta neles. Seletor combinado
+   (mesma especificidade de :host(.tema-escuro)) garante que isso vença mesmo com a classe do
+   tema escuro aplicada no host. */
 @media print {
-  /* Força os tokens claros (mesmos valores de :host no topo do arquivo)
-     mesmo com o tema escuro ativo: a maioria dos navegadores não imprime
-     cor de fundo por padrão (precisa do usuário marcar "gráficos de
-     fundo"), então um resumo escuro acabaria com texto claro sobre o
-     branco do papel — ilegível. Seletor combinado (mesma especificidade
-     de :host(.tema-escuro)) garante que isso vença mesmo com a classe do
-     tema escuro aplicada no host. */
   :host,
   :host(.tema-escuro) {
     --md-sys-color-primary: #3a5ba0;
@@ -570,74 +380,11 @@ summary:focus-visible {
     --md-sys-color-outline: #c9c5d0;
     --md-sys-color-error: #ba1a1a;
     --md-sys-color-on-error: #ffffff;
+    --md-sys-color-sucesso: #146c2e;
     background: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
     min-height: 0;
     font-size: 0.85rem;
-  }
-
-  .resumo-impressao-acoes {
-    display: none;
-  }
-
-  .folha-resumo {
-    max-width: none;
-    margin: 0;
-    padding: 0;
-    border: none;
-  }
-
-  .folha-resumo-cabecalho {
-    margin-bottom: 0.75rem;
-  }
-
-  .folha-resumo-cabecalho h1 {
-    font-size: 1.1rem;
-  }
-
-  .folha-resumo-total {
-    margin-bottom: 0.85rem;
-    padding: 0.5rem;
-  }
-
-  .folha-resumo-total-numero {
-    font-size: 1.4rem;
-  }
-
-  .folha-resumo-categorias,
-  .folha-resumo-maiores-gastos {
-    margin-bottom: 0.85rem;
-  }
-
-  .folha-resumo-categorias h2,
-  .folha-resumo-maiores-gastos h2 {
-    font-size: 0.85rem;
-    margin-bottom: 0.25rem;
-  }
-
-  .folha-resumo table th,
-  .folha-resumo table td {
-    padding: 0.2rem 0.4rem;
-    font-size: 0.72rem;
-  }
-
-  @page {
-    size: A4;
-    margin: 10mm;
-  }
-}
-
-@media (max-width: 420px) {
-  .barra-linha {
-    grid-template-columns: 1fr;
-    gap: 0.15rem;
-  }
-
-  .barra-rotulo {
-    text-align: left;
-  }
-
-  .barra-valor {
-    text-align: left;
   }
 }
 
@@ -647,8 +394,6 @@ summary:focus-visible {
 }
 
 .valor.negativo,
-.resumo-numero.negativo,
-.resumo-frase strong.negativo,
 .filtros-resumo span.negativo {
   color: var(--md-sys-color-error);
 }
@@ -693,28 +438,6 @@ summary:focus-visible {
   overflow-x: auto;
   border-radius: var(--md-sys-shape-corner-medium);
   border: 1px solid var(--md-sys-color-outline);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  text-align: left;
-  padding: 0.6rem 0.75rem;
-  border-bottom: 1px solid var(--md-sys-color-outline);
-  font-size: 0.9rem;
-}
-
-th {
-  background: var(--md-sys-color-surface-container);
-  font-weight: 600;
-}
-
-iu-select {
-  min-width: 10rem;
 }
 
 .selo-corrigida {
@@ -767,31 +490,6 @@ iu-select {
   to { transform: rotate(360deg); }
 }
 
-.painel-resumo-mes-categoria {
-  margin-top: 1.25rem;
-}
-
-.resumo-mes-categoria-titulo {
-  font-size: 1.1rem;
-  margin: 0 0 0.5rem;
-}
-
-.resumo-mes-categoria-vazio {
-  color: var(--md-sys-color-on-surface-variant);
-  margin: 0;
-}
-
-.tabela-resumo-mes-categoria {
-  overflow-x: auto;
-  border-radius: var(--md-sys-shape-corner-medium);
-  border: 1px solid var(--md-sys-color-outline);
-  width: 100%;
-}
-
-.tabela-resumo-mes-categoria td.negativo {
-  color: var(--md-sys-color-error);
-}
-
 .painel-categorias,
 .painel-regras {
   margin-top: 2rem;
@@ -817,6 +515,14 @@ iu-select {
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.acoes-regras-arquivo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.75rem 0 1rem;
+}
+
 .tabela-categorias,
 .tabela-regras {
   overflow-x: auto;
@@ -825,15 +531,6 @@ iu-select {
   width: 100%;
 }
 
-.input-padrao {
-  width: 100%;
-  min-width: 140px;
-  border-radius: var(--md-sys-shape-corner-small);
-  border: 1px solid var(--md-sys-color-outline);
-  padding: 0.3rem 0.5rem;
-  background: var(--md-sys-color-surface);
-  color: var(--md-sys-color-on-surface);
-}
 
 .categoria-acoes,
 .regra-acoes {
@@ -842,93 +539,3 @@ iu-select {
   white-space: nowrap;
 }
 
-
-@media (max-width: 480px) {
-  .painel-tabela,
-  .tabela-regras,
-  .tabela-categorias,
-  .tabela-resumo-mes-categoria {
-    font-size: 0.8rem;
-  }
-}
-
-/* Tabela larga -> lista empilhada no celular (ux-review, nng-c15): abaixo
-   de 640px a tabela de transacoes e a de regras viravam scroll horizontal
-   (a de regras ate estourava a pagina inteira, docScrollWidth > innerWidth
-   -- medido com Playwright antes desta mudanca). Cada <tr> vira um cartao
-   e cada <td> mostra seu rotulo via data-label (ver app.html), sem alterar
-   a estrutura de dados nem os data-testid existentes. Classe compartilhada
-   .tabela-responsiva (ver app.html) evita repetir a regra pra cada tabela. */
-@media (max-width: 640px) {
-  .tabela-responsiva {
-    display: block;
-    border-collapse: separate;
-  }
-
-  .tabela-responsiva thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  .tabela-responsiva tbody,
-  .tabela-responsiva tr {
-    display: block;
-    width: 100%;
-  }
-
-  .tabela-responsiva tr {
-    padding: 0.5rem 0;
-  }
-
-  .tabela-responsiva tr:last-child {
-    border-bottom: none;
-  }
-
-  .tabela-responsiva td {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    border-bottom: none;
-    padding: 0.3rem 0.75rem;
-  }
-
-  .tabela-responsiva td::before {
-    content: attr(data-label);
-    font-weight: 600;
-    color: var(--md-sys-color-on-surface-variant);
-    flex-shrink: 0;
-  }
-
-  .regra-acoes,
-  .categoria-acoes {
-    justify-content: flex-end;
-  }
-
-  /* O rotulo "Ações" ao lado dos botoes de ação some: eles ja tem aria-label
-     proprio e o texto extra estourava a largura da linha em 360px. */
-  .regra-acoes::before,
-  .categoria-acoes::before {
-    display: none;
-  }
-
-  /* Célula de categoria: rótulo + select empilhados (o select tem
-     min-width:10rem fixo no desktop e nao cabe ao lado do rotulo). */
-  .tabela-transacoes td[data-label='Categoria'] {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.25rem;
-  }
-
-  .tabela-transacoes iu-select {
-    width: 100%;
-    min-width: 0;
-  }
-}

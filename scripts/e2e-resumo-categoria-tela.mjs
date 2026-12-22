@@ -2,8 +2,9 @@
 // conferir total/quantidade/percentual por categoria na tabela de resumo ->
 // corrigir a categoria de 1 transação -> conferir que o resumo atualizou
 // (quantidade e total migraram de categoria) -> desfazer -> conferir que o
-// resumo voltou ao estado original. Também confere 360px sem overflow e
-// acessibilidade básica (caption + cabeçalhos). Sobe `ng serve`
+// resumo voltou ao estado original. Também confere as barras horizontais
+// (valor + % do recorte, role="img" com texto alternativo), a troca de mês
+// e 360px sem overflow com as barras visíveis. Sobe `ng serve`
 // temporariamente e mata o servidor ao final (zero-serving).
 //
 // Playwright/Chromium: mesma convenção de scripts/capture-screenshots.mjs --
@@ -12,7 +13,7 @@
 // compartilhado ~/.cache/ms-playwright.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -144,6 +145,21 @@ async function main() {
       `cabecalhos=${JSON.stringify(cabecalhos)}`,
     );
 
+    // --- Barras horizontais por categoria do recorte (valor + % do total),
+    // com texto alternativo pra leitor de tela e tabela equivalente (a
+    // própria tabela acima, sempre presente junto das barras).
+    const barras = page.locator('[data-testid="barras-resumo-mes-categoria"]');
+    assert('as barras do resumo por categoria aparecem junto com a tabela', await barras.isVisible());
+    assert('o container das barras tem role="img"', (await barras.getAttribute('role')) === 'img');
+    const altTextoInicial = (await barras.getAttribute('aria-label')) ?? '';
+    assert(
+      'o texto alternativo das barras cita a categoria e o valor com sinal (não depende só da cor)',
+      /Transporte: -\d/.test(altTextoInicial),
+      `aria-label="${altTextoInicial}"`,
+    );
+    const primeiraBarraFill = page.locator('[data-testid^="barra-resumo-mes-categoria-"] .barra-fill').first();
+    assert('ao menos uma barra tem largura > 0%', parseFloat((await primeiraBarraFill.evaluate((el) => el.style.width)) || '0') > 0);
+
     // --- Estado ANTES da correção: dados-exemplo.csv tem 3 transações de
     // Transporte (Uber, Posto, 99App) e 3 de Lazer (Netflix, Cinema, Spotify).
     const transporteAntes = await linhaResumo(page, 'Transporte');
@@ -211,7 +227,63 @@ async function main() {
 
     await page.close();
 
-    // --- Mobile 360px: resumo por categoria legível, sem overflow horizontal
+    // --- Trocar de mês atualiza as barras: CSV sintético com 2 meses,
+    // cada um com categorias diferentes.
+    const csvDoisMeses = `data,descricao,valor
+2026-01-05,Uber Trip Centro,-18.40
+2026-01-10,Pagamento Folha Salario,4500.00
+2026-02-03,Mercado Bom Preco,-200.00
+2026-02-07,Pagamento Folha Salario,3000.00`;
+    const csvDoisMesesPath = path.join(os.tmpdir(), `categorizador-e2e-dois-meses-${process.pid}.csv`);
+    writeFileSync(csvDoisMesesPath, csvDoisMeses, 'utf-8');
+
+    const pageMeses = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await pageMeses.addInitScript(() => {
+      localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
+    });
+    await pageMeses.goto(url);
+    await pageMeses.setInputFiles('[data-testid="input-csv"]', csvDoisMesesPath);
+    await pageMeses.waitForSelector('[data-testid="painel-conferencia"]');
+    await pageMeses.click('[data-testid="botao-confirmar-importacao"]');
+    await pageMeses.waitForSelector('[data-testid="barras-resumo-mes-categoria"]');
+
+    await definirValorSelect(pageMeses, 'filtro-mes', '2026-01');
+    await pageMeses.waitForFunction(
+      () => document.querySelector('[data-testid="barra-resumo-mes-categoria-Transporte"]') != null,
+    );
+    assert(
+      'mês 2026-01: a barra de Transporte aparece',
+      (await pageMeses.locator('[data-testid="barra-resumo-mes-categoria-Transporte"]').count()) === 1,
+    );
+    assert(
+      'mês 2026-01: a barra de Alimentação não aparece (recorte do outro mês)',
+      (await pageMeses.locator('[data-testid="barra-resumo-mes-categoria-Alimentação"]').count()) === 0,
+    );
+    const altTextoJaneiro = (await pageMeses.locator('[data-testid="barras-resumo-mes-categoria"]').getAttribute('aria-label')) ?? '';
+    assert('o texto alternativo das barras cita o mês 01/2026 selecionado', altTextoJaneiro.includes('01/2026'), `aria-label="${altTextoJaneiro}"`);
+
+    await definirValorSelect(pageMeses, 'filtro-mes', '2026-02');
+    await pageMeses.waitForFunction(
+      () => document.querySelector('[data-testid="barra-resumo-mes-categoria-Alimentação"]') != null,
+    );
+    assert(
+      'ao trocar pro mês 2026-02, a barra de Alimentação aparece',
+      (await pageMeses.locator('[data-testid="barra-resumo-mes-categoria-Alimentação"]').count()) === 1,
+    );
+    assert(
+      'ao trocar pro mês 2026-02, a barra de Transporte (do mês anterior) some',
+      (await pageMeses.locator('[data-testid="barra-resumo-mes-categoria-Transporte"]').count()) === 0,
+    );
+    const altTextoFevereiro = (await pageMeses.locator('[data-testid="barras-resumo-mes-categoria"]').getAttribute('aria-label')) ?? '';
+    assert(
+      'o texto alternativo das barras muda para o mês 02/2026 depois de trocar o filtro',
+      altTextoFevereiro.includes('02/2026') && altTextoFevereiro !== altTextoJaneiro,
+      `aria-label="${altTextoFevereiro}"`,
+    );
+
+    await pageMeses.close();
+
+    // --- Mobile 360px: resumo por categoria (tabela + barras) legível, sem overflow horizontal
     const pageMobile = await browser.newPage({ viewport: { width: 360, height: 760 } });
     await pageMobile.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
@@ -225,12 +297,21 @@ async function main() {
     const semOverflow360 = await pageMobile.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     );
-    assert('360px sem overflow horizontal com o resumo por categoria visível', semOverflow360);
+    assert('360px sem overflow horizontal com o resumo por categoria (barras + tabela) visível', semOverflow360);
 
     assert(
       'em 360px o resumo por categoria continua visível (não cortado)',
       await pageMobile.locator('[data-testid="tabela-resumo-mes-categoria"]').isVisible(),
     );
+    assert(
+      'em 360px as barras do resumo por categoria continuam visíveis (não cortadas)',
+      await pageMobile.locator('[data-testid="barras-resumo-mes-categoria"]').isVisible(),
+    );
+
+    const outDir = path.join(root, 'docs', 'screenshots');
+    mkdirSync(outDir, { recursive: true });
+    await pageMobile.locator('[data-testid="painel-resumo-mes-categoria"]').scrollIntoViewIfNeeded();
+    await pageMobile.screenshot({ path: path.join(outDir, 'mobile-360-resumo-mes-categoria.png') });
 
     await pageMobile.close();
   } finally {

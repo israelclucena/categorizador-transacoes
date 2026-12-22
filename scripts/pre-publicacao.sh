@@ -266,14 +266,19 @@ _verificar_screenshots_por_conteudo() {
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' RETURN
 
-  # Três scripts geram screenshots pro README (npm run screenshots cobre a
+  # Seis scripts geram screenshots pro README (npm run screenshots cobre a
   # maioria; screenshots:fluxo e e2e-ajuda-atalhos cobrem fluxo-completo-*
-  # e mobile-360-ajuda.png respectivamente) -- regenera os três no mesmo
-  # dir temporário antes de comparar.
+  # e mobile-360-ajuda.png; capture-screenshots-tema e os e2e de metas/
+  # comparativo cobrem tema claro/escuro, metas por categoria e o
+  # comparativo com o mês anterior) -- regenera os seis no mesmo dir
+  # temporário antes de comparar.
   local regen_out regen_rc
   regen_out="$(cd "$PROJ_DIR" && SCREENSHOTS_OUT_DIR="$tmp" timeout 150 npm run screenshots 2>&1 \
     && SCREENSHOTS_OUT_DIR="$tmp" timeout 150 npm run screenshots:fluxo 2>&1 \
-    && SCREENSHOTS_OUT_DIR="$tmp" timeout 150 node scripts/e2e-ajuda-atalhos.mjs 2>&1)"
+    && SCREENSHOTS_OUT_DIR="$tmp" timeout 150 node scripts/e2e-ajuda-atalhos.mjs 2>&1 \
+    && SCREENSHOTS_OUT_DIR="$tmp" timeout 150 node scripts/capture-screenshots-tema.mjs 2>&1 \
+    && SCREENSHOTS_OUT_DIR="$tmp" timeout 150 node scripts/e2e-meta-categoria.mjs 2>&1 \
+    && SCREENSHOTS_OUT_DIR="$tmp" timeout 150 node scripts/e2e-comparativo-mes-anterior.mjs 2>&1)"
   regen_rc=$?
   if [ "$regen_rc" -ne 0 ]; then
     printf 'src/ mudou depois do último screenshot e não deu pra regenerar/verificar por conteúdo (rode npm run screenshots manualmente): %s' \

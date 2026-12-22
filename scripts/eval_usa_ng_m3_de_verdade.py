@@ -2,8 +2,8 @@
 """Eval: uso real da biblioteca ng-m3 (não só tokens CSS copiados).
 
 Critérios (definidos antes de implementar, Protocolo Gerador-Avaliador):
-1. `@israelclucena/core` é dependência real, instalada via tarball local
-   (`npm pack` do checkout real do ng-m3) — não um stub/mensagem fabricada.
+1. `ng-m3` é dependência real do registro npm (não um link local/stub) —
+   resolvida via `registry.npmjs.org` no `package-lock.json` e instalada.
 2. `app.html` usa >= 5 seletores `iu-*` distintos (grep real).
 3. `ng test` roda e passa (suíte inteira, não só os testes alterados).
 4. `ng build` (produção) roda e passa.
@@ -52,15 +52,16 @@ def record(name: str, ok: bool, detail: str = "") -> None:
 
 def check_dependencia_real() -> None:
     pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
-    dep = pkg.get("dependencies", {}).get("@israelclucena/core", "")
-    eh_tarball_local = dep.startswith("file:vendor/") and dep.endswith(".tgz")
-    tarball = ROOT / dep.removeprefix("file:") if eh_tarball_local else None
-    tarball_existe = bool(tarball and tarball.exists() and tarball.stat().st_size > 100_000)
-    instalado = (ROOT / "node_modules/@israelclucena/core/package.json").exists()
+    dep = pkg.get("dependencies", {}).get("ng-m3", "")
+    eh_semver_registro = bool(dep) and not dep.startswith("file:") and not dep.startswith("link:")
+    lock = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))
+    resolved = lock.get("packages", {}).get("node_modules/ng-m3", {}).get("resolved", "")
+    eh_registro_npm = resolved.startswith("https://registry.npmjs.org/ng-m3/")
+    instalado = (ROOT / "node_modules/ng-m3/package.json").exists()
     record(
-        "@israelclucena/core é dependência real (tarball local, npm pack)",
-        eh_tarball_local and tarball_existe and instalado,
-        f"package.json={dep!r} tarball_existe={tarball_existe} node_modules_instalado={instalado}",
+        "ng-m3 é dependência real do registro npm (não vendor/tarball local)",
+        eh_semver_registro and eh_registro_npm and instalado,
+        f"package.json={dep!r} lock_resolved={resolved!r} node_modules_instalado={instalado}",
     )
 
 

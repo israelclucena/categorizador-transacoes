@@ -1,13 +1,13 @@
 # Transaction Categorizer
 
-[🇧🇷 Versão em português](README.md)
+[🇧🇷 Versão em português](README.md) · [🚀 Live demo](https://israelclucena.github.io/categorizador-transacoes/)
 
 Portfolio micro-SaaS: imports a CSV bank statement, automatically suggests a
 category for each transaction, and learns from the user's manual corrections.
 Built with Angular standalone components + Signals, using real
 [ng-m3](https://github.com/israelclucena/ng-m3) components
-(`@israelclucena/core`: `iu-button`, `iu-select`, `iu-card`, `iu-list` and
-`iu-chip`, installed via a local `npm pack` — see `vendor/`), not just the
+(`iu-button`, `iu-select`, `iu-card`, `iu-list` and `iu-chip`, installed
+with `npm i ng-m3` straight from the registry), not just the
 M3 `--md-sys-*` tokens.
 
 > Product 1 of a 3-project portfolio series (transaction categorization →
@@ -15,10 +15,11 @@ M3 `--md-sys-*` tokens.
 > fictional.
 
 > 🔒 **Privacy:** this app has no backend. **Your data never leaves the
-> browser** — imported transactions, corrections, learned rules and custom
-> categories are only stored in your device's `localStorage`. Nothing is
-> sent to any server. The **Apagar tudo** ("Delete everything") button
-> clears everything that was saved locally.
+> browser** — imported transactions, corrections, learned rules, custom
+> categories and the month chosen in the filter are only stored in your
+> device's `localStorage`. Nothing is sent to any server. The **Apagar
+> tudo** ("Delete everything") button (with a confirmation step) clears
+> everything that was saved locally.
 
 ## Problem
 
@@ -61,19 +62,26 @@ npm run screenshots:fluxo   # starts a temporary ng serve, runs the real flow, b
 | ![Mobile 360px, CSV imported](docs/screenshots/mobile-360-importado.png) | ![Mobile 360px, rules panel](docs/screenshots/mobile-360-regras.png) | ![Mobile 360px, categories panel](docs/screenshots/mobile-360-categorias.png) | ![Desktop, corrected transaction](docs/screenshots/desktop-corrigido.png) | ![Desktop, monthly summary ready to print](docs/screenshots/desktop-resumo-mensal.png) |
 
 Flow shown: import `public/dados-exemplo.csv` → automatic keyword-based
-categorization → a summary with the grand total front and center (one big
-number, the top category in a sentence, per-category detail hidden behind
-"Ver totais por categoria") → correct one category via the `iu-select` (ng-m3) → the
-correction becomes a learned rule, visible in the rules panel, taking
-priority over the default rule the next time a transaction with the same
-description appears. The **Exportar CSV** button downloads the categorized
-statement (`data,descricao,valor,categoria`). Categories themselves are
+categorization → a **summary by category** with the grand total front and
+center (one big number, the top category in a sentence, per-category
+detail hidden behind "Ver totais por categoria") → correct one category
+via the `iu-select` (ng-m3) → the correction becomes a learned rule,
+visible in the rules panel, taking priority over the default rule the
+next time a transaction with the same description appears. Each learned
+rule can be **edited** (change its match pattern or its category) or
+**deleted**/removed (with a confirmation step before removing) right in
+that panel — see the rules panel screenshot above. The **Exportar CSV** button downloads the transactions
+currently visible on screen (respects active search/filters) as a CSV with
+columns `data;descricao;valor;categoria`, `;` separator and a UTF-8 BOM
+(opens correctly in pt-BR Excel), filename stamped with today's date. Categories themselves are
 editable in the **Categorias** panel: create a new one, rename it (the
 change propagates to transactions and rules that already used the old
 name), or archive it (it disappears from new selection options but never
 erases history). All of this persists in the browser: reloading the page
-keeps transactions, rules and categories; the **Apagar tudo** button (with
-a confirmation step) clears everything at once, including custom
+keeps transactions, rules, categories and the month chosen in the filter;
+if the browser's storage is unavailable (private tab) or full, a discreet
+warning tells you instead of the app breaking. The **Apagar tudo** button
+(with a confirmation step) clears everything at once, including custom
 categories. The **Resumo do mês para impressão** button opens a sheet with
 the month's total, total per category and the biggest expenses, with its
 own print stylesheet (`@media print`) that isolates just that sheet onto a
@@ -92,11 +100,85 @@ The screen is never blank: empty, loading, and error are explicit states
 screenshots at `docs/screenshots/mobile-360-vazio.png`,
 `mobile-360-carregando.png`, and `mobile-360-erro.png`.
 
+A **Como usar** ("How to use") panel (4 steps: import, review, correct,
+export) opens on its own on the first visit and reopens via the **Ajuda**
+("Help") button in the header or the `?` shortcut. It documents
+**keyboard review** of the transaction list (`↑`/`↓` moves focus between
+rows without needing `Tab`, `Enter` on the focused row opens the selector
+to change the category) and the **undo** shortcut (`Ctrl`/`Cmd`+`Z`, undoes
+the last category correction or rule edit/removal). It closes with `Esc`,
+the close button, or clicking outside the panel:
+
+![Mobile help panel: 4 usage steps and the keyboard-shortcut table, including ↑/↓ for keyboard review and Ctrl+Z for undo](docs/screenshots/mobile-360-ajuda.png)
+
+### What else the app does today
+
+Beyond the basic flow above, the app has grown in these directions:
+
+- **Chart by category.** Below the transaction table, a bar chart shows how
+  much each category weighs in the month (amount and percentage next to
+  each bar), with an equivalent table behind "Ver tabela" for anyone who
+  prefers numbers to a bar:
+
+  ![Bar chart by category, mobile 360px](docs/screenshots/mobile-360-grafico-categoria.png)
+
+- **Several statement formats accepted.** Besides the standard CSV layout,
+  import handles a header with preamble lines before the table and
+  Latin-1-encoded files (not just UTF-8), and names exactly which column was
+  missing when a file doesn't match what's expected — no need to manually
+  reformat the statement before importing.
+- **Duplicate transaction warning.** If a transaction that was already
+  imported shows up again (same date, description and amount), a warning
+  appears on the review screen before confirming the import, with the option
+  to skip the duplicates (default) or import all of them anyway.
+- **Offer to create a rule when correcting.** Correcting a transaction's
+  category offers to apply the same correction at once to every other
+  transaction with the same description, not just the one that was
+  corrected:
+
+  ![Offer to apply the correction to every transaction with the same description, mobile 360px](docs/screenshots/mobile-360-oferta-regra.png)
+
+- **Save and load rules as a file.** The rules panel downloads a `.json`
+  file with every learned rule and also loads a file saved earlier (shows
+  how many rules will come in and only replaces the current ones after
+  confirming); a file with an unknown format version or corrupted JSON is
+  rejected with a clear warning, without changing anything.
+- **Goals per category.** Each category can get an optional monthly goal
+  amount; a progress bar shows how much of it has already been spent this
+  month and changes state (within the goal, close to the limit, over
+  budget):
+
+  ![Goals per category with a progress bar, mobile 360px](docs/screenshots/mobile-360-metas-categoria.png)
+
+- **Comparison with the previous month.** The monthly summary shows which
+  categories rose and fell the most compared to the previous month, side by
+  side with each one's total:
+
+  ![Comparison with the previous month, mobile 360px](docs/screenshots/mobile-360-comparativo-mes-anterior.png)
+
+- **Pick up where you left off.** Reloading the page or coming back another
+  day keeps transactions, rules, categories, goals and the month chosen in
+  the filter — all saved in the browser's `localStorage` (see "Privacy" at
+  the top).
+- **Two CSV exports**, not just one: the transactions visible on screen
+  (respecting active search/filters) and, separately, the monthly summary by
+  category — both with a `;` separator and a UTF-8 BOM so they open correctly
+  in pt-BR Excel.
+
+### Light and dark themes
+
+The app follows the operating system's theme and also lets you switch it
+manually, with controls reviewed to work in both themes:
+
+| Light | Dark | Dark, with the previous-month comparison |
+| --- | --- | --- |
+| ![Light theme, mobile 360px](docs/screenshots/mobile-360-tema-claro.png) | ![Dark theme, mobile 360px](docs/screenshots/mobile-360-tema-escuro.png) | ![Dark theme on desktop, showing the comparison with the previous month](docs/screenshots/desktop-tema-escuro-comparativo-mes-anterior.png) |
+
 ## Stack
 
 - Angular 22 (standalone components, Signals, zero NgModules)
 - TypeScript, no RxJS on the main path
-- `@israelclucena/core` (ng-m3) + `@material/web` — real components, not copied CSS
+- `ng-m3` + `@material/web` — real components, not copied CSS
 - Vitest for unit and component tests
 - Playwright (dev-only) to generate the portfolio screenshots
 
@@ -278,9 +360,14 @@ Coverage:
   probes `localStorage` once (private browsing or a browser blocking storage
   never breaks anything) and wraps every read/write in `try/catch` —
   corrupted JSON, an unexpected item shape, or exceeding quota just make the
-  app fall back to memory-only, never throwing for the caller. `RulesService`
-  and `App` call it right after each mutation (no `effect()`, so the moment
-  data gets saved stays deterministic and easy to test).
+  app fall back to memory-only, never throwing for the caller. Every
+  absorbed failure is exposed through `aviso()` (a signal) so the screen can
+  warn discreetly instead of silently doing nothing. Saved data uses a
+  `{ versao, dados }` envelope, but data saved by an earlier app version
+  (no envelope) still loads normally — only an unknown future version gets
+  ignored (with a warning). `RulesService` and `App` call it right after
+  each mutation (no `effect()`, so the moment data gets saved stays
+  deterministic and easy to test).
 - **Regression test against the real DOM.** A real bug showed up during
   review (the `<select>` always showing the first option due to a
   `[value]`/`@for` timing issue); the fix (`[selected]` per `<option>`) got a
@@ -297,6 +384,27 @@ Coverage:
   the same day of the month suggest "Moradia"/"Salário" even without a
   keyword match in the description).
 - Architecture diagram in the README (currently text-only).
+
+## Features and the eval that proves each one
+
+Every feature listed above has a scored eval behind it that actually checks
+it (see the "Tests" section above); none of them is a promise without a test.
+
+| Feature | Eval |
+| --- | --- |
+| Summary by category | `scripts/eval_resumo_categoria_tela.py` |
+| Keyboard review | `scripts/eval_navegacao_linhas_teclado.py` |
+| Undo | `scripts/eval_desfazer_correcao.py` |
+| Edit/delete rules | `scripts/eval_regras_editar_apagar_desfazer.py` |
+| Chart by category | `scripts/eval_dados_exemplo.py` |
+| Several statement formats | `scripts/eval_importar_csv_formatos.py`, `scripts/eval_importar_formatos_extrato.py` |
+| Duplicate transaction warning | `scripts/eval_avisar_transacao_repetida.py` |
+| Offer to create a rule when correcting | `scripts/eval_oferta_regra.py` |
+| Save/load rules as a file | `scripts/eval_regras_salvar_carregar_arquivo.py` |
+| Goals per category | `scripts/eval_meta_categoria.py` |
+| Comparison with the previous month | `scripts/eval_comparativo_mes_anterior.py` |
+| Pick up where you left off | `scripts/eval_persistencia_local.py` |
+| CSV export (transactions and monthly summary) | `scripts/eval_export_resumo.py` |
 
 ## License
 

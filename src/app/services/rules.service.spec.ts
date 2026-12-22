@@ -56,6 +56,25 @@ describe('RulesService', () => {
     expect(service.regras().length).toBe(0);
   });
 
+  it('aprender retorna a regra criada, com o id dela', () => {
+    const regra = service.aprender('Posto Shell', 'Outros');
+
+    expect(regra?.id).toBe(service.regras()[0].id);
+    expect(regra?.padrao).toBe('Posto Shell');
+  });
+
+  it('aprender numa descrição já conhecida retorna a regra existente com a categoria nova', () => {
+    const primeira = service.aprender('Posto Shell', 'Outros');
+    const segunda = service.aprender('Posto Shell', 'Transporte');
+
+    expect(segunda?.id).toBe(primeira?.id);
+    expect(segunda?.categoria).toBe('Transporte');
+  });
+
+  it('aprender com descrição vazia retorna null', () => {
+    expect(service.aprender('   ', 'Outros')).toBeNull();
+  });
+
   it('conflito: quando duas regras casam o mesmo texto, a de maior prioridade (topo) vence', () => {
     service.aprender('Posto Shell', 'Transporte');
     service.aprender('Shell', 'Outros');

@@ -14,7 +14,9 @@ import { resolvePlaywrightModule } from './ng-m3-root.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const outDir = path.join(root, 'docs', 'screenshots');
+const outDir = process.env.SCREENSHOTS_OUT_DIR
+      ? path.resolve(process.env.SCREENSHOTS_OUT_DIR)
+      : path.join(root, 'docs', 'screenshots');
 mkdirSync(outDir, { recursive: true });
 
 // Resolve já no topo: sem Playwright o script falha (ou pula, só com

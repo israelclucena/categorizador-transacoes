@@ -69,6 +69,11 @@ function assert(nome, condicao, detalhe = '') {
   console.log(`[${status}] ${nome}${detalhe && !condicao ? ` — ${detalhe}` : ''}`);
 }
 
+// `1,234.56` (locale padrão do pipe `number` do Angular, en-US) -> 1234.56
+function parseNumeroExibido(texto) {
+  return Number(texto.replace(/,/g, ''));
+}
+
 function parseRgb(corTexto) {
   const m = corTexto.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [255, 255, 255];
@@ -283,15 +288,33 @@ async function main() {
 
     const botaoExportar = page.locator('[data-testid="botao-exportar-csv"]');
     assert('botão de exportar aparece após importar', await botaoExportar.isVisible());
+    const rotuloBotaoExportar = await botaoExportar.innerText();
+    assert(
+      'botão de exportar tem rótulo visível "Exportar CSV"',
+      rotuloBotaoExportar.trim() === 'Exportar CSV',
+      `rótulo="${rotuloBotaoExportar}"`,
+    );
+
+    const dataHoje = new Date();
+    const nomeEsperado = `transacoes-categorizadas-${dataHoje.getFullYear()}-${String(dataHoje.getMonth() + 1).padStart(2, '0')}-${String(dataHoje.getDate()).padStart(2, '0')}.csv`;
 
     const [download] = await Promise.all([page.waitForEvent('download'), botaoExportar.click()]);
     const caminhoBaixado = await download.path();
     assert('clicar em exportar dispara um download real', !!caminhoBaixado);
-    assert('nome do arquivo exportado é o esperado', download.suggestedFilename() === 'transacoes-categorizadas.csv');
+    assert(
+      'nome do arquivo exportado leva a data de hoje',
+      download.suggestedFilename() === nomeEsperado,
+      `esperado "${nomeEsperado}", obtido "${download.suggestedFilename()}"`,
+    );
 
-    const csvExportado = readFileSync(caminhoBaixado, 'utf8');
+    const bufferBaixado = readFileSync(caminhoBaixado);
+    assert(
+      'CSV exportado começa com o BOM UTF-8 (Excel em pt-BR reconhece acentuação sem assistente)',
+      bufferBaixado[0] === 0xef && bufferBaixado[1] === 0xbb && bufferBaixado[2] === 0xbf,
+    );
+    const csvExportado = bufferBaixado.toString('utf8').replace(/^﻿/, '');
     const linhasCsv = csvExportado.trim().split(/\r?\n/);
-    assert('CSV exportado começa com o cabeçalho correto', linhasCsv[0] === 'data,descricao,valor,categoria');
+    assert('CSV exportado começa com o cabeçalho correto (separador ;)', linhasCsv[0] === 'data;descricao;valor;categoria');
     assert(
       'CSV exportado tem cabeçalho + uma linha por transação',
       linhasCsv.length === linhasAmostra.length + 1,
@@ -301,8 +324,97 @@ async function main() {
     const linhaUber = linhasCsv.find((l) => l.includes('Uber Trip Centro'));
     assert(
       'linha exportada da transação corrigida termina com a categoria corrigida (Lazer)',
-      !!linhaUber && linhaUber.endsWith(',Lazer'),
+      !!linhaUber && linhaUber.endsWith(';Lazer'),
       `linha="${linhaUber}"`,
+    );
+
+    // --- Exportar respeita o recorte da busca/filtro, não a lista inteira.
+    await page.locator('[data-testid="filtro-busca"]').fill('uber');
+    await page.waitForFunction(() => document.querySelectorAll('.painel-tabela tbody tr').length === 1);
+    const [downloadFiltrado] = await Promise.all([page.waitForEvent('download'), botaoExportar.click()]);
+    const caminhoFiltrado = await downloadFiltrado.path();
+    const csvFiltrado = readFileSync(caminhoFiltrado, 'utf8').replace(/^﻿/, '');
+    const linhasCsvFiltrado = csvFiltrado.trim().split(/\r?\n/);
+    assert(
+      'CSV exportado com busca ativa só traz a transação visível (respeita o filtro, não a lista inteira)',
+      linhasCsvFiltrado.length === 2 && linhasCsvFiltrado[1].includes('Uber Trip Centro'),
+      `linhas=${JSON.stringify(linhasCsvFiltrado)}`,
+    );
+    await page.locator('[data-testid="filtro-busca"]').fill('');
+    await page.waitForFunction(
+      (esperado) => document.querySelectorAll('.painel-tabela tbody tr').length === esperado,
+      linhasAmostra.length,
+    );
+
+    // --- Botão de exportar é acessível por teclado: focado, Enter dispara o download (sem clique de mouse).
+    await page.locator('[data-testid="botao-exportar-csv"] md-outlined-button').focus();
+    const exportarFocado = await page.evaluate(
+      () => document.activeElement?.closest('[data-testid="botao-exportar-csv"]') != null,
+    );
+    assert('botão "Exportar CSV" recebe foco de teclado', exportarFocado);
+    const [downloadTeclado] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+    assert('Enter no botão focado (teclado, sem clique de mouse) dispara o download do CSV', !!(await downloadTeclado.path()));
+
+    // --- "Baixar resumo" (mês + categoria): baixa de verdade e confere contra a tela.
+    const botaoResumoMensal = page.locator('[data-testid="botao-baixar-resumo-mensal"]');
+    assert('botão "Baixar resumo" aparece após importar', await botaoResumoMensal.isVisible());
+
+    const totalTelaTexto = await page.locator('[data-testid="resumo-numero-total"]').textContent();
+    const totalTela = parseNumeroExibido(totalTelaTexto ?? '');
+
+    const [downloadResumo] = await Promise.all([page.waitForEvent('download'), botaoResumoMensal.click()]);
+    const caminhoResumo = await downloadResumo.path();
+    assert('clicar em "Baixar resumo" dispara um download real', !!caminhoResumo);
+
+    const bufferResumo = readFileSync(caminhoResumo);
+    assert(
+      'resumo baixado começa com o BOM UTF-8',
+      bufferResumo[0] === 0xef && bufferResumo[1] === 0xbb && bufferResumo[2] === 0xbf,
+    );
+    const csvResumo = bufferResumo.toString('utf8').replace(/^﻿/, '');
+    const linhasResumo = csvResumo.trim().split(/\r?\n/);
+    assert(
+      'resumo baixado começa com o cabeçalho correto (mes;categoria;total;quantidade)',
+      linhasResumo[0] === 'mes;categoria;total;quantidade',
+    );
+
+    const linhasDadosResumo = linhasResumo.slice(1).map((l) => l.split(';'));
+    assert(
+      'todas as linhas do resumo são do único mês do CSV de exemplo (2026-01)',
+      linhasDadosResumo.length > 0 && linhasDadosResumo.every((l) => l[0] === '2026-01'),
+      `linhas=${JSON.stringify(linhasDadosResumo)}`,
+    );
+
+    const somaResumo = linhasDadosResumo.reduce((soma, l) => soma + Number(l[2]), 0);
+    assert(
+      'a soma dos totais do resumo baixado confere com o número mostrado na tela',
+      Math.abs(somaResumo - totalTela) < 0.01,
+      `somaResumo=${somaResumo} totalTela=${totalTela}`,
+    );
+
+    const quantidadeTotalResumo = linhasDadosResumo.reduce((soma, l) => soma + Number(l[3]), 0);
+    assert(
+      'a soma das quantidades do resumo confere com o total de transações importadas',
+      quantidadeTotalResumo === linhasAmostra.length,
+      `quantidadeTotalResumo=${quantidadeTotalResumo} esperado=${linhasAmostra.length}`,
+    );
+
+    assert(
+      'existe ao menos uma linha com valor negativo (gasto) no resumo',
+      linhasDadosResumo.some((l) => Number(l[2]) < 0),
+      `linhas=${JSON.stringify(linhasDadosResumo)}`,
+    );
+
+    // --- Botão "Baixar resumo" é acessível por teclado: focado, Enter dispara o download.
+    await page.locator('[data-testid="botao-baixar-resumo-mensal"] md-outlined-button').focus();
+    const resumoMensalFocado = await page.evaluate(
+      () => document.activeElement?.closest('[data-testid="botao-baixar-resumo-mensal"]') != null,
+    );
+    assert('botão "Baixar resumo" recebe foco de teclado', resumoMensalFocado);
+    const [downloadResumoTeclado] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+    assert(
+      'Enter no botão focado (teclado, sem clique de mouse) dispara o download do resumo',
+      !!(await downloadResumoTeclado.path()),
     );
 
     // --- Contraste AA nos textos principais (fundo real da tela, não hardcoded)

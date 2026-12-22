@@ -11,14 +11,24 @@ Critérios (Protocolo Gerador-Avaliador, definidos antes de medir):
    como "/home/") -- só caminhos relativos, pra funcionar em qualquer
    subpasta depois do build.
 3. screenshot-demo.png é cópia real de um screenshot já existente em
-   docs/screenshots/ (bytes idênticos) -- "captura real da demo", não uma
-   imagem fabricada/placeholder.
+   docs/screenshots/ (equivalente por conteúdo via scripts/screenshot_diff.py,
+   mesmo critério tolerante a jitter de rasterização usado pelos outros evals
+   de screenshot do projeto -- bytes exatos são frágeis demais: a bateria
+   completa regenera docs/screenshots/desktop-corrigido.png como efeito
+   colateral de outros evals, com jitter mínimo de poucos pixels a cada
+   captura, o que já causou falso vermelho aqui) -- "captura real da demo",
+   não uma imagem fabricada/placeholder.
 4. package.json não ganhou dependência nem devDependency nova (mesmo
    conjunto de chaves de antes desta mudança).
 5. `node scripts/smoke-apresentacao.mjs` roda de verdade (porta efêmera,
    Chromium real, 2 páginas) e termina com exit 0 -- 3 passos, screenshot
    carregando, link relativo pra demo, contraste AA e sem overflow em
    360px, nos dois idiomas.
+6. Os dois HTMLs citam, em texto, as funções atuais do app (gráfico por
+   categoria, vários formatos de extrato, aviso de transação repetida,
+   oferta de regra ao corrigir, salvar/carregar regras, metas por
+   categoria, comparação com o mês anterior, continuar de onde parou e
+   exportações em CSV) -- falha se qualquer uma sumir da landing.
 
 Uso: python3 scripts/eval_pagina_apresentacao.py
 """
@@ -70,23 +80,38 @@ check(
     f"violações: {violacoes}" if violacoes else "",
 )
 
-# 3. screenshot é captura real (bytes idênticos a algum screenshot já existente)
+# 3. screenshot é captura real (equivalente por conteúdo a algum screenshot
+# já existente -- tolera o jitter de rasterização entre capturas, igual ao
+# critério usado pelos demais evals de screenshot do projeto).
+SCREENSHOT_DIFF = PROJ / "scripts" / "screenshot_diff.py"
 screenshots_dir = PROJ / "docs" / "screenshots"
 captura = APRESENTACAO / "screenshot-demo.png"
 captura_real = False
 detalhe_captura = "docs/screenshots/ não encontrado"
 if captura.is_file() and screenshots_dir.is_dir():
-    bytes_captura = captura.read_bytes()
-    iguais = [p.name for p in screenshots_dir.glob("*.png") if p.read_bytes() == bytes_captura]
-    captura_real = bool(iguais)
-    detalhe_captura = f"idêntico a docs/screenshots/{iguais[0]}" if iguais else "nenhum screenshot em docs/screenshots/ bate byte a byte"
-check("screenshot-demo.png é captura real (idêntico a um screenshot existente em docs/screenshots/)", captura_real, detalhe_captura)
+    equivalentes = []
+    for png in sorted(screenshots_dir.glob("*.png")):
+        diff = subprocess.run(
+            [sys.executable, str(SCREENSHOT_DIFF), str(captura), str(png)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if diff.returncode == 0 and "EQUIVALENTE" in diff.stdout:
+            equivalentes.append(png.name)
+    captura_real = bool(equivalentes)
+    detalhe_captura = (
+        f"equivalente por conteúdo a docs/screenshots/{equivalentes[0]}"
+        if equivalentes
+        else "nenhum screenshot em docs/screenshots/ bate por conteúdo"
+    )
+check("screenshot-demo.png é captura real (equivalente por conteúdo a um screenshot existente em docs/screenshots/)", captura_real, detalhe_captura)
 
 # 4. nenhuma dependência nova em package.json
 pkg = json.loads((PROJ / "package.json").read_text(encoding="utf-8"))
 deps_esperadas = {
     "@angular/common", "@angular/compiler", "@angular/core", "@angular/forms",
-    "@angular/platform-browser", "@angular/router", "@israelclucena/core",
+    "@angular/platform-browser", "@angular/router", "ng-m3",
     "@material/web", "leaflet", "rxjs", "tslib",
 }
 devdeps_esperadas = {
@@ -102,6 +127,31 @@ check(
     not deps_novas,
     f"novas: {sorted(deps_novas)}" if deps_novas else "",
 )
+
+# 6. as funções atuais do app continuam citadas nos dois HTMLs (falha se
+# alguma sumir da landing numa revisão futura sem ninguém notar).
+FUNCOES_LANDING = [
+    ("gráfico por categoria", re.compile(r"gr[áa]fico (de barras )?por categoria|chart by category", re.IGNORECASE)),
+    ("vários formatos de extrato", re.compile(r"v[áa]rios formatos de extrato|several statement formats", re.IGNORECASE)),
+    ("aviso de transação repetida", re.compile(r"transa[çc][ãa]o repetida|duplicate transaction", re.IGNORECASE)),
+    ("oferta de regra ao corrigir", re.compile(r"oferta de regra ao corrigir|offer a rule when correcting", re.IGNORECASE)),
+    ("salvar/carregar regras", re.compile(r"salvar/carregar regras|save/load rules", re.IGNORECASE)),
+    ("metas por categoria", re.compile(r"metas por categoria|goals per category", re.IGNORECASE)),
+    ("comparação com o mês anterior", re.compile(r"compara[çc][ãa]o com o m[êe]s anterior|comparison with the previous month", re.IGNORECASE)),
+    ("continuar de onde parou", re.compile(r"continuar de onde parou|pick up where you left off", re.IGNORECASE)),
+    ("exportações em csv", re.compile(r"exporta[çc][õo]es em csv|csv exports?", re.IGNORECASE)),
+]
+for nome_html in ("index.html", "index.en.html"):
+    caminho = APRESENTACAO / nome_html
+    if not caminho.is_file():
+        continue
+    texto = caminho.read_text(encoding="utf-8")
+    faltando_funcoes = [nome for nome, padrao in FUNCOES_LANDING if not padrao.search(texto)]
+    check(
+        f"{nome_html}: cita as funções atuais do app ({len(FUNCOES_LANDING)} verificadas)",
+        not faltando_funcoes,
+        f"faltando: {faltando_funcoes}" if faltando_funcoes else "",
+    )
 
 # 5. smoke real (Playwright, 360px, pt+en) termina verde
 smoke = subprocess.run(["node", "scripts/smoke-apresentacao.mjs"], cwd=PROJ, capture_output=True, text=True)

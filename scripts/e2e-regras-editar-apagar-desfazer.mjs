@@ -179,10 +179,24 @@ async function main() {
       `antes="${categoriaRegraAntes}" depois="${categoriaRegraDepois}"`,
     );
 
-    const categoriaTransacaoAposEditar = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
-      primeiraLinhaId,
-    );
+    // O select da transação é reclassificado pelo mesmo tick de signals que atualizou o
+    // select da regra, mas o valor exposto por `iu-select`/`md-outlined-select` (web
+    // component) só reflete o novo `[selected]` depois da própria reconciliação
+    // assíncrona do componente -- ler `.value` uma única vez aqui corre com essa
+    // reconciliação. Espera por condição (não por tempo fixo) até estabilizar.
+    let categoriaTransacaoAposEditar;
+    try {
+      await page.waitForFunction(
+        (args) => document.querySelector(`[data-testid="${args.testid}"] md-outlined-select`)?.value === args.esperado,
+        { testid: primeiraLinhaId, esperado: categoriaRegraDepois },
+      );
+      categoriaTransacaoAposEditar = categoriaRegraDepois;
+    } catch {
+      categoriaTransacaoAposEditar = await page.evaluate(
+        (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+        primeiraLinhaId,
+      );
+    }
     assert(
       'editar a regra reclassifica NA HORA a transação já importada (sem reimportar)',
       categoriaTransacaoAposEditar === categoriaRegraDepois,
@@ -205,10 +219,19 @@ async function main() {
     await page.waitForSelector('.regras-vazio');
     assert('confirmar a remoção (teclado) apaga a regra', await page.locator('.regras-vazio').count() === 1);
 
-    const categoriaTransacaoAposApagar = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
-      primeiraLinhaId,
-    );
+    let categoriaTransacaoAposApagar;
+    try {
+      await page.waitForFunction(
+        (args) => document.querySelector(`[data-testid="${args.testid}"] md-outlined-select`)?.value === args.esperado,
+        { testid: primeiraLinhaId, esperado: categoriaOriginal },
+      );
+      categoriaTransacaoAposApagar = categoriaOriginal;
+    } catch {
+      categoriaTransacaoAposApagar = await page.evaluate(
+        (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+        primeiraLinhaId,
+      );
+    }
     assert(
       'apagar a regra reclassifica NA HORA a transação de volta à categoria automática',
       categoriaTransacaoAposApagar === categoriaOriginal,
@@ -220,10 +243,19 @@ async function main() {
     await page.waitForSelector('[data-testid="painel-regras"] tbody tr');
     assert('Ctrl+Z depois de apagar restaura a regra na lista', await page.locator('[data-testid="painel-regras"] tbody tr').count() === 1);
 
-    const categoriaTransacaoAposDesfazer = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
-      primeiraLinhaId,
-    );
+    let categoriaTransacaoAposDesfazer;
+    try {
+      await page.waitForFunction(
+        (args) => document.querySelector(`[data-testid="${args.testid}"] md-outlined-select`)?.value === args.esperado,
+        { testid: primeiraLinhaId, esperado: categoriaRegraDepois },
+      );
+      categoriaTransacaoAposDesfazer = categoriaRegraDepois;
+    } catch {
+      categoriaTransacaoAposDesfazer = await page.evaluate(
+        (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+        primeiraLinhaId,
+      );
+    }
     assert(
       'Ctrl+Z também restaura a categoria da transação (não só a regra)',
       categoriaTransacaoAposDesfazer === categoriaRegraDepois,

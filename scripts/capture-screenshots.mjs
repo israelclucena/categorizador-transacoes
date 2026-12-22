@@ -86,6 +86,22 @@ async function corrigirPrimeiraCategoria(pagina, categoria) {
   }, categoria);
 }
 
+/** Corrige a categoria da linha cuja descrição contém `trechoDescricao` (ex.: "iFood Pedido",
+ * que tem um número de documento -- útil pra capturar a oferta "Aplicar a todas com <trecho>?"). */
+async function corrigirCategoriaDaLinha(pagina, trechoDescricao, categoria) {
+  await pagina.waitForSelector('.painel-tabela md-outlined-select');
+  await pagina.evaluate(
+    ({ trecho, valor }) => {
+      const linhas = Array.from(document.querySelectorAll('.tabela-transacoes tbody tr'));
+      const linha = linhas.find((tr) => tr.getAttribute('aria-label')?.includes(trecho));
+      const select = linha?.querySelector('md-outlined-select');
+      select.value = valor;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    { trecho: trechoDescricao, valor: categoria },
+  );
+}
+
 async function main() {
   await waitForServer(url);
 
@@ -157,6 +173,36 @@ async function main() {
     await paginaMobile.locator('[data-testid="painel-categorias"]').scrollIntoViewIfNeeded();
     await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-categorias.png') });
     await paginaMobile.close();
+
+    // Mobile — 360px, oferta de regra generalizada ("Aplicar a todas com <trecho>?"):
+    // página própria com um CSV sintético que tem 2 descrições com o mesmo trecho e
+    // números de documento diferentes (dados-exemplo.csv só repete isso em 1 linha,
+    // o que faria a contagem da oferta dar zero e ela nunca apareceria).
+    const paginaOferta = await browser.newPage({ viewport: { width: 360, height: 760 } });
+    await semAjuda(paginaOferta);
+    await paginaOferta.goto(url);
+    await paginaOferta.waitForSelector('[data-testid="input-csv"]');
+    await paginaOferta.evaluate(() => {
+      const csv =
+        'data,descricao,valor\n' +
+        '2026-01-07,iFood Pedido 4521,-37.90\n' +
+        '2026-01-09,iFood Pedido 7788,-29.90\n' +
+        '2026-01-11,Mercado Bom Preco,-64.00';
+      const arquivo = new File([csv], 'oferta-regra.csv', { type: 'text/csv' });
+      const transferencia = new DataTransfer();
+      transferencia.items.add(arquivo);
+      const input = document.querySelector('[data-testid="input-csv"]');
+      input.files = transferencia.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await paginaOferta.waitForSelector('[data-testid="painel-conferencia"]');
+    await paginaOferta.click('[data-testid="botao-confirmar-importacao"]');
+    await paginaOferta.waitForSelector('.tabela-transacoes');
+    await corrigirCategoriaDaLinha(paginaOferta, 'iFood Pedido', 'Lazer');
+    await paginaOferta.waitForSelector('[data-testid="oferta-regra"]');
+    await paginaOferta.locator('[data-testid="oferta-regra"]').scrollIntoViewIfNeeded();
+    await paginaOferta.screenshot({ path: path.join(outDir, 'mobile-360-oferta-regra.png') });
+    await paginaOferta.close();
 
     // Desktop
     const paginaDesktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });

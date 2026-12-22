@@ -12,23 +12,23 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import {
-  ButtonComponent,
-  CardComponent,
-  ChipComponent,
-  ListComponent,
-  ListItemComponent,
-  SelectComponent,
-} from '@israelclucena/core';
+import { ButtonComponent, ChipComponent, ListComponent, ListItemComponent, SelectComponent } from 'ng-m3';
 import { CATEGORIAS, Categoria, Transacao } from './models/transaction';
 import { RegraCategorizacao } from './models/rule';
+import { PainelResumoComponent } from './painel-resumo/painel-resumo';
+import { ResumoImpressaoComponent } from './resumo-impressao/resumo-impressao';
+import { ResumoMesCategoriaComponent } from './resumo-mes-categoria/resumo-mes-categoria';
 import { AjudaService } from './services/ajuda.service';
 import { CategorizerService } from './services/categorizer.service';
 import { CategoriesService } from './services/categories.service';
 import { CampoCsv, CsvParserService, FormatoDetectado, LinhaCsv } from './services/csv-parser.service';
+import { DuplicatasService } from './services/duplicatas.service';
 import { ExportService } from './services/export.service';
 import { PersistenceService } from './services/persistence.service';
+import { calcularProgressoMeta, EstadoMeta, MetasService, ROTULOS_ESTADO_META } from './services/metas.service';
+import { RulesFileService } from './services/rules-file.service';
 import { RulesService } from './services/rules.service';
+import { SugestaoRegraService } from './services/sugestao-regra.service';
 import { TemaService } from './services/tema.service';
 import { UndoService } from './services/undo.service';
 
@@ -45,11 +45,38 @@ export interface PreviaImportacao {
   formato: FormatoDetectado;
   amostra: LinhaCsv[];
   totalLinhas: number;
+  /** Quantas das `totalLinhas` já estão na lista atual (mesma data, valor e descrição normalizada). */
+  totalRepetidas: number;
+}
+
+/** 'estavel' = mesma magnitude do mês anterior (diferença zero), não é "subiu" nem "caiu". */
+export type SinalComparativo = 'subiu' | 'caiu' | 'estavel';
+
+export interface ComparativoCategoria {
+  categoria: Categoria;
+  valor: number;
+  valorAnterior: number;
+  diferencaValor: number;
+  /** null quando `nova` é true (sem base pra calcular %, evita percentual infinito). */
+  diferencaPercentual: number | null;
+  /** true quando a categoria não teve nenhuma transação no mês anterior (categoria nova ou anterior zerado). */
+  nova: boolean;
+  sinal: SinalComparativo;
 }
 
 @Component({
   selector: 'app-root',
-  imports: [DecimalPipe, ButtonComponent, CardComponent, ChipComponent, ListComponent, ListItemComponent, SelectComponent],
+  imports: [
+    DecimalPipe,
+    ButtonComponent,
+    ChipComponent,
+    ListComponent,
+    ListItemComponent,
+    SelectComponent,
+    PainelResumoComponent,
+    ResumoImpressaoComponent,
+    ResumoMesCategoriaComponent,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.css',
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -57,7 +84,11 @@ export interface PreviaImportacao {
 export class App {
   private readonly csvParser = inject(CsvParserService);
   private readonly categorizer = inject(CategorizerService);
+  private readonly duplicatasService = inject(DuplicatasService);
   private readonly rulesService = inject(RulesService);
+  private readonly rulesFileService = inject(RulesFileService);
+  private readonly metasService = inject(MetasService);
+  private readonly sugestaoRegra = inject(SugestaoRegraService);
   private readonly categoriesService = inject(CategoriesService);
   private readonly exportService = inject(ExportService);
   private readonly persistence = inject(PersistenceService);
@@ -92,6 +123,13 @@ export class App {
   protected readonly confirmandoApagarTudo = signal(false);
   /** Id da regra com a confirmação inline de remoção aberta na lista "Regras aprendidas" (null = nenhuma). */
   protected readonly confirmandoRemoverRegraId = signal<string | null>(null);
+  /** Regras lidas de um arquivo `.json` válido, aguardando confirmação antes de substituir as atuais. */
+  protected readonly previaCarregarRegras = signal<RegraCategorizacao[] | null>(null);
+  /** Metas lidas junto do arquivo de regras (quando presentes). Null = arquivo sem o campo "metas"
+   * (versão 1) -- nesse caso a confirmação não mexe nas metas já salvas no navegador. */
+  private previaCarregarMetas: Record<string, number> | null = null;
+  /** Mensagem de erro da carga de arquivo de regras (arquivo inválido, versão desconhecida etc). */
+  protected readonly erroRegras = signal<string | null>(null);
   /** "Apagar tudo" só faz sentido (e só aparece) quando há algo que ele de fato muda: transações, regras
    * aprendidas, ou categorias já diferentes do padrão semeado (criada, renomeada ou arquivada). */
   protected readonly existeAlgoParaApagar = computed(
@@ -99,16 +137,36 @@ export class App {
       this.transacoes().length > 0 ||
       this.regras().length > 0 ||
       this.categorias().length !== CATEGORIAS.length ||
-      this.categorias().some((categoria) => categoria.arquivada || !CATEGORIAS.includes(categoria.nome as (typeof CATEGORIAS)[number])),
+      this.categorias().some((categoria) => categoria.arquivada || !CATEGORIAS.includes(categoria.nome as (typeof CATEGORIAS)[number])) ||
+      Object.keys(this.metasService.metas()).length > 0,
   );
   /** Mensagem lida pelo leitor de tela (região aria-live) ao corrigir uma categoria. */
   protected readonly anuncio = signal('');
+  /** Oferta discreta, após uma correção manual, de generalizar a regra recém-aprendida para um
+   * trecho da descrição sem número de documento/data (ex. "iFood Pedido 4521" -> "iFood Pedido"),
+   * o que permite a regra casar com as próximas transações parecidas. Null = nenhuma oferta pendente. */
+  protected readonly ofertaRegra = signal<{
+    regraId: string;
+    trecho: string;
+    categoria: Categoria;
+    quantidade: number;
+  } | null>(null);
+  /** Trechos para os quais o usuário já respondeu "Agora não" nesta sessão -- não insiste de novo
+   * para o mesmo trecho (some ao recarregar a página, de propósito: não é persistido). */
+  private readonly trechosRecusados = new Set<string>();
   protected readonly previaImportacao = signal<PreviaImportacao | null>(null);
   protected readonly carregando = signal(false);
+  /** Escolha na prévia de importação quando há transações repetidas: pular (padrão) ou importar todas mesmo assim. */
+  protected readonly modoImportacaoRepetidas = signal<'pular' | 'todas'>('pular');
 
   protected readonly buscaDescricao = signal('');
   protected readonly filtroCategoria = signal<Categoria | 'todas'>('todas');
-  protected readonly filtroMes = signal<string>('todos');
+  /** Mês escolhido no filtro, persistido localmente para voltar ao reabrir a página. */
+  protected readonly filtroMes = signal<string>(this.persistence.carregarFiltroMes());
+  /** Armazenamento do navegador disponível para persistir dados (false em aba privada, por exemplo). */
+  protected readonly armazenamentoDisponivel = this.persistence.armazenamentoDisponivel;
+  /** Último aviso de armazenamento (dado ignorado, cota cheia, etc.) para mostrar discretamente na tela. */
+  protected readonly avisoArmazenamento = this.persistence.aviso;
 
   /** Alterna entre a tela principal e a página de resumo mensal para impressão. */
   protected readonly modoResumoImpressao = signal(false);
@@ -180,6 +238,11 @@ export class App {
     this.transacoesFiltradas().reduce((soma, transacao) => soma + transacao.valor, 0),
   );
 
+  /** Há algum filtro (busca, categoria ou mês) diferente do padrão — controla se o botão "Limpar filtros" aparece. */
+  protected readonly existemFiltrosAtivos = computed(
+    () => this.buscaDescricao().trim() !== '' || this.filtroCategoria() !== 'todas' || this.filtroMes() !== 'todos',
+  );
+
   /** Índice da linha com foco (tabindex roving) na tabela de transações; clampado ao recorte
    * filtrado atual, pra nunca apontar pra uma linha que o filtro já escondeu. */
   private readonly indiceLinhaFocadaBruto = signal(0);
@@ -212,16 +275,18 @@ export class App {
     this.transacoesDoMesResumo().reduce((soma, transacao) => soma + transacao.valor, 0),
   );
 
-  /** Agrupa transações por categoria: total, quantidade e percentual do total absoluto do grupo (maior valor absoluto primeiro). */
+  /** Agrupa transações por categoria: total, quantidade, percentual do total absoluto do grupo e largura da
+   * barra (0-100, relativa à maior categoria do grupo) -- maior valor absoluto primeiro. */
   private agruparPorCategoria(
     transacoes: Transacao[],
-  ): Array<{ categoria: Categoria; valor: number; quantidade: number; percentual: number }> {
+  ): Array<{ categoria: Categoria; valor: number; quantidade: number; percentual: number; largura: number }> {
     const totais = new Map<Categoria, { valor: number; quantidade: number }>();
     for (const transacao of transacoes) {
       const atual = totais.get(transacao.categoria) ?? { valor: 0, quantidade: 0 };
       totais.set(transacao.categoria, { valor: atual.valor + transacao.valor, quantidade: atual.quantidade + 1 });
     }
     const somaAbsoluta = [...totais.values()].reduce((soma, item) => soma + Math.abs(item.valor), 0);
+    const maiorAbsoluto = [...totais.values()].reduce((maior, item) => Math.max(maior, Math.abs(item.valor)), 0);
     return [...totais.entries()]
       .sort((a, b) => Math.abs(b[1].valor) - Math.abs(a[1].valor))
       .map(([categoria, { valor, quantidade }]) => ({
@@ -229,16 +294,158 @@ export class App {
         valor,
         quantidade,
         percentual: somaAbsoluta > 0 ? (Math.abs(valor) / somaAbsoluta) * 100 : 0,
+        largura: maiorAbsoluto > 0 ? (Math.abs(valor) / maiorAbsoluto) * 100 : 0,
       }));
   }
 
   /** Total, quantidade e percentual por categoria do mês do resumo de impressão (ordenado por valor absoluto, maior primeiro). */
   protected readonly categoriasMesResumo = computed(() => this.agruparPorCategoria(this.transacoesDoMesResumo()));
 
+  /** Progresso de meta por categoria do mês do resumo de impressão -- mesmo cálculo do painel da tela
+   * principal (`resumoCategoriasRecorte`), mas sobre as categorias do mês impresso em vez do recorte
+   * filtrado. Categoria sem meta definida entra com `meta: null` / estado `'sem-meta'`. */
+  protected readonly metasMesResumo = computed(() =>
+    this.categoriasMesResumo().map((item) => {
+      const meta = this.metasService.obter(item.categoria);
+      const progresso = calcularProgressoMeta(item.valor, meta);
+      return {
+        ...item,
+        meta,
+        estadoMeta: progresso.estado,
+        percentualMeta: progresso.percentual,
+        larguraMeta: progresso.largura,
+      };
+    }),
+  );
+
+  /** Há ao menos uma categoria com meta definida no mês do resumo -- controla se a seção "Metas do
+   * mês" aparece na folha de impressão (card: metas aparecem "quando existirem", não sempre). */
+  protected readonly temMetasMesResumo = computed(() => this.metasMesResumo().some((item) => item.meta !== null));
+
+  /** Texto alternativo das barras por categoria da folha de impressão, para leitores de tela (role="img" + aria-label). */
+  protected readonly descricaoBarrasMesResumo = computed(() => {
+    const itens = this.categoriasMesResumo();
+    if (itens.length === 0) {
+      return 'Gráfico de barras por categoria: nenhuma transação neste mês.';
+    }
+    const partes = itens.map(
+      (item) => `${item.categoria}: ${item.valor.toFixed(2)}, ${item.percentual.toFixed(1)} por cento do mês`,
+    );
+    return `Gráfico de barras por categoria, do maior para o menor. ${partes.join('. ')}.`;
+  });
+
+  /** Mês (aaaa-mm) imediatamente anterior ao mês do resumo, por calendário (não pelo `mesesDisponiveis`) —
+   * null quando não há mês de resumo selecionado (nenhuma transação importada). */
+  protected readonly mesAnteriorResumo = computed(() => {
+    const mes = this.mesResumoEfetivo();
+    if (!mes) {
+      return null;
+    }
+    const [ano, mesNumero] = mes.split('-').map(Number);
+    const dataAnterior = new Date(Date.UTC(ano, mesNumero - 2, 1));
+    return `${dataAnterior.getUTCFullYear()}-${String(dataAnterior.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
+
+  /** Transações do mês anterior ao do resumo -- null quando não há nenhuma transação importada
+   * para esse mês (sem dado pra comparar, não apenas "zero"). */
+  protected readonly transacoesDoMesAnteriorResumo = computed(() => {
+    const mesAnterior = this.mesAnteriorResumo();
+    if (!mesAnterior) {
+      return null;
+    }
+    const transacoesDoMes = this.transacoes().filter((transacao) => transacao.data.slice(0, 7) === mesAnterior);
+    return transacoesDoMes.length > 0 ? transacoesDoMes : null;
+  });
+
+  /** Comparação por categoria do mês do resumo contra o mês anterior: null quando o mês anterior não
+   * tem nenhuma transação importada (sem dado pra comparar -- a tela mostra uma explicação em vez de
+   * números). Quando o mês anterior tem dado, cada categoria do mês atual ganha a diferença de
+   * magnitude (|valor atual| - |valor anterior|, não o valor com sinal -- "subiu"/"caiu" descreve o
+   * tamanho do movimento na categoria, não se ficou mais positivo ou mais negativo) em valor e em %;
+   * categoria sem transação no mês anterior (nova, ou anterior zerado) vira 'nova' em vez de % infinito.
+   * Categoria que sumiu neste mês simplesmente não aparece (a lista parte de `categoriasMesResumo`, que
+   * só tem categorias com transação no mês atual). */
+  protected readonly comparativoCategoriasMesResumo = computed((): ComparativoCategoria[] | null => {
+    const transacoesAnterior = this.transacoesDoMesAnteriorResumo();
+    if (!transacoesAnterior) {
+      return null;
+    }
+    const totaisAnterior = this.agruparPorCategoria(transacoesAnterior);
+    const mapaAnterior = new Map(totaisAnterior.map((item) => [item.categoria, item.valor]));
+    return this.categoriasMesResumo().map(({ categoria, valor }) => {
+      const valorAnterior = mapaAnterior.get(categoria) ?? 0;
+      const magnitudeAtual = Math.abs(valor);
+      const magnitudeAnterior = Math.abs(valorAnterior);
+      const nova = magnitudeAnterior === 0;
+      const diferencaValor = magnitudeAtual - magnitudeAnterior;
+      const diferencaPercentual = nova ? null : (diferencaValor / magnitudeAnterior) * 100;
+      const sinal: SinalComparativo = diferencaValor > 0 ? 'subiu' : diferencaValor < 0 ? 'caiu' : 'estavel';
+      return { categoria, valor, valorAnterior, diferencaValor, diferencaPercentual, nova, sinal };
+    });
+  });
+
+  /** As 3 categorias que mais subiram em relação ao mês anterior (maior diferença positiva), para destaque. */
+  protected readonly maioresAltasComparativo = computed(() =>
+    (this.comparativoCategoriasMesResumo() ?? [])
+      .filter((item) => item.sinal === 'subiu')
+      .sort((a, b) => b.diferencaValor - a.diferencaValor)
+      .slice(0, 3),
+  );
+
+  /** As 3 categorias que mais caíram em relação ao mês anterior (maior diferença negativa), para destaque. */
+  protected readonly maioresQuedasComparativo = computed(() =>
+    (this.comparativoCategoriasMesResumo() ?? [])
+      .filter((item) => item.sinal === 'caiu')
+      .sort((a, b) => a.diferencaValor - b.diferencaValor)
+      .slice(0, 3),
+  );
+
   /** Total, quantidade e percentual por categoria do recorte filtrado na tela principal (busca + categoria + mês) —
    * exibido abaixo da tabela de transações; recalcula sozinho a cada correção de categoria ou desfazer, por
-   * derivar de `transacoesFiltradas`, que por sua vez deriva do signal `transacoes`. */
-  protected readonly resumoCategoriasRecorte = computed(() => this.agruparPorCategoria(this.transacoesFiltradas()));
+   * derivar de `transacoesFiltradas`, que por sua vez deriva do signal `transacoes`. Cada item já traz a meta
+   * da categoria (se houver) e o progresso do gasto contra ela, pro painel de resumo mostrar a barra. */
+  protected readonly resumoCategoriasRecorte = computed(() =>
+    this.agruparPorCategoria(this.transacoesFiltradas()).map((item) => {
+      const meta = this.metasService.obter(item.categoria);
+      const progresso = calcularProgressoMeta(item.valor, meta);
+      return {
+        ...item,
+        meta,
+        estadoMeta: progresso.estado,
+        percentualMeta: progresso.percentual,
+        larguraMeta: progresso.largura,
+      };
+    }),
+  );
+
+  /** Texto alternativo das barras do resumo por categoria do recorte, para leitores de tela (role="img" + aria-label). */
+  protected readonly descricaoResumoCategoriasRecorte = computed(() => {
+    const itens = this.resumoCategoriasRecorte();
+    const rotuloRecorte = this.filtroMes() !== 'todos' ? this.rotuloMes(this.filtroMes()) : 'todos os meses';
+    if (itens.length === 0) {
+      return `Gráfico de barras por categoria (${rotuloRecorte}): nenhuma transação neste recorte.`;
+    }
+    const partes = itens.map(
+      (item) => `${item.categoria}: ${item.valor.toFixed(2)}, ${item.percentual.toFixed(1)} por cento do recorte`,
+    );
+    return `Gráfico de barras por categoria (${rotuloRecorte}), do maior para o menor. ${partes.join('. ')}.`;
+  });
+
+  /** Total e quantidade por mês e categoria do recorte filtrado (busca + categoria + mês) --
+   * alimenta o download "Baixar resumo". Mês sem transação no recorte simplesmente não aparece
+   * (não há chave pra ele no Map). Ordenado por mês (asc) e, dentro do mês, por valor absoluto (desc). */
+  protected readonly resumoMensalPorCategoria = computed(() => {
+    const totais = new Map<string, { mes: string; categoria: Categoria; total: number; quantidade: number }>();
+    for (const transacao of this.transacoesFiltradas()) {
+      const mes = transacao.data.slice(0, 7);
+      const chave = `${mes}\u0000${transacao.categoria}`;
+      const atual = totais.get(chave) ?? { mes, categoria: transacao.categoria, total: 0, quantidade: 0 };
+      totais.set(chave, { ...atual, total: atual.total + transacao.valor, quantidade: atual.quantidade + 1 });
+    }
+    return [...totais.values()].sort(
+      (a, b) => a.mes.localeCompare(b.mes) || Math.abs(b.total) - Math.abs(a.total),
+    );
+  });
 
   /** As 8 maiores despesas (valor negativo) do mês do resumo, da mais cara pra menos cara. */
   protected readonly maioresGastosMesResumo = computed(() =>
@@ -268,7 +475,8 @@ export class App {
     }
     this.carregando.set(true);
     try {
-      const conteudo = await arquivo.text();
+      const buffer = await arquivo.arrayBuffer();
+      const conteudo = this.csvParser.decodificarConteudo(buffer);
       this.prepararImportacao(conteudo);
     } catch {
       this.erro.set(
@@ -304,8 +512,10 @@ export class App {
   prepararImportacao(conteudo: string): void {
     const formato = this.csvParser.detectarFormato(conteudo);
     if (!formato) {
+      const faltando = this.csvParser.diagnosticarColunasFaltando(conteudo);
       this.erro.set(
-        'Não foi possível reconhecer as colunas do CSV. O cabeçalho precisa ter data, descrição e valor (ou débito e crédito separados).',
+        `Não foi possível reconhecer as colunas do CSV. Faltou encontrar: ${faltando.join(', ')}. ` +
+          'O cabeçalho precisa ter data, descrição e valor (ou débito e crédito separados).',
       );
       this.previaImportacao.set(null);
       return;
@@ -317,21 +527,25 @@ export class App {
       return;
     }
     this.erro.set(null);
+    const totalRepetidas = this.duplicatasService.detectarRepetidas(this.transacoes(), amostra).filter(Boolean).length;
+    this.modoImportacaoRepetidas.set('pular');
     this.previaImportacao.set({
       conteudo,
       formato,
       amostra: amostra.slice(0, 5),
       totalLinhas: amostra.length,
+      totalRepetidas,
     });
   }
 
-  /** Confirma a prévia de conferência e efetivamente importa as transações. */
+  /** Confirma a prévia de conferência e efetivamente importa as transações, respeitando a
+   * escolha de pular (padrão) ou importar mesmo assim as linhas repetidas. */
   confirmarImportacao(): void {
     const previa = this.previaImportacao();
     if (!previa) {
       return;
     }
-    this.importarCsv(previa.conteudo);
+    this.importarCsv(previa.conteudo, this.modoImportacaoRepetidas() === 'pular');
     this.previaImportacao.set(null);
   }
 
@@ -340,11 +554,19 @@ export class App {
     this.erro.set(null);
   }
 
+  atualizarModoImportacaoRepetidas(modo: 'pular' | 'todas'): void {
+    this.modoImportacaoRepetidas.set(modo);
+  }
+
   rotuloCampo(campo: CampoCsv): string {
     return ROTULOS_CAMPO[campo];
   }
 
-  importarCsv(conteudo: string): void {
+  /** Importa as transações do CSV, somando-as às já existentes (um extrato de novembro seguido
+   * de um extrato 15/11-15/12 não apaga o primeiro). `pularRepetidas` (padrão true) descarta as
+   * linhas que já estão na lista (mesma data, valor e descrição normalizada) antes de somar --
+   * uma reimportação do mesmo período não dobra o resumo mensal. */
+  importarCsv(conteudo: string, pularRepetidas = true): void {
     const linhas = this.csvParser.parse(conteudo);
     if (linhas.length === 0) {
       this.erro.set(
@@ -353,16 +575,22 @@ export class App {
       return;
     }
     this.erro.set(null);
-    const novas: Transacao[] = linhas.map((linha, indice) => ({
-      id: `${Date.now()}-${indice}`,
+    const existentes = this.transacoes();
+    const repetidas = pularRepetidas
+      ? this.duplicatasService.detectarRepetidas(existentes, linhas)
+      : linhas.map(() => false);
+    const linhasAImportar = linhas.filter((_, indice) => !repetidas[indice]);
+    const novas: Transacao[] = linhasAImportar.map((linha, indice) => ({
+      id: `${Date.now()}-${indice}-${Math.random().toString(36).slice(2, 8)}`,
       data: linha.data,
       descricao: linha.descricao,
       valor: linha.valor,
       categoria: this.rulesService.sugerir(linha.descricao) ?? this.categorizer.sugerir(linha.descricao),
       categoriaCorrigida: false,
     }));
-    this.transacoes.set(novas);
-    this.persistence.salvarTransacoes(novas);
+    const lista = [...existentes, ...novas];
+    this.transacoes.set(lista);
+    this.persistence.salvarTransacoes(lista);
     this.limparFiltros();
   }
 
@@ -376,6 +604,7 @@ export class App {
 
   atualizarFiltroMes(valor: string): void {
     this.filtroMes.set(valor);
+    this.persistence.salvarFiltroMes(valor);
   }
 
   /** Volta busca e filtros ao estado inicial (chamado após importar um CSV novo, que substitui a lista). */
@@ -383,12 +612,64 @@ export class App {
     this.buscaDescricao.set('');
     this.filtroCategoria.set('todas');
     this.filtroMes.set('todos');
+    this.persistence.salvarFiltroMes('todos');
   }
 
   /** "2026-01" -> "01/2026", para o rótulo do filtro de mês. */
   rotuloMes(mes: string): string {
     const [ano, mesNumero] = mes.split('-');
     return `${mesNumero}/${ano}`;
+  }
+
+  rotuloEstadoMeta(estado: EstadoMeta): string {
+    return ROTULOS_ESTADO_META[estado].texto;
+  }
+
+  iconeEstadoMeta(estado: EstadoMeta): string {
+    return ROTULOS_ESTADO_META[estado].icone;
+  }
+
+  /** Texto alternativo da barra de progresso da meta de uma categoria, pra leitor de tela (role="img"). */
+  descricaoProgressoMeta(item: {
+    categoria: Categoria;
+    valor: number;
+    meta: number | null;
+    percentualMeta: number | null;
+    estadoMeta: EstadoMeta;
+  }): string {
+    if (item.meta === null || item.percentualMeta === null) {
+      return `${item.categoria}: sem meta definida.`;
+    }
+    return (
+      `${item.categoria}: gastou ${Math.abs(item.valor).toFixed(2)} de uma meta de ${item.meta.toFixed(2)}` +
+      ` (${item.percentualMeta.toFixed(1)} por cento). ${this.rotuloEstadoMeta(item.estadoMeta)}.`
+    );
+  }
+
+  /** Define (ou remove, se o texto não for um número > 0) a meta mensal da categoria a partir do campo na tela. */
+  atualizarMeta(categoria: Categoria, valorTexto: string): void {
+    const texto = valorTexto.trim();
+    if (!texto) {
+      this.metasService.remover(categoria);
+      return;
+    }
+    const valor = Number(texto);
+    if (!Number.isFinite(valor) || valor <= 0) {
+      this.metasService.remover(categoria);
+      return;
+    }
+    this.metasService.definir(categoria, valor);
+  }
+
+  /** Texto do sinal da comparação com o mês anterior, lido pelo leitor de tela e mostrado na tela
+   * (requisito: sinal indicado por texto, não só cor/seta). */
+  rotuloSinalComparativo(sinal: SinalComparativo): string {
+    return sinal === 'subiu' ? 'subiu' : sinal === 'caiu' ? 'caiu' : 'estável';
+  }
+
+  /** Seta decorativa (aria-hidden no template) que acompanha o texto do sinal. */
+  setaSinalComparativo(sinal: SinalComparativo): string {
+    return sinal === 'subiu' ? '▲' : sinal === 'caiu' ? '▼' : '●';
   }
 
   // `change` do md-outlined-select dispara 2x no navegador real pra 1 escolha; o guard no
@@ -408,8 +689,7 @@ export class App {
       lista.map((item) => (item.id === id ? { ...item, categoria, categoriaCorrigida: true } : item)),
     );
     this.persistence.salvarTransacoes(this.transacoes());
-    this.rulesService.aprender(transacao.descricao, categoria);
-    this.anuncio.set(`Categoria de "${transacao.descricao}" corrigida para ${categoria}.`);
+    const regraAprendida = this.rulesService.aprender(transacao.descricao, categoria);
     this.undoService.empilhar({
       tipo: 'correcao',
       descricao: `Correção de categoria de "${transacao.descricao}"`,
@@ -425,6 +705,79 @@ export class App {
         this.rulesService.restaurarRegras(regrasAntes);
       },
     });
+    const extra = this.prepararOfertaRegra(regraAprendida, transacao.descricao, categoria);
+    this.anuncio.set(`Categoria de "${transacao.descricao}" corrigida para ${categoria}.${extra}`);
+  }
+
+  /** Decide se vale oferecer generalizar a regra recém-aprendida (padrão = descrição inteira) para
+   * um trecho sem número de documento/data, e monta o texto a anexar no anúncio de leitor de tela.
+   * Não oferece se não há o que generalizar (trecho igual à descrição) nem se o usuário já recusou
+   * este mesmo trecho nesta sessão, nem se não sobra nenhuma transação pra reclassificar com ele. */
+  private prepararOfertaRegra(
+    regraAprendida: RegraCategorizacao | null,
+    descricao: string,
+    categoria: Categoria,
+  ): string {
+    this.ofertaRegra.set(null);
+    if (!regraAprendida) {
+      return '';
+    }
+    const trecho = this.sugestaoRegra.sugerirTrecho(descricao);
+    const trechoNormalizado = trecho.trim().toLowerCase();
+    if (trechoNormalizado === descricao.trim().toLowerCase() || this.trechosRecusados.has(trechoNormalizado)) {
+      return '';
+    }
+    const quantidade = this.sugestaoRegra.contarTransacoesParaReclassificar(this.transacoes(), trecho, categoria);
+    if (quantidade === 0) {
+      return '';
+    }
+    this.ofertaRegra.set({ regraId: regraAprendida.id, trecho, categoria, quantidade });
+    const plural = quantidade === 1 ? 'transação' : 'transações';
+    return ` Aplicar a todas com "${trecho}"? (${quantidade} ${plural}). Use o botão "Criar regra" ou "Agora não".`;
+  }
+
+  /** Aceita a oferta: generaliza a regra recém-aprendida para o trecho (sem número de documento ou
+   * data) e reclassifica na hora as transações que casam e ainda não estão na categoria da regra.
+   * Desfazível pelo mesmo mecanismo de desfazer (botão/Ctrl+Z) das demais edições de regra. */
+  protected aceitarOfertaRegra(): void {
+    const oferta = this.ofertaRegra();
+    if (!oferta) {
+      return;
+    }
+    const regrasAntes = this.rulesService.regras();
+    const transacoesAntes = this.transacoes();
+    this.rulesService.atualizarPadrao(oferta.regraId, oferta.trecho);
+    const trechoNormalizado = oferta.trecho.toLowerCase();
+    const lista = this.transacoes().map((transacao) =>
+      transacao.categoria !== oferta.categoria && transacao.descricao.toLowerCase().includes(trechoNormalizado)
+        ? { ...transacao, categoria: oferta.categoria }
+        : transacao,
+    );
+    this.transacoes.set(lista);
+    this.persistence.salvarTransacoes(lista);
+    this.ofertaRegra.set(null);
+    const plural = oferta.quantidade === 1 ? 'transação reclassificada' : 'transações reclassificadas';
+    this.anuncio.set(`Regra "${oferta.trecho}" criada. ${oferta.quantidade} ${plural}.`);
+    this.undoService.empilhar({
+      tipo: 'regra',
+      descricao: `Criar regra "${oferta.trecho}"`,
+      restaurar: () => {
+        this.rulesService.restaurarRegras(regrasAntes);
+        this.transacoes.set(transacoesAntes);
+        this.persistence.salvarTransacoes(transacoesAntes);
+      },
+    });
+  }
+
+  /** Recusa a oferta: fecha o aviso sem criar a regra generalizada e não insiste de novo nesta
+   * sessão para o mesmo trecho (a regra exata já aprendida pela correção continua valendo). */
+  protected recusarOfertaRegra(): void {
+    const oferta = this.ofertaRegra();
+    if (!oferta) {
+      return;
+    }
+    this.trechosRecusados.add(oferta.trecho.toLowerCase());
+    this.ofertaRegra.set(null);
   }
 
   /** Navegação por teclado na linha de transação focada (tabindex roving — só a linha ativa está
@@ -579,11 +932,12 @@ export class App {
     this.confirmandoApagarTudo.set(false);
   }
 
-  /** Apaga transações, regras, categorias personalizadas e tudo que está persistido localmente. */
+  /** Apaga transações, regras, categorias personalizadas, metas e tudo que está persistido localmente. */
   apagarTudo(): void {
     this.transacoes.set([]);
     this.rulesService.limpar();
     this.categoriesService.restaurarPadrao();
+    this.metasService.restaurar({});
     this.erro.set(null);
     this.confirmandoApagarTudo.set(false);
     this.persistence.apagarTudo();
@@ -615,11 +969,13 @@ export class App {
     const nomeNovo = novoNome.trim();
     const transacoesAntes = this.transacoes();
     const regrasAntes = this.rulesService.regras();
+    const metasAntes = this.metasService.metas();
     this.transacoes.update((lista) =>
       lista.map((item) => (item.categoria === nomeAnterior ? { ...item, categoria: nomeNovo } : item)),
     );
     this.persistence.salvarTransacoes(this.transacoes());
     this.rulesService.renomearCategoriaEmRegras(nomeAnterior, nomeNovo);
+    this.metasService.renomearCategoria(nomeAnterior, nomeNovo);
     this.erro.set(null);
     this.anuncio.set(`Categoria "${nomeAnterior}" renomeada para "${nomeNovo}".`);
     this.undoService.empilhar({
@@ -630,6 +986,7 @@ export class App {
         this.transacoes.set(transacoesAntes);
         this.persistence.salvarTransacoes(transacoesAntes);
         this.rulesService.restaurarRegras(regrasAntes);
+        this.metasService.restaurar(metasAntes);
       },
     });
   }
@@ -764,9 +1121,86 @@ export class App {
     this.rulesService.moverParaBaixo(id);
   }
 
+  /** Baixa as regras aprendidas (e as metas por categoria) como um arquivo `.json` (com versão do
+   * formato), para levar a outro aparelho. */
+  salvarRegras(): void {
+    const conteudo = this.rulesFileService.gerarJson(this.rulesService.regras(), this.metasService.metas());
+    this.rulesFileService.baixarJson(conteudo, this.rulesFileService.nomeArquivo());
+  }
+
+  /** Lê e valida o arquivo de regras escolhido. Se válido, só monta a prévia -- a substituição de
+   * verdade espera a confirmação em `confirmarCarregarRegras`. Arquivo inválido mostra uma
+   * mensagem clara e não muda nada. */
+  async onArquivoRegrasSelecionado(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const arquivo = input.files?.[0];
+    if (!arquivo) {
+      return;
+    }
+    this.erroRegras.set(null);
+    this.previaCarregarRegras.set(null);
+    this.previaCarregarMetas = null;
+    try {
+      const conteudo = await arquivo.text();
+      const resultado = this.rulesFileService.validar(conteudo);
+      if (!resultado.ok) {
+        this.erroRegras.set(resultado.erro ?? 'Arquivo de regras inválido.');
+        return;
+      }
+      this.previaCarregarRegras.set(resultado.regras);
+      this.previaCarregarMetas = resultado.metas;
+    } catch {
+      this.erroRegras.set('Não foi possível ler o arquivo selecionado.');
+    } finally {
+      input.value = '';
+    }
+  }
+
+  /** Substitui as regras atuais pelas do arquivo carregado, após a confirmação do usuário. Também
+   * substitui as metas quando o arquivo as trazia (arquivo antigo, versão 1, não mexe nas metas
+   * atuais). Empilha desfazer dos dois juntos. */
+  confirmarCarregarRegras(): void {
+    const novasRegras = this.previaCarregarRegras();
+    if (!novasRegras) {
+      return;
+    }
+    const regrasAntes = this.rulesService.regras();
+    const metasAntes = this.metasService.metas();
+    const novasMetas = this.previaCarregarMetas;
+    this.rulesService.restaurarRegras(novasRegras);
+    if (novasMetas !== null) {
+      this.metasService.restaurar(novasMetas);
+    }
+    this.previaCarregarRegras.set(null);
+    this.previaCarregarMetas = null;
+    this.anuncio.set(`${novasRegras.length} regra(s) carregada(s) do arquivo, substituindo ${regrasAntes.length} regra(s) anterior(es).`);
+    this.undoService.empilhar({
+      tipo: 'regra',
+      descricao: 'Carregar regras de arquivo',
+      restaurar: () => {
+        this.rulesService.restaurarRegras(regrasAntes);
+        if (novasMetas !== null) {
+          this.metasService.restaurar(metasAntes);
+        }
+      },
+    });
+  }
+
+  cancelarCarregarRegras(): void {
+    this.previaCarregarRegras.set(null);
+    this.previaCarregarMetas = null;
+  }
+
+  /** Exporta as transações visíveis na tela (respeita busca + filtro de categoria + filtro de mês). */
   exportarCsv(): void {
-    const conteudo = this.exportService.gerarCsv(this.transacoes());
-    this.exportService.baixarCsv(conteudo, 'transacoes-categorizadas.csv');
+    const conteudo = this.exportService.gerarCsv(this.transacoesFiltradas());
+    this.exportService.baixarCsv(conteudo, this.exportService.nomeArquivoExportacao());
+  }
+
+  /** Baixa o resumo (mês;categoria;total;quantidade) do recorte visível na tela (mesmo recorte do "Exportar CSV"). */
+  baixarResumoMensal(): void {
+    const conteudo = this.exportService.gerarCsvResumoMensal(this.resumoMensalPorCategoria());
+    this.exportService.baixarCsv(conteudo, this.exportService.nomeArquivoResumoMensal());
   }
 
   /** Abre a página de resumo mensal para impressão, começando no mês mais recente disponível. */

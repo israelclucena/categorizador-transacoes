@@ -58,7 +58,7 @@ def check_export_service() -> None:
     texto = path.read_text(encoding="utf-8")
     tem_gerar = "gerarCsv" in texto
     tem_baixar = "baixarCsv" in texto
-    tem_header = "data,descricao,valor,categoria" in texto
+    tem_header = "data;descricao;valor;categoria" in texto
     record(
         "ExportService: gerarCsv + baixarCsv + cabeçalho correto",
         tem_gerar and tem_baixar and tem_header,
@@ -95,8 +95,8 @@ def run_cmd(name: str, cmd: list[str], timeout: int) -> None:
 
 
 def check_ui_testids() -> None:
-    path = ROOT / "src/app/app.html"
-    texto = path.read_text(encoding="utf-8")
+    # o HTML/CSS da área de resumo vive em componentes próprios (src/app/*/), não só no componente raiz
+    texto = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "src/app").rglob("*.html")))
     checks = {
         "painel-resumo": 'data-testid="painel-resumo"' in texto,
         "resumo-numero-total": 'data-testid="resumo-numero-total"' in texto,

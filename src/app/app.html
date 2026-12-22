@@ -1,105 +1,22 @@
 <main class="pagina">
   @if (modoResumoImpressao()) {
-    <section class="resumo-impressao" aria-label="Resumo mensal para impressão" data-testid="pagina-resumo-impressao">
-      <div class="resumo-impressao-acoes">
-        <iu-button
-          variant="outlined"
-          label="Voltar"
-          data-testid="botao-voltar-resumo-impressao"
-          (clicked)="fecharResumoImpressao()"
-        ></iu-button>
-
-        <iu-select
-          variant="outlined"
-          label="Mês"
-          data-testid="select-mes-resumo-impressao"
-          (change)="atualizarMesResumo($any($event.target).value)"
-        >
-          @for (mes of mesesDisponiveis(); track mes) {
-            <md-select-option [value]="mes" [selected]="mes === mesResumoEfetivo()">
-              <div slot="headline">{{ rotuloMes(mes) }}</div>
-            </md-select-option>
-          }
-        </iu-select>
-
-        <iu-button
-          variant="primary"
-          label="Imprimir"
-          data-testid="botao-imprimir-resumo"
-          (clicked)="imprimirResumo()"
-        ></iu-button>
-      </div>
-
-      <article class="folha-resumo" data-testid="folha-resumo">
-        <header class="folha-resumo-cabecalho">
-          <h1>Resumo do mês</h1>
-          <p class="folha-resumo-mes" data-testid="folha-resumo-mes">
-            {{ mesResumoEfetivo() ? rotuloMes(mesResumoEfetivo()!) : 'Sem transações importadas' }}
-          </p>
-        </header>
-
-        <section class="folha-resumo-total" aria-label="Total do mês" data-testid="folha-resumo-total">
-          <span class="folha-resumo-total-rotulo">Total do mês</span>
-          <span class="folha-resumo-total-numero" [class.negativo]="totalMesResumo() < 0">{{
-            totalMesResumo() | number: '1.2-2'
-          }}</span>
-        </section>
-
-        <section class="folha-resumo-categorias" aria-label="Total por categoria" data-testid="folha-resumo-categorias">
-          <h2>Por categoria</h2>
-          @if (categoriasMesResumo().length === 0) {
-            <p class="folha-resumo-vazio">Nenhuma transação neste mês.</p>
-          } @else {
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Categoria</th>
-                  <th scope="col">Valor</th>
-                  <th scope="col">%</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of categoriasMesResumo(); track item.categoria) {
-                  <tr>
-                    <td>{{ item.categoria }}</td>
-                    <td [class.negativo]="item.valor < 0">{{ item.valor | number: '1.2-2' }}</td>
-                    <td>{{ item.percentual | number: '1.0-1' }}%</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          }
-        </section>
-
-        <section class="folha-resumo-maiores-gastos" aria-label="Maiores gastos do mês" data-testid="folha-resumo-maiores-gastos">
-          <h2>Maiores gastos</h2>
-          @if (maioresGastosMesResumo().length === 0) {
-            <p class="folha-resumo-vazio">Nenhum gasto neste mês.</p>
-          } @else {
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Data</th>
-                  <th scope="col">Descrição</th>
-                  <th scope="col">Categoria</th>
-                  <th scope="col">Valor</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (transacao of maioresGastosMesResumo(); track transacao.id) {
-                  <tr>
-                    <td>{{ transacao.data }}</td>
-                    <td>{{ transacao.descricao }}</td>
-                    <td>{{ transacao.categoria }}</td>
-                    <td class="negativo">{{ transacao.valor | number: '1.2-2' }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          }
-        </section>
-      </article>
-    </section>
+    <app-resumo-impressao
+      [mesesDisponiveis]="mesesDisponiveis()"
+      [mesResumoEfetivo]="mesResumoEfetivo()"
+      [totalMesResumo]="totalMesResumo()"
+      [categoriasMesResumo]="categoriasMesResumo()"
+      [descricaoBarrasMesResumo]="descricaoBarrasMesResumo()"
+      [mesAnteriorResumo]="mesAnteriorResumo()"
+      [comparativoCategoriasMesResumo]="comparativoCategoriasMesResumo()"
+      [maioresAltasComparativo]="maioresAltasComparativo()"
+      [maioresQuedasComparativo]="maioresQuedasComparativo()"
+      [temMetasMesResumo]="temMetasMesResumo()"
+      [metasMesResumo]="metasMesResumo()"
+      [maioresGastosMesResumo]="maioresGastosMesResumo()"
+      (fechar)="fecharResumoImpressao()"
+      (mudarMes)="atualizarMesResumo($event)"
+      (imprimir)="imprimirResumo()"
+    ></app-resumo-impressao>
   } @else {
   <header class="cabecalho">
     <h1>Categorizador de Transações</h1>
@@ -223,6 +140,18 @@
     </label>
     <a class="link-exemplo" href="dados-exemplo.csv" download>Baixar CSV de exemplo</a>
 
+    @if (armazenamentoDisponivel) {
+      <p class="aviso-privacidade" data-testid="aviso-privacidade-local">Dados guardados só neste navegador.</p>
+    } @else {
+      <p class="aviso-privacidade aviso-privacidade-indisponivel" role="status" data-testid="aviso-privacidade-indisponivel">
+        Armazenamento deste navegador está indisponível (aba privada?) — os dados não serão salvos ao fechar a aba.
+      </p>
+    }
+
+    @if (avisoArmazenamento(); as mensagemAvisoArmazenamento) {
+      <p class="aviso-armazenamento" role="status" data-testid="aviso-armazenamento">{{ mensagemAvisoArmazenamento }}</p>
+    }
+
     @if (existeAlgoParaApagar()) {
       @if (!confirmandoApagarTudo()) {
         <button type="button" class="botao-apagar-tudo" data-testid="botao-apagar-tudo" (click)="pedirConfirmacaoApagarTudo()">
@@ -287,6 +216,40 @@
         </tbody>
       </table>
 
+      @if (previaImportacao()!.totalRepetidas > 0) {
+        <div class="aviso-repetidas" role="status" data-testid="aviso-transacoes-repetidas">
+          <p>
+            <strong>{{ previaImportacao()!.totalRepetidas }}</strong>
+            já estava(m) na lista (mesma data, valor e descrição de uma transação já importada).
+          </p>
+          <fieldset class="opcoes-repetidas">
+            <legend>O que fazer com as repetidas?</legend>
+            <label>
+              <input
+                type="radio"
+                name="modo-importacao-repetidas"
+                value="pular"
+                data-testid="opcao-pular-repetidas"
+                [checked]="modoImportacaoRepetidas() === 'pular'"
+                (change)="atualizarModoImportacaoRepetidas('pular')"
+              />
+              Pular as repetidas (padrão)
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="modo-importacao-repetidas"
+                value="todas"
+                data-testid="opcao-importar-todas-repetidas"
+                [checked]="modoImportacaoRepetidas() === 'todas'"
+                (change)="atualizarModoImportacaoRepetidas('todas')"
+              />
+              Importar todas mesmo assim
+            </label>
+          </fieldset>
+        </div>
+      }
+
       <div class="acoes-conferencia">
         <iu-button
           variant="primary"
@@ -310,85 +273,16 @@
       Carregando arquivo…
     </p>
   } @else if (transacoes().length > 0) {
-    <section class="painel-resumo" aria-label="Resumo por categoria" data-testid="painel-resumo">
-      <iu-card variant="elevated" kind="stat" class="cartao-total">
-        <div class="resumo-hero">
-          <span
-            class="resumo-numero"
-            [class.negativo]="totalGeral() < 0"
-            data-testid="resumo-numero-total"
-            >{{ totalGeral() | number: '1.2-2' }}</span
-          >
-          <span class="resumo-rotulo">saldo total (entradas − saídas)</span>
-        </div>
-      </iu-card>
-
-      @if (maiorCategoria()) {
-        <iu-card variant="outlined" kind="plain" density="compact" class="cartao-frase">
-          <p class="resumo-frase">
-            A maior categoria é <strong>{{ maiorCategoria()![0] }}</strong>, com
-            <strong [class.negativo]="maiorCategoria()![1] < 0">{{ maiorCategoria()![1] | number: '1.2-2' }}</strong>
-            em {{ transacoes().length }} transações.
-          </p>
-        </iu-card>
-      }
-
-      <section class="painel-grafico" aria-label="Gráfico de gastos por categoria" data-testid="painel-grafico-categorias">
-        <h2 class="grafico-titulo">Por categoria</h2>
-        <div class="grafico-barras" role="img" [attr.aria-label]="descricaoGraficoCategorias()" data-testid="grafico-barras">
-          @for (item of categoriasOrdenadas(); track item.categoria) {
-            <div class="barra-linha" [attr.data-testid]="'barra-' + item.categoria">
-              <span class="barra-rotulo">{{ item.categoria }}</span>
-              <span class="barra-trilha">
-                <span class="barra-fill" [class.negativo]="item.valor < 0" [style.width.%]="item.largura"></span>
-              </span>
-              <span class="barra-valor">
-                {{ item.valor | number: '1.2-2' }}
-                <span class="barra-percentual">({{ item.percentual | number: '1.0-1' }}%)</span>
-              </span>
-            </div>
-          }
-        </div>
-
-        <details class="grafico-tabela-detalhes">
-          <summary>Ver como tabela</summary>
-          <table class="grafico-tabela" data-testid="grafico-tabela">
-            <caption class="apenas-leitor-de-tela">Valor e percentual do total por categoria</caption>
-            <thead>
-              <tr>
-                <th scope="col">Categoria</th>
-                <th scope="col">Valor</th>
-                <th scope="col">Percentual</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (item of categoriasOrdenadas(); track item.categoria) {
-                <tr>
-                  <td>{{ item.categoria }}</td>
-                  <td [class.negativo]="item.valor < 0">{{ item.valor | number: '1.2-2' }}</td>
-                  <td>{{ item.percentual | number: '1.0-1' }}%</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </details>
-      </section>
-
-      <div class="acoes-resumo">
-        <iu-button
-          variant="outlined"
-          label="Exportar CSV"
-          data-testid="botao-exportar-csv"
-          (clicked)="exportarCsv()"
-        ></iu-button>
-        <iu-button
-          variant="outlined"
-          label="Resumo do mês para impressão"
-          data-testid="botao-abrir-resumo-impressao"
-          (clicked)="abrirResumoImpressao()"
-        ></iu-button>
-      </div>
-    </section>
+    <app-painel-resumo
+      [totalGeral]="totalGeral()"
+      [maiorCategoria]="maiorCategoria()"
+      [totalTransacoes]="transacoes().length"
+      [categoriasOrdenadas]="categoriasOrdenadas()"
+      [descricaoGraficoCategorias]="descricaoGraficoCategorias()"
+      (exportarCsv)="exportarCsv()"
+      (baixarResumoMensal)="baixarResumoMensal()"
+      (abrirResumoImpressao)="abrirResumoImpressao()"
+    ></app-painel-resumo>
 
     <section class="painel-filtros" aria-label="Buscar e filtrar transações" data-testid="painel-filtros">
       <div class="filtros-controles">
@@ -435,6 +329,16 @@
             </md-select-option>
           }
         </iu-select>
+
+        <iu-button
+          variant="text"
+          size="sm"
+          label="Limpar filtros"
+          ariaLabel="Limpar filtros de busca, categoria e mês"
+          [disabled]="!existemFiltrosAtivos()"
+          data-testid="botao-limpar-filtros"
+          (clicked)="limparFiltros()"
+        ></iu-button>
       </div>
 
       <p class="filtros-resumo" role="status" aria-live="polite" data-testid="filtros-resumo">
@@ -499,44 +403,38 @@
           </tbody>
         </table>
       }
-    </section>
 
-    <section class="painel-resumo-mes-categoria" aria-label="Resumo por categoria do recorte" data-testid="painel-resumo-mes-categoria">
-      <h2 class="resumo-mes-categoria-titulo">
-        Resumo por categoria —
-        {{ filtroMes() !== 'todos' ? rotuloMes(filtroMes()) : 'todos os meses' }}
-      </h2>
-      @if (resumoCategoriasRecorte().length === 0) {
-        <p class="resumo-mes-categoria-vazio" data-testid="resumo-mes-categoria-vazio">
-          Nenhuma transação neste recorte.
-        </p>
-      } @else {
-        <table class="tabela-resumo-mes-categoria tabela-responsiva" data-testid="tabela-resumo-mes-categoria">
-          <caption class="apenas-leitor-de-tela">
-            Total, quantidade e percentual por categoria do recorte atual. Atualiza ao corrigir a categoria de uma
-            transação ou ao desfazer uma correção.
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Categoria</th>
-              <th scope="col">Total</th>
-              <th scope="col">Quantidade</th>
-              <th scope="col">% do recorte</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (item of resumoCategoriasRecorte(); track item.categoria) {
-              <tr [attr.data-testid]="'resumo-mes-categoria-linha-' + item.categoria">
-                <td data-label="Categoria">{{ item.categoria }}</td>
-                <td data-label="Total" [class.negativo]="item.valor < 0">{{ item.valor | number: '1.2-2' }}</td>
-                <td data-label="Quantidade">{{ item.quantidade }}</td>
-                <td data-label="% do recorte">{{ item.percentual | number: '1.0-1' }}%</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+      @if (ofertaRegra(); as oferta) {
+        <div class="oferta-regra" role="group" aria-label="Oferta de regra" data-testid="oferta-regra">
+          <span class="oferta-regra-texto" data-testid="oferta-regra-texto">
+            Aplicar a todas com "{{ oferta.trecho }}"? ({{ oferta.quantidade }}
+            {{ oferta.quantidade === 1 ? 'transação' : 'transações' }})
+          </span>
+          <div class="oferta-regra-acoes">
+            <iu-button
+              variant="text"
+              size="sm"
+              label="Criar regra"
+              data-testid="botao-criar-regra-oferta"
+              (clicked)="aceitarOfertaRegra()"
+            ></iu-button>
+            <iu-button
+              variant="text"
+              size="sm"
+              label="Agora não"
+              data-testid="botao-recusar-regra-oferta"
+              (clicked)="recusarOfertaRegra()"
+            ></iu-button>
+          </div>
+        </div>
       }
     </section>
+
+    <app-resumo-mes-categoria
+      [titulo]="filtroMes() !== 'todos' ? rotuloMes(filtroMes()) : 'todos os meses'"
+      [itens]="resumoCategoriasRecorte()"
+      [descricao]="descricaoResumoCategoriasRecorte()"
+    ></app-resumo-mes-categoria>
   } @else {
     <div class="estado-vazio-painel" data-testid="estado-vazio">
       <p class="estado-vazio">
@@ -644,6 +542,54 @@
   <section class="painel-regras" aria-label="Regras de categorização" data-testid="painel-regras">
     <h2>Regras aprendidas</h2>
     <p class="subtitulo">Corrigir a categoria de uma transação cria ou atualiza uma regra aqui. A ordem é a prioridade: em caso de duas regras baterem na mesma descrição, a de cima vence.</p>
+
+    <div class="acoes-regras-arquivo">
+      <iu-button
+        variant="outlined"
+        label="Salvar regras"
+        [disabled]="regras().length === 0"
+        data-testid="botao-salvar-regras"
+        (clicked)="salvarRegras()"
+      ></iu-button>
+      <label class="botao-arquivo">
+        Carregar regras
+        <input
+          type="file"
+          accept=".json,application/json"
+          data-testid="input-carregar-regras"
+          (change)="onArquivoRegrasSelecionado($event)"
+        />
+      </label>
+    </div>
+
+    @if (erroRegras()) {
+      <p class="mensagem-erro" role="alert" data-testid="erro-regras">{{ erroRegras() }}</p>
+    }
+
+    @if (previaCarregarRegras()) {
+      <section class="painel-conferencia" aria-label="Confirmar carregamento de regras" data-testid="painel-confirmar-carregar-regras">
+        <h3>Confirmar carregamento de regras</h3>
+        <p class="subtitulo">
+          {{ previaCarregarRegras()!.length }} regra(s) serão carregadas do arquivo, substituindo
+          {{ regras().length }} regra(s) atual(is). Esta ação pode ser desfeita com Ctrl+Z.
+        </p>
+        <div class="acoes-conferencia">
+          <iu-button
+            variant="primary"
+            label="Confirmar carregamento"
+            data-testid="botao-confirmar-carregar-regras"
+            (clicked)="confirmarCarregarRegras()"
+          ></iu-button>
+          <iu-button
+            variant="outlined"
+            label="Cancelar"
+            data-testid="botao-cancelar-carregar-regras"
+            (clicked)="cancelarCarregarRegras()"
+          ></iu-button>
+        </div>
+      </section>
+    }
+
     @if (regras().length === 0) {
       <p class="regras-vazio">Nenhuma regra ainda. Corrija uma categoria na tabela acima para criar a primeira.</p>
     } @else {

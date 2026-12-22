@@ -1,5 +1,13 @@
 import { CsvParserService } from './csv-parser.service';
 
+// Conteúdo idêntico aos arquivos em fixtures/extratos/ (fonte sintética versionada, usada
+// também pelo e2e e pelo eval do card) -- embutido aqui porque este projeto não tem
+// `@types/node` configurado para o bundle de specs (Angular/Vite), então o spec não lê o
+// arquivo do disco diretamente; o conteúdo abaixo é mantido em sincronia manualmente.
+function paraBufferLatin1(texto: string): ArrayBuffer {
+  return Uint8Array.from(texto, (caractere) => caractere.charCodeAt(0)).buffer;
+}
+
 describe('CsvParserService', () => {
   const service = new CsvParserService();
 
@@ -126,5 +134,99 @@ describe('CsvParserService — arquivo inválido', () => {
   it('parse descarta linha com data em formato não reconhecido', () => {
     const csv = 'data,descricao,valor\n2026/01/05,Uber,-10.00';
     expect(service.parse(csv)).toEqual([]);
+  });
+});
+
+// Fixtures sintéticas em fixtures/extratos/ — 1 por variação de formato comum de extrato de
+// banco, + 1 arquivo ilegível. Nenhum dado real: valores, nomes e datas são todos inventados.
+describe('CsvParserService — fixtures de formatos comuns de extrato', () => {
+  const service = new CsvParserService();
+
+  const CSV_SEPARADOR_PONTO_E_VIRGULA =
+    'data;descricao;valor\n2026-02-01;Mercado Exemplo;-85.40\n2026-02-03;Pagamento Recebido;1200.00\n';
+  const CSV_DATA_FORMATO_BR = 'data,descricao,valor\n05/02/2026,Farmacia Exemplo,-32.90\n07/02/2026,Deposito Exemplo,500.00\n';
+  const CSV_VALOR_VIRGULA_DECIMAL =
+    'data;descricao;valor\n2026-02-10;Posto Combustivel Exemplo;-120,75\n2026-02-12;Restituicao Exemplo;1.350,00\n';
+  const CSV_DEBITO_CREDITO =
+    'data,descricao,debito,credito\n2026-02-01,Aluguel Exemplo,1500.00,\n2026-02-05,Salario Exemplo,,4000.00\n';
+  const CSV_CABECALHO_COM_PREAMBULO =
+    'Banco Exemplo S.A.\nExtrato gerado em 20/12/2026\nPeriodo: 01/02/2026 a 28/02/2026\n' +
+    'data,descricao,valor\n2026-02-01,Mercado Exemplo,-60.00\n2026-02-02,Transferencia Recebida,800.00\n';
+  const TEXTO_LATIN1 =
+    'data;descrição;valor\n2026-02-15;Supermercado Exemplo Ltda - Seção Padaria;-45,30\n' +
+    '2026-02-18;Devolução de Compra Não Efetivada;120,00\n';
+  const CSV_ILEGIVEL = 'nome,idade,cidade\nFulano de Tal,30,Sao Paulo\nCiclano da Silva,45,Rio de Janeiro\n';
+
+  it('separador ; (fixtures/extratos/separador-ponto-e-virgula.csv)', () => {
+    const linhas = service.parse(CSV_SEPARADOR_PONTO_E_VIRGULA);
+    expect(linhas.length).toBe(2);
+    expect(linhas[0]).toEqual({ data: '2026-02-01', descricao: 'Mercado Exemplo', valor: -85.4 });
+    expect(linhas[1].valor).toBe(1200);
+  });
+
+  it('data dd/mm/aaaa (fixtures/extratos/data-formato-br.csv)', () => {
+    const linhas = service.parse(CSV_DATA_FORMATO_BR);
+    expect(linhas.length).toBe(2);
+    expect(linhas[0].data).toBe('2026-02-05');
+    expect(linhas[1].data).toBe('2026-02-07');
+  });
+
+  it('valor com vírgula decimal e milhar (fixtures/extratos/valor-virgula-decimal.csv)', () => {
+    const linhas = service.parse(CSV_VALOR_VIRGULA_DECIMAL);
+    expect(linhas.length).toBe(2);
+    expect(linhas[0].valor).toBe(-120.75);
+    expect(linhas[1].valor).toBe(1350);
+  });
+
+  it('colunas débito/crédito separadas (fixtures/extratos/debito-credito-separados.csv)', () => {
+    const linhas = service.parse(CSV_DEBITO_CREDITO);
+    expect(linhas.length).toBe(2);
+    expect(linhas[0].valor).toBe(-1500);
+    expect(linhas[1].valor).toBe(4000);
+  });
+
+  it('cabeçalho com linhas de preâmbulo antes da tabela (fixtures/extratos/cabecalho-com-linhas-extras.csv)', () => {
+    const formato = service.detectarFormato(CSV_CABECALHO_COM_PREAMBULO);
+    expect(formato?.indiceCabecalho).toBe(3);
+    const linhas = service.parse(CSV_CABECALHO_COM_PREAMBULO);
+    expect(linhas.length).toBe(2);
+    expect(linhas[0].descricao).toBe('Mercado Exemplo');
+    expect(linhas[1].valor).toBe(800);
+  });
+
+  it('codificação Latin-1 (fixtures/extratos/codificacao-latin1.csv): decodificarConteudo detecta e corrige', () => {
+    const buffer = paraBufferLatin1(TEXTO_LATIN1);
+    const conteudo = service.decodificarConteudo(buffer);
+    expect(conteudo).toContain('descrição');
+    expect(conteudo).toContain('Seção Padaria');
+    const linhas = service.parse(conteudo);
+    expect(linhas.length).toBe(2);
+    expect(linhas[0].descricao).toBe('Supermercado Exemplo Ltda - Seção Padaria');
+    expect(linhas[0].valor).toBe(-45.3);
+  });
+
+  it('decodificarConteudo mantém UTF-8 intacto quando o arquivo já é UTF-8 válido', () => {
+    const buffer = new TextEncoder().encode(CSV_SEPARADOR_PONTO_E_VIRGULA).buffer;
+    expect(service.decodificarConteudo(buffer)).toBe(CSV_SEPARADOR_PONTO_E_VIRGULA);
+  });
+
+  it('arquivo ilegível (fixtures/extratos/ilegivel.csv): detectarFormato retorna null', () => {
+    expect(service.detectarFormato(CSV_ILEGIVEL)).toBeNull();
+  });
+
+  it('arquivo ilegível (fixtures/extratos/ilegivel.csv): diagnosticarColunasFaltando nomeia as colunas que faltaram', () => {
+    const faltando = service.diagnosticarColunasFaltando(CSV_ILEGIVEL);
+    expect(faltando).toContain('data');
+    expect(faltando).toContain('descrição');
+    expect(faltando.some((item) => item.startsWith('valor'))).toBe(true);
+  });
+
+  it('diagnosticarColunasFaltando nomeia só a coluna específica que falta quando débito ou crédito está sozinho', () => {
+    const faltaCredito = service.diagnosticarColunasFaltando('data,descricao,debito\n2026-01-01,Teste,10.00');
+    expect(faltaCredito.some((item) => item.startsWith('crédito'))).toBe(true);
+    expect(faltaCredito).not.toContain('data');
+
+    const faltaDebito = service.diagnosticarColunasFaltando('data,descricao,credito\n2026-01-01,Teste,10.00');
+    expect(faltaDebito.some((item) => item.startsWith('débito'))).toBe(true);
   });
 });

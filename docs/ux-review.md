@@ -20,7 +20,7 @@ todos passam AA com folga (mínimo medido: 6.17:1, teto 16.39:1). Score:
 
 **Achado.** Os botões ↑ / ↓ / Remover da coluna "Ações" do painel de
 regras usam `<iu-button size="sm">` (`app.html:260-285`). O design system
-(`@israelclucena/core`) aplica a classe `iu-btn--sm` direto no
+(`ng-m3`) aplica a classe `iu-btn--sm` direto no
 `<md-outlined-button>` interno, fixando
 `--md-outlined-button-container-height: 32px`. Medido com Playwright
 (`getBoundingClientRect()`): **64×32px**, abaixo do alvo mínimo de toque
@@ -130,7 +130,7 @@ inteiro continua 100%; (5) contraste AA conferido por script.
 
 ---
 
-## Revisão 2 — Primeira visita (card `saas-primeiro-uso-em-60-segundos`)
+## Revisão 2 — Primeira visita
 
 Escopo diferente da Revisão 1: não telas já carregadas, e sim o fluxo que
 quem abre a tela pela 1ª vez realmente percorre — estado vazio → clicar

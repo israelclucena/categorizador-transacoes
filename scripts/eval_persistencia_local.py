@@ -2,8 +2,9 @@
 """Eval: persistência local (IndexedDB/localStorage) + "apagar tudo".
 
 Critérios (definidos antes de implementar, Protocolo Gerador-Avaliador):
-1. `PersistenceService` existe com carregar/salvar de transações e regras e
-   `apagarTudo()`.
+1. `PersistenceService` existe com carregar/salvar de transações, regras,
+   categorias e mês do filtro, `apagarTudo()` e um `aviso()` exposto para
+   avisar a UI quando um dado é ignorado ou uma escrita falha.
 2. Pelo menos 12 casos de teste cobrem persistência (recarregar mantém dados,
    apagar limpa, armazenamento indisponível não quebra) somando
    `persistence.service.spec.ts` + os blocos de persistência em
@@ -12,22 +13,34 @@ Critérios (definidos antes de implementar, Protocolo Gerador-Avaliador):
 4. `ng build` (produção) roda e passa.
 5. A UI expõe o botão "Apagar tudo" com confirmação
    (`data-testid="botao-apagar-tudo"` / `botao-confirmar-apagar-tudo"` /
-   `botao-cancelar-apagar-tudo"`).
+   `botao-cancelar-apagar-tudo"`), o aviso discreto de privacidade
+   (`aviso-privacidade-local` / `aviso-privacidade-indisponivel`) e um aviso
+   de armazenamento (`aviso-armazenamento`) para cota cheia/dado corrompido.
 6. README (pt-BR e EN) tem aviso de privacidade dizendo que os dados não
    saem do navegador.
 7. Nenhum dado real (não fictício) de finanças aparece nos arquivos
    versionados deste projeto (grep por padrões de segredo/CPF/e-mail real).
+8. `node scripts/e2e-persistencia-local.mjs` cobre em Chromium real o fluxo
+   importar → recarregar (reload de verdade) → conferir transação e mês do
+   filtro → apagar tudo → recarregar vazio, verde em 2 rodadas consecutivas.
 
 Uso: python3 scripts/eval_persistencia_local.py
 """
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
+from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
+exigir_playwright_ou_pular(ROOT, __file__)
+E2E_SCRIPT = ROOT / "scripts" / "e2e-persistencia-local.mjs"
+E2E_PORT = 4330
 SECRET_PATTERN = re.compile(
     r"senha\s*[:=]|password\s*[:=]|secret\s*[:=]|api[_-]?key\s*[:=]"
     r"|BEGIN (RSA|OPENSSH|PRIVATE) KEY|AKIA[0-9A-Z]{16}"
@@ -55,7 +68,10 @@ def check_persistence_service() -> None:
         "salvarTransacoes": "salvarTransacoes" in texto,
         "carregarRegras": "carregarRegras" in texto,
         "salvarRegras": "salvarRegras" in texto,
+        "carregarFiltroMes": "carregarFiltroMes" in texto,
+        "salvarFiltroMes": "salvarFiltroMes" in texto,
         "apagarTudo": "apagarTudo" in texto,
+        "aviso exposto": "readonly aviso" in texto or "get aviso" in texto,
         "try/catch na escrita": "catch" in texto,
     }
     record("PersistenceService existe com API completa", all(checks.values()), str(checks))
@@ -107,9 +123,62 @@ def check_ui_testids() -> None:
         "botao-apagar-tudo": 'data-testid="botao-apagar-tudo"' in texto,
         "botao-confirmar-apagar-tudo": 'data-testid="botao-confirmar-apagar-tudo"' in texto,
         "botao-cancelar-apagar-tudo": 'data-testid="botao-cancelar-apagar-tudo"' in texto,
+        "aviso-privacidade-local": 'data-testid="aviso-privacidade-local"' in texto,
+        "aviso-privacidade-indisponivel": 'data-testid="aviso-privacidade-indisponivel"' in texto,
+        "aviso-armazenamento": 'data-testid="aviso-armazenamento"' in texto,
     }
     ok = all(checks.values())
-    record("app.html expõe o fluxo de confirmação do botão Apagar tudo", ok, str(checks))
+    record("app.html expõe o fluxo de confirmação do botão Apagar tudo e os avisos de armazenamento", ok, str(checks))
+
+
+def porta_livre(porta: int) -> bool:
+    for tentativa in range(10):
+        proc = subprocess.run(["ss", "-ltn"], capture_output=True, text=True)
+        livre = not re.search(rf":{porta}\b", proc.stdout)
+        if livre:
+            return True
+        if tentativa < 9:
+            time.sleep(0.2)
+    return False
+
+
+def checar_zero_serving(porta: int) -> tuple[bool, str]:
+    if os.environ.get("EVALS_SHARED_SERVER_PORT"):
+        return True, "servidor compartilhado da bateria (zero-serving provado no fim por run-evals.mjs)"
+    return porta_livre(porta), ""
+
+
+def rodar_e2e_persistencia(rodada: int) -> tuple[bool, int, int]:
+    proc = subprocess.run(
+        ["node", str(E2E_SCRIPT)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    saida = proc.stdout + proc.stderr
+    print(f"\n--- rodada {rodada} do e2e de persistência: saída ---")
+    print(saida)
+    m = re.search(r"Score:\s*(\d+)/(\d+)", saida)
+    ok_count, total = (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+    verde = proc.returncode == 0 and total > 0 and ok_count == total
+    return verde, ok_count, total
+
+
+def check_e2e_persistencia() -> None:
+    record("script e2e de persistência existe", E2E_SCRIPT.exists(), str(E2E_SCRIPT))
+    if not E2E_SCRIPT.exists():
+        return
+
+    verde1, ok1, total1 = rodar_e2e_persistencia(1)
+    record(f"e2e persistência rodada 1 verde ({ok1}/{total1})", verde1, "" if verde1 else f"ok={ok1} total={total1}")
+    ok_porta1, detalhe_porta1 = checar_zero_serving(E2E_PORT)
+    record("rodada 1: porta do e2e livre depois (zero-serving)", ok_porta1, detalhe_porta1)
+
+    verde2, ok2, total2 = rodar_e2e_persistencia(2)
+    record(f"e2e persistência rodada 2 verde ({ok2}/{total2})", verde2, "" if verde2 else f"ok={ok2} total={total2}")
+    ok_porta2, detalhe_porta2 = checar_zero_serving(E2E_PORT)
+    record("rodada 2: porta do e2e livre depois (zero-serving)", ok_porta2, detalhe_porta2)
 
 
 def check_readme_privacidade(path: Path, label: str, termo: str) -> None:
@@ -171,6 +240,7 @@ def main() -> int:
     check_readme_privacidade(ROOT / "README.md", "README.md", "não saem do navegador")
     check_readme_privacidade(ROOT / "README.en.md", "README.en.md", "never leaves the")
     check_no_real_data()
+    check_e2e_persistencia()
 
     total = len(results)
     ok_count = sum(1 for _, ok, _ in results if ok)

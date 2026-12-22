@@ -1,0 +1,274 @@
+:host {
+  display: block;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--md-sys-color-outline);
+  font-size: 0.9rem;
+}
+
+th {
+  background: var(--md-sys-color-surface-container);
+  font-weight: 600;
+}
+
+/* Resumo mensal para impressão: tela separada dentro do
+   mesmo componente (sem Router — o build é um site estático de página
+   só, ver README) com folha de estilo própria pra imprimir uma única
+   folha A4 limpa (@page abaixo + .resumo-impressao-acoes escondida no
+   print). */
+.resumo-impressao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.folha-resumo {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface);
+}
+
+.folha-resumo-cabecalho {
+  text-align: center;
+  margin-bottom: 1.25rem;
+}
+
+.folha-resumo-cabecalho h1 {
+  font-size: 1.3rem;
+  margin: 0 0 0.25rem;
+}
+
+.folha-resumo-mes {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.folha-resumo-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  margin: 0 0 1.5rem;
+  padding: 1rem;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container);
+}
+
+.folha-resumo-total-rotulo {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.folha-resumo-total-numero {
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--md-sys-color-primary);
+}
+
+.folha-resumo-total-numero.negativo {
+  color: var(--md-sys-color-error);
+}
+
+.folha-resumo-categorias,
+.folha-resumo-maiores-gastos,
+.folha-resumo-metas {
+  margin-bottom: 1.5rem;
+}
+
+.folha-resumo-categorias h2,
+.folha-resumo-maiores-gastos h2,
+.folha-resumo-metas h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.folha-resumo-categorias .barras-resumo-mes-categoria {
+  margin-bottom: 0.75rem;
+}
+
+.folha-resumo-metas .meta-linha {
+  grid-template-columns: 6rem 8rem 1fr;
+}
+
+.folha-resumo-categorias table td.negativo,
+.folha-resumo-maiores-gastos table td.negativo,
+.folha-resumo-comparativo table td.negativo {
+  color: var(--md-sys-color-error);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabela-resumo-impressao-wrapper {
+  overflow-x: auto;
+  border-radius: var(--md-sys-shape-corner-medium);
+  border: 1px solid var(--md-sys-color-outline);
+}
+
+.comparativo-destaques {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.comparativo-destaque-grupo {
+  flex: 1 1 14rem;
+}
+
+.comparativo-destaque-grupo h3 {
+  font-size: 0.85rem;
+  margin: 0 0 0.35rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.comparativo-destaque-grupo ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.comparativo-destaque-grupo li {
+  margin-bottom: 0.3rem;
+}
+
+.comparativo-subiu {
+  color: var(--md-sys-color-sucesso);
+}
+
+.comparativo-caiu {
+  color: var(--md-sys-color-error);
+}
+
+.comparativo-estavel {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.folha-resumo-vazio {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* @page + esconder ações só na impressão real: a tela (preview no
+   navegador) continua mostrando Voltar/Mês/Imprimir; o PDF/papel gerado
+   mostra só a folha. Margem pequena + conteúdo compacto (categorias
+   ordenadas por valor absoluto, top 8 maiores gastos) pra caber numa
+   página A4 só — é o que o e2e (scripts/e2e-resumo-mensal.mjs) confere
+   gerando o PDF de verdade com page.pdf() e contando as páginas.
+   Fonte/espaçamento das tabelas reduzidos só aqui (não na tela): com as 7
+   categorias padrão cabia folgado, mas um usuário com várias categorias
+   personalizadas (ex.: 13 linhas em "Por categoria") estourava pra 2
+   páginas com o tamanho de tabela padrão do app — achado rodando o
+   resumo com categorias extras antes de fechar o card, não só com o CSV
+   de exemplo. */
+@media print {
+  /* Força os tokens claros mesmo com o tema escuro ativo no app: a maioria
+     dos navegadores não imprime cor de fundo por padrão (precisa do
+     usuário marcar "gráficos de fundo"), então um resumo escuro acabaria
+     com texto claro sobre o branco do papel — ilegível. A classe de tema
+     escuro só é aplicada no :host do app-root (nunca neste componente),
+     então basta sobrescrever :host aqui. */
+  :host {
+    --md-sys-color-primary: #3a5ba0;
+    --md-sys-color-on-primary: #ffffff;
+    --md-sys-color-surface: #fdf8ff;
+    --md-sys-color-surface-container: #f1ecf4;
+    --md-sys-color-on-surface: #1b1b1f;
+    --md-sys-color-on-surface-variant: #46464f;
+    --md-sys-color-outline: #c9c5d0;
+    --md-sys-color-error: #ba1a1a;
+    --md-sys-color-on-error: #ffffff;
+    --md-sys-color-sucesso: #146c2e;
+    background: var(--md-sys-color-surface);
+    min-height: 0;
+    font-size: 0.85rem;
+  }
+
+  .resumo-impressao-acoes {
+    display: none;
+  }
+
+  .folha-resumo {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+
+  .folha-resumo-cabecalho {
+    margin-bottom: 0.75rem;
+  }
+
+  .folha-resumo-cabecalho h1 {
+    font-size: 1.1rem;
+  }
+
+  .folha-resumo-total {
+    margin-bottom: 0.85rem;
+    padding: 0.5rem;
+  }
+
+  .folha-resumo-total-numero {
+    font-size: 1.4rem;
+  }
+
+  .folha-resumo-categorias,
+  .folha-resumo-maiores-gastos,
+  .folha-resumo-metas {
+    margin-bottom: 0.85rem;
+  }
+
+  .folha-resumo-categorias h2,
+  .folha-resumo-maiores-gastos h2,
+  .folha-resumo-metas h2 {
+    font-size: 0.85rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .folha-resumo table th,
+  .folha-resumo table td {
+    padding: 0.2rem 0.4rem;
+    font-size: 0.72rem;
+  }
+
+  /* Barras e metas compactadas só na impressão (mesma lógica da tabela acima): trilha mais baixa
+     e tipografia menor, pra caber as linhas extras sem estourar a página A4. */
+  .folha-resumo .barra-linha,
+  .folha-resumo .meta-linha {
+    font-size: 0.72rem;
+    gap: 0.35rem;
+  }
+
+  .folha-resumo .barra-trilha,
+  .folha-resumo .meta-trilha {
+    height: 10px;
+  }
+
+  /* Quebra de página não pode cortar uma linha no meio: cada linha de tabela ou de
+     barra/meta vira uma unidade atômica pro paginador (card: "quebra de página que
+     não corta linha da tabela"). */
+  .folha-resumo table tr,
+  .folha-resumo .barra-linha,
+  .folha-resumo .meta-linha {
+    break-inside: avoid;
+  }
+
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+}
