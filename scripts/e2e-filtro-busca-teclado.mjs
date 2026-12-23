@@ -5,7 +5,10 @@
 // botão "Limpar filtros" voltando ao recorte completo, e a exportação respeitando o
 // recorte filtrado (com o aviso de que não é a lista inteira) -- toda interação É por
 // teclado (digitação, Tab/Shift+Tab, Espaço para marcar checkbox, Enter em botão),
-// sem page.mouse nem .click(). Os únicos usos de `locator().focus()` são para
+// sem page.mouse nem .click(). O grupo de categorias (todas as categorias + "Só sem
+// categoria") é 1 parada só de Tab -- dentro dele, ArrowDown/ArrowUp movem o foco
+// entre as categorias sem precisar de mais Tabs (ver moverNoGrupoCategoria), tabindex
+// roving igual ao já usado nas linhas da tabela. Os únicos usos de `locator().focus()` são para
 // POSICIONAR o cursor: (a) no campo de busca logo depois de carregar os dados de
 // exemplo -- nesse ponto específico o próprio Chromium reatribui o foco de um jeito
 // não-determinístico, já que o botão "Carregar dados de exemplo" some do DOM no mesmo
@@ -114,6 +117,32 @@ async function checkboxMarcado(page, testid) {
   return page.evaluate((id) => document.querySelector(`[data-testid="${id}"] md-checkbox`)?.checked === true, testid);
 }
 
+// O grupo de categorias do filtro é 1 parada só de Tab (tabindex roving -- ver
+// filtro-transacoes.ts) -- as setas andam ENTRE as categorias sem precisar de Tab. Esta função
+// assume o foco já está em algum checkbox do grupo (ver tabAte(page, 'filtro-categorias') logo
+// antes) e usa ArrowDown/ArrowUp pra andar até a categoria alvo, calculando a direção e a
+// distância a partir da ordem real dos checkboxes no DOM -- não assume uma posição fixa, porque
+// qual item está com tabindex="0" muda conforme a última navegação.
+async function moverNoGrupoCategoria(page, categoriaAlvo) {
+  const testidAlvo = `filtro-categoria-${categoriaAlvo}`;
+  const ordem = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-testid^="filtro-categoria-"], [data-testid="filtro-sem-categoria"]')).map(
+      (el) => el.getAttribute('data-testid'),
+    ),
+  );
+  const indiceAlvo = ordem.indexOf(testidAlvo);
+  if (indiceAlvo === -1) throw new Error(`categoria "${categoriaAlvo}" não encontrada no grupo`);
+  for (let tentativa = 0; tentativa < ordem.length; tentativa++) {
+    const indiceAtual = await page.evaluate(
+      (lista) => lista.indexOf(document.activeElement?.closest('[data-testid]')?.getAttribute('data-testid')),
+      ordem,
+    );
+    if (indiceAtual === indiceAlvo) return true;
+    await page.keyboard.press(indiceAlvo > indiceAtual ? 'ArrowDown' : 'ArrowUp');
+  }
+  return false;
+}
+
 async function main() {
   await waitForServer(url);
 
@@ -158,9 +187,13 @@ async function main() {
     const resumoBusca = await page.locator('[data-testid="filtros-resumo"]').innerText();
     assert('região aria-live anuncia "1 transação" após a busca', resumoBusca.includes('1 transação'), resumoBusca);
 
-    // ================= 2. Tab (sem mouse) até a checkbox de categoria "Transporte" =================
-    const chegouNaCategoria = await tabAte(page, 'filtro-categoria-Transporte');
-    assert('Tab (sem mouse) a partir da busca chega na checkbox de categoria "Transporte"', chegouNaCategoria);
+    // ================= 2. Tab (sem mouse) até o GRUPO de categoria, setas até "Transporte" =================
+    // O grupo inteiro (todas as categorias + "Só sem categoria") é 1 parada só de Tab -- dentro
+    // dele, ArrowDown/ArrowUp movem o foco sem precisar de mais Tabs.
+    const chegouNoGrupo = await tabAte(page, 'filtro-categorias');
+    assert('Tab (sem mouse) a partir da busca chega no grupo de categorias (1 parada só)', chegouNoGrupo);
+    const chegouNaCategoria = await moverNoGrupoCategoria(page, 'Transporte');
+    assert('Setas (sem Tab) dentro do grupo chegam na categoria "Transporte"', chegouNaCategoria);
     await page.keyboard.press('Space');
     await delay(100);
     const transporteMarcada = await checkboxMarcado(page, 'filtro-categoria-Transporte');
@@ -204,11 +237,13 @@ async function main() {
     await page.locator('[data-testid="filtro-busca"]').focus();
 
     // ================= 5. Várias categorias (união) + faixa de valor combinadas =================
-    const chegouAlimentacao = await tabAte(page, 'filtro-categoria-Alimentação');
-    assert('Tab (sem mouse) chega na checkbox de categoria "Alimentação"', chegouAlimentacao);
+    const chegouNoGrupo2 = await tabAte(page, 'filtro-categorias');
+    assert('Tab (sem mouse) chega de novo no grupo de categorias', chegouNoGrupo2);
+    const chegouAlimentacao = await moverNoGrupoCategoria(page, 'Alimentação');
+    assert('Setas (sem Tab) dentro do grupo chegam na categoria "Alimentação"', chegouAlimentacao);
     await page.keyboard.press('Space');
-    const chegouSaude = await tabAte(page, 'filtro-categoria-Saúde');
-    assert('Tab (sem mouse) chega na checkbox de categoria "Saúde"', chegouSaude);
+    const chegouSaude = await moverNoGrupoCategoria(page, 'Saúde');
+    assert('Setas (sem Tab) dentro do grupo chegam na categoria "Saúde"', chegouSaude);
     await page.keyboard.press('Space');
     await delay(100);
     // União Alimentação+Saúde no CSV de exemplo: Mercado Bom Preco, iFood Pedido 4521,

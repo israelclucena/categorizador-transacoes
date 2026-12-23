@@ -92,11 +92,32 @@ describe('PersistenceService', () => {
     expect(service.aviso()).toContain('formato inválido');
   });
 
-  it('apagarTudo limpa transações, regras, categorias e metas persistidas', () => {
+  it('retorna lista vazia de recorrentes dispensadas quando não há nada salvo', () => {
+    expect(service.carregarRecorrentesDispensadas()).toEqual([]);
+  });
+
+  it('salva e recarrega recorrentes dispensadas (simula reload da página mantendo os dados)', () => {
+    service.salvarRecorrentesDispensadas(['uber corrida', 'padaria pao']);
+
+    const novaInstancia = new PersistenceService();
+    expect(novaInstancia.carregarRecorrentesDispensadas()).toEqual(['uber corrida', 'padaria pao']);
+  });
+
+  it('carregarRecorrentesDispensadas descarta entradas inválidas (vazias, não string) sem quebrar as outras', () => {
+    localStorage.setItem(
+      'categorizador-transacoes:recorrentes-dispensadas',
+      JSON.stringify({ versao: 1, dados: ['netflix', '', '   ', 42] }),
+    );
+
+    expect(service.carregarRecorrentesDispensadas()).toEqual(['netflix']);
+  });
+
+  it('apagarTudo limpa transações, regras, categorias, metas e recorrentes dispensadas persistidas', () => {
     service.salvarTransacoes([TRANSACAO_FALSA]);
     service.salvarRegras([REGRA_FALSA]);
     service.salvarCategorias([CATEGORIA_FALSA]);
     service.salvarMetas({ Transporte: 300 });
+    service.salvarRecorrentesDispensadas(['netflix']);
 
     service.apagarTudo();
 
@@ -105,6 +126,7 @@ describe('PersistenceService', () => {
     expect(novaInstancia.carregarRegras()).toEqual([]);
     expect(novaInstancia.carregarCategorias()).toEqual([]);
     expect(novaInstancia.carregarMetas()).toEqual({});
+    expect(novaInstancia.carregarRecorrentesDispensadas()).toEqual([]);
   });
 
   it('JSON corrompido em transações não quebra: volta lista vazia', () => {

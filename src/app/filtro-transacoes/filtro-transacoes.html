@@ -13,8 +13,8 @@
     </label>
 
     <fieldset class="campo-filtro campo-categorias" data-testid="filtro-categorias">
-      <legend>Categoria (selecione uma ou mais)</legend>
-      <div class="lista-categorias">
+      <legend>Categoria (selecione uma ou mais — setas andam entre elas)</legend>
+      <div class="lista-categorias" #listaCategorias tabindex="-1" (keydown)="aoTeclaNoGrupo($event)">
         @for (categoria of categoriasDisponiveis(); track categoria) {
           <iu-checkbox
             [label]="categoria"

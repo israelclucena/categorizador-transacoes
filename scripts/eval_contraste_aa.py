@@ -41,6 +41,7 @@ PARES = [
     ("meta-estado perto / surface", ".meta-estado.perto (metas por categoria)", "--md-sys-color-tertiary", "--md-sys-color-surface"),
     ("comparativo 'subiu' / surface", ".comparativo-subiu (comparativo do resumo mensal com o mês anterior)", "--md-sys-color-sucesso", "--md-sys-color-surface"),
     ("comparativo 'caiu' / surface", ".comparativo-caiu (comparativo do resumo mensal com o mês anterior)", "--md-sys-color-error", "--md-sys-color-surface"),
+    ("recorrentes-aviso / surface-container", ".recorrentes-aviso dentro de .recorrentes-item (bloco \"Todo mês\")", "--md-sys-color-error", "--md-sys-color-surface-container"),
 ]
 
 resultados: list[tuple[str, bool, str]] = []

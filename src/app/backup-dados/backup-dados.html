@@ -1,0 +1,118 @@
+<section class="backup-dados" aria-label="Seus dados" data-testid="painel-backup-dados">
+  <h2>Seus dados</h2>
+  <p class="backup-dados-subtitulo">
+    Todos os seus dados (transações, regras, metas, categorias e preferências) ficam só neste navegador.
+    Baixe uma cópia pra guardar ou levar a outro aparelho, e restaure a cópia quando precisar.
+  </p>
+
+  <div class="backup-dados-acoes">
+    <iu-button
+      variant="outlined"
+      label="Baixar cópia"
+      ariaLabel="Baixar cópia de todos os dados num arquivo"
+      data-testid="botao-backup-baixar"
+      (clicked)="baixarCopia()"
+    ></iu-button>
+
+    <label class="backup-dados-botao-arquivo">
+      Restaurar cópia
+      <input
+        type="file"
+        accept=".json,application/json"
+        aria-label="Escolher arquivo de cópia para restaurar"
+        data-testid="input-backup-restaurar"
+        (change)="onArquivoSelecionado($event)"
+      />
+    </label>
+  </div>
+
+  @if (erro()) {
+    <p class="backup-dados-erro" role="alert" data-testid="backup-erro">{{ erro() }}</p>
+  }
+
+  @if (plano(); as plano) {
+    <section class="backup-dados-previa" aria-label="Confirmar restauração da cópia" data-testid="painel-backup-previa">
+      <h3>Confirme a restauração</h3>
+
+      <fieldset class="backup-dados-modo" data-testid="backup-modo">
+        <legend>O que fazer com os dados atuais</legend>
+        <label>
+          <input
+            type="radio"
+            name="backup-modo"
+            value="juntar"
+            [checked]="modoEscolhido() === 'juntar'"
+            data-testid="backup-modo-juntar"
+            (change)="escolherModo('juntar')"
+          />
+          Juntar com os dados atuais (sem duplicar o que já existe)
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="backup-modo"
+            value="substituir"
+            [checked]="modoEscolhido() === 'substituir'"
+            data-testid="backup-modo-substituir"
+            (change)="escolherModo('substituir')"
+          />
+          Substituir tudo pelo conteúdo do arquivo
+        </label>
+      </fieldset>
+
+      <ul class="backup-dados-resumo" data-testid="backup-resumo">
+        @if (plano.modo === 'juntar') {
+          <li>
+            {{ plano.resumo.transacoesNovas }} transação(ões) nova(s) de {{ plano.resumo.totalTransacoesArquivo }} no
+            arquivo ({{ plano.resumo.transacoesJaExistiam }} já existia(m) e não serão duplicadas).
+          </li>
+          <li>
+            {{ plano.resumo.regrasNovas }} regra(s) nova(s) de {{ plano.resumo.totalRegrasArquivo }} no arquivo
+            ({{ plano.resumo.regrasJaExistiam }} já existia(m)).
+          </li>
+          <li>
+            {{ plano.resumo.categoriasNovas }} categoria(s) nova(s) de {{ plano.resumo.totalCategoriasArquivo }} no
+            arquivo ({{ plano.resumo.categoriasJaExistiam }} já existia(m)).
+          </li>
+          <li>
+            {{ plano.resumo.metasNovas }} meta(s) nova(s) de {{ plano.resumo.totalMetasArquivo }} no arquivo
+            ({{ plano.resumo.metasJaExistiam }} já tinha(m) meta definida e não serão sobrescritas).
+          </li>
+        } @else {
+          <li>
+            {{ plano.resumo.totalTransacoesArquivo }} transação(ões) do arquivo vão substituir
+            {{ plano.resumo.transacoesJaExistiam }} transação(ões) atual(is).
+          </li>
+          <li>
+            {{ plano.resumo.totalRegrasArquivo }} regra(s) do arquivo vão substituir
+            {{ plano.resumo.regrasJaExistiam }} regra(s) atual(is).
+          </li>
+          <li>
+            {{ plano.resumo.totalCategoriasArquivo }} categoria(s) do arquivo vão substituir
+            {{ plano.resumo.categoriasJaExistiam }} categoria(s) atual(is).
+          </li>
+          <li>
+            {{ plano.resumo.totalMetasArquivo }} meta(s) do arquivo vão substituir
+            {{ plano.resumo.metasJaExistiam }} meta(s) atual(is), e as preferências salvas no arquivo também serão
+            aplicadas.
+          </li>
+        }
+      </ul>
+
+      <div class="backup-dados-confirmacao-acoes">
+        <iu-button
+          variant="primary"
+          label="Confirmar restauração"
+          data-testid="botao-backup-confirmar"
+          (clicked)="confirmarRestauracao()"
+        ></iu-button>
+        <iu-button
+          variant="outlined"
+          label="Cancelar"
+          data-testid="botao-backup-cancelar"
+          (clicked)="cancelarRestauracao()"
+        ></iu-button>
+      </div>
+    </section>
+  }
+</section>

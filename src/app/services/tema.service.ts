@@ -30,6 +30,12 @@ export class TemaService {
     this.salvarPreferencia(proximo);
   }
 
+  /** Define o tema explicitamente (usado ao restaurar uma cópia de backup com preferências salvas). */
+  definir(tema: Tema): void {
+    this.preferenciaSalva.set(tema);
+    this.salvarPreferencia(tema);
+  }
+
   private carregarPreferencia(): Tema | null {
     try {
       const bruto = typeof localStorage === 'undefined' ? null : localStorage.getItem(CHAVE_TEMA);

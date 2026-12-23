@@ -1,4 +1,7 @@
 <main class="pagina">
+  @if (transacoes().length > 0 && !modoResumoImpressao()) {
+    <app-pular-para-tabela #linkPularTabela (ativar)="pularParaTransacoes()"></app-pular-para-tabela>
+  }
   @if (modoResumoImpressao()) {
     <app-resumo-impressao
       [mesesDisponiveis]="mesesDisponiveis()"
@@ -176,6 +179,16 @@
     }
   </section>
 
+  <app-backup-dados
+    [transacoes]="transacoes()"
+    [regras]="regras()"
+    [categorias]="categorias()"
+    [metas]="metas()"
+    [filtroMes]="filtroMes()"
+    [tema]="tema()"
+    (restaurar)="restaurarBackup($event)"
+  ></app-backup-dados>
+
   @if (previaImportacao()) {
     <section class="painel-conferencia" aria-label="Conferência de colunas antes de importar" data-testid="painel-conferencia">
       <h2>Confira o formato detectado</h2>
@@ -298,11 +311,15 @@
       [mediaEvolucaoMeses]="mediaEvolucaoMeses()"
       [mesMaisAltoEvolucaoMeses]="mesMaisAltoEvolucaoMeses()"
       [descricaoEvolucaoMeses]="descricaoEvolucaoMeses()"
+      [itensRecorrentes]="itensRecorrentes()"
+      [totalMensalRecorrentes]="totalMensalRecorrentes()"
+      [total12MesesRecorrentes]="total12MesesRecorrentes()"
       [filtrosAtivos]="existemFiltrosAtivos()"
       (exportarCsv)="exportarCsv()"
       (baixarResumoMensal)="baixarResumoMensal()"
       (abrirResumoImpressao)="abrirResumoImpressao()"
       (mudarCategoriaEvolucaoMeses)="atualizarCategoriaEvolucaoMeses($event)"
+      (dispensarRecorrente)="marcarComoNaoRecorrente($event)"
     ></app-painel-resumo>
 
     <section class="painel-filtros" aria-label="Buscar e filtrar transações" data-testid="painel-filtros">
@@ -341,9 +358,9 @@
       </iu-select>
     </section>
 
-    <section class="painel-tabela" aria-label="Transações importadas">
+    <section class="painel-tabela" aria-label="Transações importadas" tabindex="-1" data-testid="painel-tabela">
       @if (transacoesFiltradas().length === 0) {
-        <p class="estado-vazio-filtro" data-testid="estado-vazio-filtro">Nenhuma transação encontrada com estes filtros.</p>
+        <p class="estado-vazio-filtro" tabindex="-1" data-testid="estado-vazio-filtro">Nenhuma transação encontrada com estes filtros.</p>
       } @else {
         <table class="tabela-transacoes">
           <caption class="apenas-leitor-de-tela">

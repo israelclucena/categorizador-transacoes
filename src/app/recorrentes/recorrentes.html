@@ -1,0 +1,37 @@
+@if (itens().length > 0) {
+  <section class="recorrentes" aria-label="Cobranças recorrentes" data-testid="painel-recorrentes">
+    <div class="recorrentes-cabecalho">
+      <h2 class="recorrentes-titulo">Todo mês</h2>
+      <p class="recorrentes-totais" data-testid="recorrentes-totais">
+        Total mensal: <strong>{{ totalMensal() | number: '1.2-2' }}</strong>
+        · Em 12 meses: <strong>{{ total12Meses() | number: '1.2-2' }}</strong>
+      </p>
+    </div>
+
+    <ul class="recorrentes-lista" data-testid="recorrentes-lista">
+      @for (item of itens(); track item.chave) {
+        <li class="recorrentes-item" [attr.data-testid]="'recorrente-' + item.chave">
+          <div class="recorrentes-info">
+            <span class="recorrentes-nome">{{ item.nome }}</span>
+            <span class="recorrentes-detalhe" data-testid="recorrente-detalhe">
+              {{ item.valorMedio | number: '1.2-2' }} em média · último mês {{ item.ultimoMesRotulo }} ·
+              {{ item.mesesSeguidos }} {{ item.mesesSeguidos === 1 ? 'mês seguido' : 'meses seguidos' }}
+            </span>
+            @if (item.subiuMaisDe10) {
+              <span class="recorrentes-aviso" data-testid="recorrente-aviso">
+                Valor subiu {{ item.percentualVariacao! | number: '1.0-1' }}% em relação ao mês anterior.
+              </span>
+            }
+          </div>
+          <iu-button
+            variant="text"
+            size="sm"
+            label="Não é recorrente"
+            [attr.data-testid]="'botao-dispensar-recorrente-' + item.chave"
+            (clicked)="dispensar.emit(item)"
+          ></iu-button>
+        </li>
+      }
+    </ul>
+  </section>
+}

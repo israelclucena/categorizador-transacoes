@@ -142,6 +142,14 @@ Além do fluxo básico acima, o app cresceu nestas frentes:
   salvo antes (mostra quantas regras vão entrar e só substitui as atuais
   depois de confirmar); arquivo com versão de formato desconhecida ou JSON
   corrompido é recusado com um aviso claro, sem mudar nada.
+- **Seus dados: baixar e restaurar uma cópia completa.** Um painel próprio
+  baixa TUDO (transações, regras, metas, categorias e preferências) num só
+  arquivo `.json` com versão, e restaura essa cópia mostrando antes quantas
+  transações/regras/categorias/metas vão entrar, com a escolha entre
+  substituir tudo ou juntar sem duplicar o que já existe (usa a mesma
+  detecção de repetidas da importação). Arquivo de versão mais nova que o app
+  conhece ou JSON corrompido é recusado com aviso claro, sem mudar nada — é
+  assim que os dados presos num navegador vão pra outro aparelho.
 - **Metas por categoria.** Cada categoria pode receber um valor opcional de
   meta mensal; uma barra de progresso mostra quanto já foi gasto dela no mês
   e muda de estado (dentro da meta, perto do limite, estourou):
@@ -154,6 +162,12 @@ Além do fluxo básico acima, o app cresceu nestas frentes:
 
   ![Comparação com o mês anterior, mobile 360px](docs/screenshots/mobile-360-comparativo-mes-anterior.png)
 
+- **Cobranças recorrentes ("Todo mês").** Com 2 ou mais meses importados, o
+  resumo detecta assinaturas e cobranças mensais (mesma descrição, valor
+  parecido, meses de calendário seguidos) e mostra valor médio, último mês,
+  quantos meses seguidos, total mensal e projeção em 12 meses — com aviso
+  quando o valor subiu mais de 10% em relação ao mês anterior. "Não é
+  recorrente" tira o item da lista e a escolha fica guardada.
 - **Continuar de onde parou.** Recarregar a página ou voltar outro dia
   mantém transações, regras, categorias, metas e o mês escolhido no filtro —
   tudo salvo no `localStorage` do navegador (ver "Privacidade" no topo).
@@ -431,8 +445,10 @@ Toda função citada acima tem um eval com placar que a confere de verdade
 | Aviso de transação repetida | `scripts/eval_avisar_transacao_repetida.py` |
 | Oferta de criar regra ao corrigir | `scripts/eval_oferta_regra.py` |
 | Salvar/carregar regras em arquivo | `scripts/eval_regras_salvar_carregar_arquivo.py` |
+| Seus dados: baixar e restaurar cópia completa | `scripts/eval_backup_restaurar_dados.py` |
 | Metas por categoria | `scripts/eval_meta_categoria.py` |
 | Comparação com o mês anterior | `scripts/eval_comparativo_mes_anterior.py` |
+| Cobranças recorrentes ("Todo mês") | `scripts/eval_recorrentes.py` |
 | Continuar de onde parou | `scripts/eval_persistencia_local.py` |
 | Exportação em CSV (transações e resumo mensal) | `scripts/eval_export_resumo.py` |
 

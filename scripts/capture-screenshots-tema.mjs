@@ -94,6 +94,10 @@ async function main() {
     await paginaClara.waitForSelector('[data-testid="painel-conferencia"]');
     await paginaClara.click('[data-testid="botao-confirmar-importacao"]');
     await paginaClara.waitForSelector('.painel-tabela table');
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaClara.evaluate(() => document.activeElement?.blur?.());
+    await paginaClara.waitForTimeout(300);
     await paginaClara.screenshot({ path: path.join(outDir, 'mobile-360-tema-claro.png') });
     await paginaClara.close();
 
@@ -112,6 +116,10 @@ async function main() {
     await paginaEscura.waitForSelector('[data-testid="painel-conferencia"]');
     await paginaEscura.click('[data-testid="botao-confirmar-importacao"]');
     await paginaEscura.waitForSelector('.painel-tabela table');
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaEscura.evaluate(() => document.activeElement?.blur?.());
+    await paginaEscura.waitForTimeout(300);
     await paginaEscura.screenshot({ path: path.join(outDir, 'mobile-360-tema-escuro.png') });
     await paginaEscura.close();
 

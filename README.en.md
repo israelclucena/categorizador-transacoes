@@ -163,6 +163,13 @@ Beyond the basic flow above, the app has grown in these directions:
 
   ![Comparison with the previous month, mobile 360px](docs/screenshots/mobile-360-comparativo-mes-anterior.png)
 
+- **Recurring charges ("Every month").** With 2 or more months imported, the
+  summary detects subscriptions and monthly charges (same description,
+  similar amount, consecutive calendar months) and shows the average amount,
+  last month, how many months in a row, the monthly total and a 12-month
+  projection — with a warning when the amount rose more than 10% compared to
+  the previous month. "Not recurring" removes the item from the list and the
+  choice is remembered.
 - **Pick up where you left off.** Reloading the page or coming back another
   day keeps transactions, rules, categories, goals and the month chosen in
   the filter — all saved in the browser's `localStorage` (see "Privacy" at
@@ -438,6 +445,7 @@ it (see the "Tests" section above); none of them is a promise without a test.
 | Save/load rules as a file | `scripts/eval_regras_salvar_carregar_arquivo.py` |
 | Goals per category | `scripts/eval_meta_categoria.py` |
 | Comparison with the previous month | `scripts/eval_comparativo_mes_anterior.py` |
+| Recurring charges ("Every month") | `scripts/eval_recorrentes.py` |
 | Pick up where you left off | `scripts/eval_persistencia_local.py` |
 | CSV export (transactions and monthly summary) | `scripts/eval_export_resumo.py` |
 

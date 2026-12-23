@@ -72,6 +72,13 @@
     (mudarCategoria)="mudarCategoriaEvolucaoMeses.emit($event)"
   ></app-evolucao-meses>
 
+  <app-recorrentes
+    [itens]="itensRecorrentes()"
+    [totalMensal]="totalMensalRecorrentes()"
+    [total12Meses]="total12MesesRecorrentes()"
+    (dispensar)="dispensarRecorrente.emit($event)"
+  ></app-recorrentes>
+
   <div class="acoes-resumo">
     <span class="acoes-resumo-coluna">
       <iu-button

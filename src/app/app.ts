@@ -16,7 +16,9 @@ import { ButtonComponent, ChipComponent, ListComponent, ListItemComponent, Selec
 import { CATEGORIAS, Categoria, Transacao } from './models/transaction';
 import { RegraCategorizacao } from './models/rule';
 import { AlternarCategoriaEvento, FiltroTransacoesComponent } from './filtro-transacoes/filtro-transacoes';
+import { BackupDadosComponent } from './backup-dados/backup-dados';
 import { PainelResumoComponent } from './painel-resumo/painel-resumo';
+import { PularParaTabelaComponent } from './pular-para-tabela/pular-para-tabela';
 import { ResumoImpressaoComponent } from './resumo-impressao/resumo-impressao';
 import { ResumoMesCategoriaComponent } from './resumo-mes-categoria/resumo-mes-categoria';
 import { AjudaService } from './services/ajuda.service';
@@ -28,6 +30,9 @@ import { ExportService } from './services/export.service';
 import { OfxParserService, pareceOfx, VersaoOfx } from './services/ofx-parser.service';
 import { PersistenceService } from './services/persistence.service';
 import { calcularProgressoMeta, EstadoMeta, MetasService, ROTULOS_ESTADO_META } from './services/metas.service';
+import { detectarRecorrentes, RecorrenciaService } from './services/recorrencia.service';
+import { ItemRecorrenteView } from './recorrentes/recorrentes';
+import { PlanoRestauracao } from './services/backup.service';
 import { RulesFileService } from './services/rules-file.service';
 import { RulesService } from './services/rules.service';
 import { SugestaoRegraService } from './services/sugestao-regra.service';
@@ -107,8 +112,10 @@ export interface MesValorEvolucao {
     ListComponent,
     ListItemComponent,
     SelectComponent,
+    BackupDadosComponent,
     FiltroTransacoesComponent,
     PainelResumoComponent,
+    PularParaTabelaComponent,
     ResumoImpressaoComponent,
     ResumoMesCategoriaComponent,
   ],
@@ -124,6 +131,7 @@ export class App {
   private readonly rulesService = inject(RulesService);
   private readonly rulesFileService = inject(RulesFileService);
   private readonly metasService = inject(MetasService);
+  private readonly recorrenciaService = inject(RecorrenciaService);
   private readonly sugestaoRegra = inject(SugestaoRegraService);
   private readonly categoriesService = inject(CategoriesService);
   private readonly exportService = inject(ExportService);
@@ -135,6 +143,7 @@ export class App {
 
   protected readonly regras = this.rulesService.regras;
   protected readonly categorias = this.categoriesService.categorias;
+  protected readonly metas = this.metasService.metas;
   protected readonly podeDesfazer = this.undoService.podeDesfazer;
   protected readonly tema = this.temaService.tema;
   /** Service worker baixou uma versão nova em segundo plano: avisa e deixa recarregar quando o usuário quiser. */
@@ -153,11 +162,42 @@ export class App {
     this.painelAjudaEl()?.nativeElement.focus();
   });
 
+  private readonly linkPularTabelaEl = viewChild<PularParaTabelaComponent>('linkPularTabela');
+
   @HostBinding('class.tema-escuro')
   protected get temaEscuro(): boolean {
     return this.tema() === 'escuro';
   }
   protected readonly transacoes = signal<Transacao[]>(this.persistence.carregarTransacoes());
+
+  /** Antes desta correção, carregar a 1ª transação da sessão (exemplo ou CSV/OFX) destruía o
+   * botão/painel focado e o navegador perdia o rasto de onde continuar o Tab: a navegação
+   * seguinte pulava pro painel-categorias e só voltava pro topo da página depois de passar por
+   * TODAS as categorias e regras -- 48 Tabs reais medidos até a 1ª linha da tabela (ver detalhe
+   * do card). A correção move o foco explicitamente pro link "Pular para as transações" assim
+   * que a lista deixa de estar vazia pela 1ª vez na sessão -- ponto de entrada visível, 1 Enter
+   * até a tabela. `tinhaTransacoesAntes` começa com o valor JÁ carregado da persistência (se
+   * houver) pra não roubar o foco inicial de quem abre a página com dados salvos -- só dispara
+   * numa transição de vazio pra carregado durante a sessão. */
+  private tinhaTransacoesAntes = this.transacoes().length > 0;
+  private readonly focarAoCarregarPrimeiraVez = effect(() => {
+    const temAgora = this.transacoes().length > 0;
+    if (!temAgora) {
+      this.tinhaTransacoesAntes = false;
+      return;
+    }
+    // `linkPularTabelaEl()` só resolve DEPOIS que o `@if` que renderiza o link processa a mesma
+    // mudança de `transacoes()` -- nesta mesma passada do efeito ele ainda pode vir undefined; o
+    // efeito reexecuta sozinho assim que a query do viewChild resolver (é um signal, e o efeito
+    // leu ele aqui embaixo), então só marca "já tratada" quando o foco realmente aconteceu.
+    if (!this.tinhaTransacoesAntes) {
+      const link = this.linkPularTabelaEl();
+      if (!link) return;
+      link.focar();
+    }
+    this.tinhaTransacoesAntes = true;
+  });
+
   protected readonly erro = signal<string | null>(null);
   protected readonly confirmandoApagarTudo = signal(false);
   /** Id da regra com a confirmação inline de remoção aberta na lista "Regras aprendidas" (null = nenhuma). */
@@ -658,6 +698,38 @@ export class App {
     this.categoriaEvolucaoSelecionada.set(valor === 'total' ? null : valor);
   }
 
+  /** Cobranças recorrentes (bloco "Todo mês") -- só detecta com 2+ meses importados; com menos
+   * que isso, não há base pra calcular "intervalo mensal", a lista fica vazia de propósito. */
+  protected readonly itensRecorrentes = computed((): ItemRecorrenteView[] => {
+    if (this.mesesDisponiveis().length < 2) {
+      return [];
+    }
+    return detectarRecorrentes(this.transacoes(), this.recorrenciaService.dispensados()).map((item) => ({
+      chave: item.chave,
+      nome: item.nome,
+      valorMedio: item.valorMedio,
+      ultimoMesRotulo: this.rotuloMes(item.ultimoMes),
+      mesesSeguidos: item.mesesSeguidos,
+      subiuMaisDe10: item.subiuMaisDe10,
+      percentualVariacao: item.percentualVariacao,
+    }));
+  });
+
+  /** Soma do valor médio (absoluto) de todas as cobranças recorrentes detectadas -- quanto sai todo mês com assinaturas. */
+  protected readonly totalMensalRecorrentes = computed(() =>
+    this.itensRecorrentes().reduce((soma, item) => soma + Math.abs(item.valorMedio), 0),
+  );
+
+  /** Projeção simples do total mensal das recorrentes para 12 meses. */
+  protected readonly total12MesesRecorrentes = computed(() => this.totalMensalRecorrentes() * 12);
+
+  /** Marca uma cobrança como "Não é recorrente" -- some do bloco "Todo mês" e a escolha fica
+   * guardada (não insiste de novo nem numa recarga da página). */
+  marcarComoNaoRecorrente(item: ItemRecorrenteView): void {
+    this.recorrenciaService.dispensar(item.chave);
+    this.anuncio.set(`"${item.nome}" marcada como não recorrente.`);
+  }
+
   /** Texto alternativo do gráfico de barras, para leitores de tela (role="img" + aria-label). */
   protected readonly descricaoGraficoCategorias = computed(() => {
     const itens = this.categoriasOrdenadas();
@@ -1087,6 +1159,18 @@ export class App {
     this.ofertaRegra.set(null);
   }
 
+  /** Ativado pelo link "Pular para as transações" (1ª parada de Tab da página): foca direto a
+   * linha atualmente ativa da tabela (tabindex roving — ver aoTeclaNaLinha), ou, se o filtro não
+   * encontrou nenhuma, a mensagem de estado vazio do filtro -- nunca deixa o link não fazer nada. */
+  protected pularParaTransacoes(): void {
+    const linhaAtiva = document.querySelector<HTMLElement>('.tabela-transacoes tbody tr[tabindex="0"]');
+    if (linhaAtiva) {
+      linhaAtiva.focus();
+      return;
+    }
+    document.querySelector<HTMLElement>('[data-testid="estado-vazio-filtro"]')?.focus();
+  }
+
   /** Navegação por teclado na linha de transação focada (tabindex roving — só a linha ativa está
    * no tab order; as demais ficam em tabindex="-1"): ↑/↓ move o foco pra linha vizinha sem precisar
    * de Tab, Enter abre o seletor de categoria daquela linha pra trocar. O Ctrl/Cmd+Z de desfazer
@@ -1254,6 +1338,30 @@ export class App {
     this.confirmandoApagarTudo.set(false);
     this.persistence.apagarTudo();
     this.limparFiltros();
+  }
+
+  /** Aplica o plano de restauração calculado pelo `app-backup-dados` (já validado e, no modo
+   * "juntar", já sem duplicar nada do que existia) -- a confirmação explícita já aconteceu no
+   * próprio componente antes de emitir. Mesmo padrão sem desfazer de `apagarTudo`: substituir tudo
+   * tem o próprio alcance (todos os domínios de dados de uma vez), não cabe num Ctrl+Z parcial. */
+  restaurarBackup(plano: PlanoRestauracao): void {
+    this.transacoes.set(plano.transacoes);
+    this.persistence.salvarTransacoes(plano.transacoes);
+    this.rulesService.restaurarRegras(plano.regras);
+    this.categoriesService.restaurarCategorias(plano.categorias);
+    this.metasService.restaurar(plano.metas);
+    if (plano.preferencias) {
+      this.filtroMes.set(plano.preferencias.filtroMes);
+      this.persistence.salvarFiltroMes(plano.preferencias.filtroMes);
+      this.temaService.definir(plano.preferencias.tema);
+    }
+    this.erro.set(null);
+    const resumo = plano.resumo;
+    this.anuncio.set(
+      plano.modo === 'juntar'
+        ? `Cópia restaurada: ${resumo.transacoesNovas} transação(ões), ${resumo.regrasNovas} regra(s), ${resumo.categoriasNovas} categoria(s) e ${resumo.metasNovas} meta(s) nova(s) adicionada(s), sem duplicar o que já existia.`
+        : `Cópia restaurada substituindo tudo: ${resumo.totalTransacoesArquivo} transação(ões), ${resumo.totalRegrasArquivo} regra(s), ${resumo.totalCategoriasArquivo} categoria(s) e ${resumo.totalMetasArquivo} meta(s).`,
+    );
   }
 
   /** Nomes a oferecer no seletor de categoria de uma linha: ativas + a categoria atual, mesmo arquivada. */

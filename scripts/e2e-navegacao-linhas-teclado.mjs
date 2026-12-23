@@ -1,12 +1,16 @@
 // E2E do atalho de revisão só-com-teclado na tabela de transações: carrega
-// os dados de exemplo inteiramente por teclado, confirma que as setas
-// (↑/↓) movem o foco entre as linhas (sem Tab), que Enter na linha focada
-// abre o seletor de categoria daquela linha, que a correção feita assim
-// funciona (chip "editada" + aria-live + regra aprendida), que o foco
-// nunca cai no <body>, e que Ctrl+Z desfaz a correção com uma linha/select
-// focado. Também confere que a ajuda "Como usar" lista os dois atalhos
-// novos. Sobe `ng serve` temporariamente e mata o servidor ao final
-// (zero-serving).
+// os dados de exemplo inteiramente por teclado, confirma que o foco vai
+// pro link "Pular para as transações" assim que a tabela aparece (sem
+// passar por categorias/regras -- bug real medido em 48 Tabs), que ativar o link (Enter)
+// foca direto a 1a linha, que recarregando a página (dados persistidos) a
+// navegação por Tab a partir do topo chega na 1a linha num teto baixo de
+// Tabs, que as setas (↑/↓) movem o foco entre as linhas (sem Tab), que
+// Enter na linha focada abre o seletor de categoria daquela linha, que a
+// correção feita assim funciona (chip "editada" + aria-live + regra
+// aprendida), que o foco nunca cai no <body>, e que Ctrl+Z desfaz a
+// correção com uma linha/select focado. Também confere que a ajuda "Como
+// usar" lista os dois atalhos novos. Sobe `ng serve` temporariamente e
+// mata o servidor ao final (zero-serving).
 //
 // Playwright/Chromium: mesma convenção dos demais scripts/e2e-*.mjs --
 // NUNCA roda `playwright install` neste projeto; reusa o Chromium já
@@ -118,22 +122,53 @@ async function main() {
     );
     assert('tabela carregou com as 15 linhas de exemplo', idsLinhas.length === 15, `obtido ${idsLinhas.length}`);
 
-    // --- Tab (a partir do botão "Carregar dados de exemplo") até a 1a linha da
-    // tabela — ela é a única com tabindex="0" (tabindex roving), o resto do
-    // caminho (categorias, regras, busca, checkboxes de categoria do filtro,
-    // faixa de valor, mês) também é tabbable, por isso o loop generoso. O
-    // filtro de busca/categoria/valor (app-filtro-transacoes) by si só soma
-    // ~10 paradas novas ao caminho -- medido em 48 tabs reais com os dados de
-    // exemplo, daí a margem.
+    // --- Correção do bug real (medido 23/12, card): carregar a 1a transação da sessão destruía
+    // o botão focado e o navegador perdia o rasto de onde continuar o Tab -- a navegação seguinte
+    // pulava pro painel de categorias e só voltava pro topo da página depois de passar por TODAS
+    // as categorias e regras (48 Tabs reais até a 1a linha). A correção move o foco
+    // explicitamente pro link "Pular para as transações" assim que a tabela aparece pela 1a vez
+    // -- confere aqui que o foco não se perdeu (não caiu no body nem pulou pra categorias).
+    const focoLogoAposCarregar = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
+    assert(
+      'logo depois de carregar os dados de exemplo, o foco vai pro link "Pular para as transações" (sem passar por categorias/regras)',
+      focoLogoAposCarregar === 'link-pular-tabela',
+      `obtido ${focoLogoAposCarregar}`,
+    );
+
+    // --- Ativar o link (Enter) leva direto pra 1a linha -- zero Tabs extras, só a ativação do
+    // link: a meta de "no máximo 2 paradas com o link de pular" (Tab até o link, que já está
+    // focado aqui, + Enter) fica provada por este par de asserts.
+    await page.keyboard.press('Enter');
+    const chegouViaLink = await page.evaluate(
+      (testid) => document.activeElement?.getAttribute('data-testid') === testid,
+      idsLinhas[0],
+    );
+    assert('Enter no link "Pular para as transações" foca direto a 1a linha da tabela (0 Tabs extras)', chegouViaLink);
+
+    // --- Sem usar o link (ex.: usuário que não sabia que ele existia): recarrega a página (dados
+    // persistidos no navegador) e tabula a partir do topo até a 1a linha. Mede o caminho inteiro,
+    // incluindo o próprio link como a 1a parada (ele some de vista de novo ao perder o foco, mas
+    // continua sendo a 1a parada tabbable da página). O grupo de categorias do filtro virou 1
+    // parada só (antes eram N+1, uma por checkbox) -- medido ~18 Tabs reais nesta página com os
+    // dados de exemplo, bem abaixo do teto de 40 definido como limite (e muito abaixo dos 48 de antes).
+    await page.reload();
+    await page.waitForSelector('.tabela-transacoes');
     let chegouNaLinha0 = false;
-    for (let i = 0; i < 90 && !chegouNaLinha0; i++) {
+    let tabsSemLink = 0;
+    for (let i = 0; i < 40 && !chegouNaLinha0; i++) {
       await page.keyboard.press('Tab');
+      tabsSemLink++;
       chegouNaLinha0 = await page.evaluate(
         (testid) => document.activeElement?.getAttribute('data-testid') === testid,
         idsLinhas[0],
       );
     }
-    assert('navegação por Tab (sem mouse) chega na 1a linha da tabela de transações', chegouNaLinha0);
+    assert(
+      'navegação por Tab a partir do topo (recarregada, dados persistidos) chega na 1a linha em até 40 Tabs',
+      chegouNaLinha0,
+      `tabs usados: ${tabsSemLink}`,
+    );
+    console.log(`  (info) Tabs reais do topo até a 1a linha, sem usar o link: ${tabsSemLink}`);
 
     // --- Seta para baixo move o foco pra 2a e 3a linha, sem precisar de Tab.
     await page.keyboard.press('ArrowDown');

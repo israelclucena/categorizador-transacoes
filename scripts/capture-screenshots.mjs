@@ -126,16 +126,28 @@ async function main() {
 
     // Mobile — 360px, estado vazio com o guia "Como funciona" (iu-list)
     await paginaMobile.waitForSelector('[data-testid="painel-como-funciona"] iu-list-item');
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaMobile.evaluate(() => document.activeElement?.blur?.());
+    await paginaMobile.waitForTimeout(300);
     await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-vazio.png') });
 
     await paginaMobile.setInputFiles('[data-testid="input-csv"]', amostraCsv);
 
     // Tela de conferência de colunas (antes de confirmar a importação)
     await paginaMobile.waitForSelector('[data-testid="painel-conferencia"]');
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaMobile.evaluate(() => document.activeElement?.blur?.());
+    await paginaMobile.waitForTimeout(300);
     await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-conferencia.png') });
     await paginaMobile.click('[data-testid="botao-confirmar-importacao"]');
 
     await paginaMobile.waitForSelector('.painel-tabela table');
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaMobile.evaluate(() => document.activeElement?.blur?.());
+    await paginaMobile.waitForTimeout(300);
     await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-importado.png') });
 
     // Mobile — 360px, busca por descrição filtrando a tabela
@@ -144,17 +156,29 @@ async function main() {
     await paginaMobile.waitForFunction(
       () => document.querySelectorAll('.painel-tabela tbody tr').length === 1,
     );
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaMobile.evaluate(() => document.activeElement?.blur?.());
+    await paginaMobile.waitForTimeout(300);
     await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-filtro-busca.png') });
 
     // Mobile — 360px, recorte vazio (busca sem correspondência)
     await paginaMobile.fill('[data-testid="filtro-busca"]', 'inexistente-xyz');
     await paginaMobile.waitForSelector('[data-testid="estado-vazio-filtro"]');
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaMobile.evaluate(() => document.activeElement?.blur?.());
+    await paginaMobile.waitForTimeout(300);
     await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-filtro-vazio.png') });
     await paginaMobile.fill('[data-testid="filtro-busca"]', '');
 
     // Mobile — 360px, gráfico de barras por categoria
     await paginaMobile.waitForSelector('[data-testid="painel-grafico-categorias"]');
     await paginaMobile.locator('[data-testid="painel-grafico-categorias"]').scrollIntoViewIfNeeded();
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaMobile.evaluate(() => document.activeElement?.blur?.());
+    await paginaMobile.waitForTimeout(300);
     await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-grafico-categoria.png') });
 
     // Mobile — 360px, painel de regras após uma correção manual
@@ -166,11 +190,19 @@ async function main() {
     await paginaMobile
       .locator('[data-testid="painel-regras"]')
       .scrollIntoViewIfNeeded();
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaMobile.evaluate(() => document.activeElement?.blur?.());
+    await paginaMobile.waitForTimeout(300);
     await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-regras.png') });
 
     // Mobile — 360px, painel de categorias (criar/renomear/arquivar)
     await paginaMobile.waitForSelector('[data-testid="painel-categorias"] .tabela-categorias');
     await paginaMobile.locator('[data-testid="painel-categorias"]').scrollIntoViewIfNeeded();
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaMobile.evaluate(() => document.activeElement?.blur?.());
+    await paginaMobile.waitForTimeout(300);
     await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-categorias.png') });
     await paginaMobile.close();
 
@@ -201,6 +233,10 @@ async function main() {
     await corrigirCategoriaDaLinha(paginaOferta, 'iFood Pedido', 'Lazer');
     await paginaOferta.waitForSelector('[data-testid="oferta-regra"]');
     await paginaOferta.locator('[data-testid="oferta-regra"]').scrollIntoViewIfNeeded();
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaOferta.evaluate(() => document.activeElement?.blur?.());
+    await paginaOferta.waitForTimeout(300);
     await paginaOferta.screenshot({ path: path.join(outDir, 'mobile-360-oferta-regra.png') });
     await paginaOferta.close();
 
@@ -216,11 +252,19 @@ async function main() {
     await corrigirPrimeiraCategoria(paginaDesktop, 'Lazer');
     await paginaDesktop.waitForSelector('.selo-corrigida');
 
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaDesktop.evaluate(() => document.activeElement?.blur?.());
+    await paginaDesktop.waitForTimeout(300);
     await paginaDesktop.screenshot({ path: path.join(outDir, 'desktop-corrigido.png') });
 
     // Desktop — página de resumo mensal para impressão
     await paginaDesktop.click('[data-testid="botao-abrir-resumo-impressao"]');
     await paginaDesktop.waitForSelector('[data-testid="folha-resumo"]');
+    // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
+    // a transição acabar para o print sair igual em toda captura.
+    await paginaDesktop.evaluate(() => document.activeElement?.blur?.());
+    await paginaDesktop.waitForTimeout(300);
     await paginaDesktop.screenshot({ path: path.join(outDir, 'desktop-resumo-mensal.png') });
 
     await paginaDesktop.close();

@@ -8,7 +8,15 @@ const CHAVE_REGRAS = 'categorizador-transacoes:regras';
 const CHAVE_CATEGORIAS = 'categorizador-transacoes:categorias';
 const CHAVE_FILTRO_MES = 'categorizador-transacoes:filtro-mes';
 const CHAVE_METAS = 'categorizador-transacoes:metas';
-const TODAS_AS_CHAVES = [CHAVE_TRANSACOES, CHAVE_REGRAS, CHAVE_CATEGORIAS, CHAVE_FILTRO_MES, CHAVE_METAS];
+const CHAVE_RECORRENTES_DISPENSADAS = 'categorizador-transacoes:recorrentes-dispensadas';
+const TODAS_AS_CHAVES = [
+  CHAVE_TRANSACOES,
+  CHAVE_REGRAS,
+  CHAVE_CATEGORIAS,
+  CHAVE_FILTRO_MES,
+  CHAVE_METAS,
+  CHAVE_RECORRENTES_DISPENSADAS,
+];
 
 /** Versão do formato do envelope salvo. Dados gravados antes desta versão (array "cru",
  * sem envelope) continuam lidos normalmente — ver `carregar()`. Só sobe quando o formato
@@ -114,6 +122,20 @@ export class PersistenceService {
     this.salvar(CHAVE_METAS, metas);
   }
 
+  /** Chaves (descrição normalizada) de cobranças recorrentes que o usuário marcou como "Não é
+   * recorrente" -- ficam fora do bloco "Todo mês" mesmo que o padrão de detecção continue batendo. */
+  carregarRecorrentesDispensadas(): string[] {
+    const bruto = this.carregar(CHAVE_RECORRENTES_DISPENSADAS);
+    if (!Array.isArray(bruto)) {
+      return [];
+    }
+    return bruto.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+  }
+
+  salvarRecorrentesDispensadas(chaves: string[]): void {
+    this.salvar(CHAVE_RECORRENTES_DISPENSADAS, chaves);
+  }
+
   /** Apaga todos os dados persistidos (transações, regras, categorias, filtro de mês e metas). */
   apagarTudo(): void {
     if (!this.disponivel) {
@@ -192,12 +214,14 @@ export class PersistenceService {
 }
 
 /** Nome de categoria válido: string não vazia. Categorias são personalizáveis (criar/renomear/arquivar),
- * então não há mais uma lista fixa contra a qual validar — qualquer texto não vazio é aceito. */
-function ehNomeCategoriaValido(valor: unknown): valor is string {
+ * então não há mais uma lista fixa contra a qual validar — qualquer texto não vazio é aceito.
+ * Exportada (junto das validações abaixo) para o BackupService reusar na validação do arquivo de
+ * backup completo, em vez de duplicar as mesmas regras de formato. */
+export function ehNomeCategoriaValido(valor: unknown): valor is string {
   return typeof valor === 'string' && valor.trim().length > 0;
 }
 
-function ehTransacaoValida(item: unknown): item is Transacao {
+export function ehTransacaoValida(item: unknown): item is Transacao {
   if (typeof item !== 'object' || item === null) {
     return false;
   }
@@ -213,7 +237,7 @@ function ehTransacaoValida(item: unknown): item is Transacao {
   );
 }
 
-function ehRegraValida(item: unknown): item is RegraCategorizacao {
+export function ehRegraValida(item: unknown): item is RegraCategorizacao {
   if (typeof item !== 'object' || item === null) {
     return false;
   }
@@ -221,7 +245,7 @@ function ehRegraValida(item: unknown): item is RegraCategorizacao {
   return typeof id === 'string' && typeof padrao === 'string' && ehNomeCategoriaValido(categoria);
 }
 
-function ehCategoriaValida(item: unknown): item is CategoriaItem {
+export function ehCategoriaValida(item: unknown): item is CategoriaItem {
   if (typeof item !== 'object' || item === null) {
     return false;
   }
