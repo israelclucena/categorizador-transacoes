@@ -1,128 +1,78 @@
 :host {
-  display: contents;
+  display: block;
 }
 
 .painel-resumo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 1fr auto;
+  gap: var(--espaco-grade);
+}
+
+.painel-resumo iu-card {
+  --md-sys-color-surface: var(--md-sys-color-surface-container-lowest);
+  display: grid;
+}
+
+app-orcamento-mes {
+  grid-area: 1 / 2 / span 2;
+}
+
+.maior-gasto {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-}
-
-.cartao-total,
-.cartao-frase {
-  width: 100%;
-  max-width: 28rem;
-}
-
-.cartao-total {
-  text-align: center;
-}
-
-.resumo-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-}
-
-.resumo-numero {
-  font-size: clamp(2.4rem, 8vw, 3.25rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  color: var(--md-sys-color-primary);
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
 }
 
 .resumo-rotulo {
-  font-size: 0.8rem;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
   line-height: 1.3;
-  letter-spacing: 0.02em;
   color: var(--md-sys-color-on-surface-variant);
-  text-transform: uppercase;
+}
+
+.resumo-numero {
+  margin: 0.5rem 0 0.4rem;
+  font-size: clamp(2.25rem, 3.4vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--md-sys-color-on-surface);
+}
+
+/* O saldo é o número da tela; o maior gasto informa sem disputar com ele. */
+.resumo-numero.secundario {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+.resumo-numero.negativo {
+  color: var(--md-sys-color-error);
 }
 
 .resumo-frase {
   margin: 0;
-  max-width: 32rem;
+  font-size: 0.875rem;
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .resumo-frase strong {
-  color: var(--md-sys-color-on-surface);
-  font-variant-numeric: tabular-nums;
-}
-
-.resumo-numero.negativo,
-.resumo-frase strong.negativo {
-  color: var(--md-sys-color-error);
-}
-
-.painel-grafico {
-  width: 100%;
-  max-width: 28rem;
-  text-align: left;
-}
-
-.grafico-titulo {
-  font-size: 0.95rem;
   font-weight: 600;
-  text-align: center;
-  margin: 0 0 0.75rem;
-  color: var(--md-sys-color-on-surface-variant);
+  color: var(--md-sys-color-on-surface);
 }
 
-.grafico-barras {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
+@media (max-width: 700px) {
+  .painel-resumo {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
 
-.grafico-tabela-detalhes {
-  margin-top: 0.75rem;
-  text-align: center;
-}
-
-.grafico-tabela-detalhes summary {
-  cursor: pointer;
-  font-weight: 500;
-  color: var(--md-sys-color-primary);
-  padding: 0.3rem;
-}
-
-.grafico-tabela {
-  width: 100%;
-  margin-top: 0.5rem;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-.grafico-tabela th,
-.grafico-tabela td {
-  padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid var(--md-sys-color-outline);
-  font-size: 0.85rem;
-}
-
-.acoes-resumo {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-}
-
-.acoes-resumo-coluna {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-.aviso-exportacao-filtrada {
-  max-width: 14rem;
-  font-size: 0.75rem;
-  text-align: center;
-  color: var(--md-sys-color-on-surface-variant);
+  app-orcamento-mes {
+    grid-area: auto;
+  }
 }

@@ -244,7 +244,7 @@ try {
   await page.waitForSelector('[data-testid="painel-conferencia"]');
   await page.click('[data-testid="botao-confirmar-importacao"]');
   await page.waitForSelector('.painel-tabela table');
-  await page.click('summary');
+  await page.click('[data-testid="painel-grafico-categorias"] summary');
   await page.waitForSelector('[data-testid="grafico-tabela"]', { state: 'visible' });
   const carregado = await new AxeBuilder({ page }).withTags(tags).analyze();
   const violacoes = [...vazio.violations, ...carregado.violations];

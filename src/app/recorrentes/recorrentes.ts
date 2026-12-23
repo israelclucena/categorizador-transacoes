@@ -1,6 +1,6 @@
-import { DecimalPipe } from '@angular/common';
 import { Component, input, output } from '@angular/core';
 import { ButtonComponent } from 'ng-m3';
+import { PercentualPipe, ReaisPipe } from '../formato/formato';
 
 export interface ItemRecorrenteView {
   chave: string;
@@ -18,7 +18,7 @@ export interface ItemRecorrenteView {
  * ausência da seção já comunica "nada detectado ainda". */
 @Component({
   selector: 'app-recorrentes',
-  imports: [DecimalPipe, ButtonComponent],
+  imports: [PercentualPipe, ReaisPipe, ButtonComponent],
   templateUrl: './recorrentes.html',
   styleUrl: './recorrentes.css',
 })

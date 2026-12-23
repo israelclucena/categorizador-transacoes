@@ -92,14 +92,14 @@ def check_cascata_renomear() -> None:
     checks = {
         "RulesService expõe renomearCategoriaEmRegras": "renomearCategoriaEmRegras" in texto_rules,
         "app.renomearCategoria atualiza as transações (categoria === nomeAnterior)": bool(
-            re.search(r"renomearCategoria[\s\S]{0,700}item\.categoria === nomeAnterior", texto_app)
+            re.search(r"propagarRenomeacao\([\s\S]{0,700}categoria === nomeAnterior \? nomeNovo : categoria", texto_app)
         ),
         "app.renomearCategoria chama rulesService.renomearCategoriaEmRegras": bool(
-            re.search(r"renomearCategoria[\s\S]{0,900}this\.rulesService\.renomearCategoriaEmRegras", texto_app)
+            re.search(r"propagarRenomeacao\([\s\S]{0,900}this\.rulesService\.renomearCategoriaEmRegras", texto_app)
         ),
         "desfazer de renomear restaura categorias + transações + regras": bool(
             re.search(
-                r"restaurar:\s*\(\)\s*=>\s*\{[\s\S]{0,400}restaurarCategorias[\s\S]{0,300}restaurarRegras",
+                r"restaurar:\s*\(\)\s*=>\s*\{[\s\S]{0,400}desfazerRenomeacao[\s\S]{0,300}propagarRenomeacao\(novoNome\.trim\(\), nomeAnterior\)",
                 texto_app,
             )
         ),

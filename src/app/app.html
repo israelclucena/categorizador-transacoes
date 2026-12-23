@@ -1,701 +1,998 @@
 <main class="pagina">
   @if (transacoes().length > 0 && !modoResumoImpressao()) {
-    <app-pular-para-tabela #linkPularTabela (ativar)="pularParaTransacoes()"></app-pular-para-tabela>
+    <app-pular-para-tabela
+      #linkPularTabela
+      (ativar)="pularParaTransacoes()"
+    ></app-pular-para-tabela>
   }
   @if (modoResumoImpressao()) {
-    <app-resumo-impressao
-      [mesesDisponiveis]="mesesDisponiveis()"
-      [mesResumoEfetivo]="mesResumoEfetivo()"
-      [totalMesResumo]="totalMesResumo()"
-      [categoriasMesResumo]="categoriasMesResumo()"
-      [descricaoBarrasMesResumo]="descricaoBarrasMesResumo()"
-      [mesAnteriorResumo]="mesAnteriorResumo()"
-      [comparativoCategoriasMesResumo]="comparativoCategoriasMesResumo()"
-      [maioresAltasComparativo]="maioresAltasComparativo()"
-      [maioresQuedasComparativo]="maioresQuedasComparativo()"
-      [temMetasMesResumo]="temMetasMesResumo()"
-      [metasMesResumo]="metasMesResumo()"
-      [maioresGastosMesResumo]="maioresGastosMesResumo()"
-      (fechar)="fecharResumoImpressao()"
-      (mudarMes)="atualizarMesResumo($event)"
-      (imprimir)="imprimirResumo()"
-    ></app-resumo-impressao>
+    @defer (on immediate) {
+      <app-resumo-impressao
+        [progressoOrcamentoMesResumo]="progressoOrcamentoMesResumo()"
+        [mesesDisponiveis]="mesesDisponiveis()"
+        [mesResumoEfetivo]="mesResumoEfetivo()"
+        [totalMesResumo]="totalMesResumo()"
+        [categoriasMesResumo]="categoriasMesResumo()"
+        [descricaoBarrasMesResumo]="descricaoBarrasMesResumo()"
+        [mesAnteriorResumo]="mesAnteriorResumo()"
+        [comparativoCategoriasMesResumo]="comparativoCategoriasMesResumo()"
+        [maioresAltasComparativo]="maioresAltasComparativo()"
+        [maioresQuedasComparativo]="maioresQuedasComparativo()"
+        [temMetasMesResumo]="temMetasMesResumo()"
+        [metasMesResumo]="metasMesResumo()"
+        [maioresGastosMesResumo]="maioresGastosMesResumo()"
+        (fechar)="fecharResumoImpressao()"
+        (mudarMes)="atualizarMesResumo($event)"
+        (imprimir)="imprimirResumo()"
+      ></app-resumo-impressao>
+    } @loading (after 150ms) {
+      <p class="estado-carregando" role="status">
+        <span class="spinner" aria-hidden="true"></span>Abrindo o resumo…
+      </p>
+    } @error {
+      <div class="mensagem-erro" role="alert">
+        <p>Não foi possível abrir o resumo. Confira a conexão e recarregue a página.</p>
+      </div>
+    }
   } @else {
-  <header class="cabecalho">
-    <h1>Categorizador de Transações</h1>
-    <p class="subtitulo">Importe um CSV de extrato, revise a categoria sugerida e corrija quando necessário.</p>
-    <div class="acoes-cabecalho">
-      <iu-button
-        variant="outlined"
-        size="sm"
-        label="Desfazer"
-        ariaLabel="Desfazer a última correção ou edição de regra (Ctrl+Z)"
-        [disabled]="!podeDesfazer()"
-        data-testid="botao-desfazer"
-        (clicked)="desfazerUltimaAcao()"
-      ></iu-button>
-      <iu-button
-        variant="outlined"
-        size="sm"
-        [label]="tema() === 'escuro' ? 'Tema claro' : 'Tema escuro'"
-        [ariaLabel]="tema() === 'escuro' ? 'Mudar para tema claro' : 'Mudar para tema escuro'"
-        data-testid="botao-tema"
-        (clicked)="alternarTema()"
-      ></iu-button>
-      <iu-button
-        variant="outlined"
-        size="sm"
-        label="Ajuda"
-        ariaLabel="Ajuda: como usar e atalhos de teclado (atalho: ?)"
-        data-testid="botao-ajuda"
-        #botaoAjuda
-        (clicked)="abrirAjuda()"
-      ></iu-button>
-    </div>
-  </header>
-
-  <p class="apenas-leitor-de-tela" role="status" aria-live="polite" data-testid="anuncio-correcao">{{ anuncio() }}</p>
-
-  @if (ajudaAberta()) {
-    <div class="sobreposicao-ajuda" data-testid="sobreposicao-ajuda">
-      <button
-        type="button"
-        class="fundo-ajuda"
-        aria-label="Fechar ajuda"
-        data-testid="fundo-ajuda"
-        (click)="fecharAjuda()"
-      ></button>
-
-      <section
-        class="painel-ajuda"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="titulo-ajuda"
-        tabindex="-1"
-        data-testid="painel-ajuda"
-        #painelAjuda
-      >
-        <div class="ajuda-cabecalho">
-          <h2 id="titulo-ajuda">Como usar</h2>
-          <button
-            type="button"
-            class="botao-fechar-ajuda"
-            aria-label="Fechar ajuda"
-            data-testid="botao-fechar-ajuda"
-            (click)="fecharAjuda()"
-          >
-            ✕
-          </button>
-        </div>
-
-        <iu-list class="lista-ajuda-passos">
-          <iu-list-item
-            headline="1. Importe"
-            supportingText="Clique em “Importar CSV” e escolha o extrato. Sem um extrato à mão? Use o botão “Carregar dados de exemplo” na tela inicial."
-          ></iu-list-item>
-          <iu-list-item
-            headline="2. Confira"
-            supportingText="Veja o formato detectado e a pré-visualização das linhas antes de confirmar a importação."
-          ></iu-list-item>
-          <iu-list-item
-            headline="3. Corrija"
-            supportingText="Ajuste a categoria errada no seletor da linha — a correção vira uma regra aprendida para a próxima vez."
-          ></iu-list-item>
-          <iu-list-item
-            headline="4. Exporte"
-            supportingText="Baixe o CSV categorizado com o botão “Exportar CSV”, no resumo."
-          ></iu-list-item>
-        </iu-list>
-
-        <h3>Atalhos de teclado</h3>
-        <table class="tabela-atalhos" data-testid="tabela-atalhos">
-          <tbody>
-            <tr>
-              <td><kbd>↑</kbd> / <kbd>↓</kbd></td>
-              <td>Na lista de transações, mover o foco entre as linhas</td>
-            </tr>
-            <tr>
-              <td><kbd>Enter</kbd></td>
-              <td>Com uma linha focada, abrir o seletor para trocar a categoria</td>
-            </tr>
-            <tr>
-              <td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td>
-              <td>Desfazer a última correção ou edição de regra</td>
-            </tr>
-            <tr>
-              <td><kbd>?</kbd></td>
-              <td>Abrir ou fechar esta ajuda</td>
-            </tr>
-            <tr>
-              <td><kbd>Esc</kbd></td>
-              <td>Fechar esta ajuda</td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
-    </div>
-  }
-
-  <section class="painel-importacao" aria-label="Importar arquivo">
-    <label class="botao-arquivo">
-      Importar CSV ou OFX
-      <input
-        type="file"
-        accept=".csv,text/csv,.ofx,application/x-ofx"
-        (change)="onArquivoSelecionado($event)"
-        data-testid="input-csv"
-      />
-    </label>
-    <a class="link-exemplo" href="dados-exemplo.csv" download>Baixar CSV de exemplo</a>
-
-    @if (armazenamentoDisponivel) {
-      <p class="aviso-privacidade" data-testid="aviso-privacidade-local">Dados guardados só neste navegador.</p>
-    } @else {
-      <p class="aviso-privacidade aviso-privacidade-indisponivel" role="status" data-testid="aviso-privacidade-indisponivel">
-        Armazenamento deste navegador está indisponível (aba privada?) — os dados não serão salvos ao fechar a aba.
-      </p>
-    }
-
-    @if (avisoArmazenamento(); as mensagemAvisoArmazenamento) {
-      <p class="aviso-armazenamento" role="status" data-testid="aviso-armazenamento">{{ mensagemAvisoArmazenamento }}</p>
-    }
-
-    @if (existeAlgoParaApagar()) {
-      @if (!confirmandoApagarTudo()) {
-        <button type="button" class="botao-apagar-tudo" data-testid="botao-apagar-tudo" (click)="pedirConfirmacaoApagarTudo()">
-          Apagar tudo
-        </button>
-      } @else {
-        <span class="confirmacao-apagar-tudo" data-testid="confirmacao-apagar-tudo">
-          Apagar transações e regras salvas neste navegador?
-          <button type="button" data-testid="botao-confirmar-apagar-tudo" (click)="apagarTudo()">Sim, apagar tudo</button>
-          <button type="button" data-testid="botao-cancelar-apagar-tudo" (click)="cancelarApagarTudo()">Cancelar</button>
-        </span>
-      }
-    }
-
-    @if (erro()) {
-      <p class="mensagem-erro" role="alert">{{ erro() }}</p>
-    }
-  </section>
-
-  <app-backup-dados
-    [transacoes]="transacoes()"
-    [regras]="regras()"
-    [categorias]="categorias()"
-    [metas]="metas()"
-    [filtroMes]="filtroMes()"
-    [tema]="tema()"
-    (restaurar)="restaurarBackup($event)"
-  ></app-backup-dados>
-
-  @if (previaImportacao()) {
-    <section class="painel-conferencia" aria-label="Conferência de colunas antes de importar" data-testid="painel-conferencia">
-      <h2>Confira o formato detectado</h2>
-      <p class="subtitulo">
-        @if (previaImportacao()!.formato; as formato) {
-          Separador <strong>{{ formato.separador === ';' ? "ponto e vírgula (;)" : "vírgula (,)" }}</strong>
-          —
-        } @else if (previaImportacao()!.versaoOfx; as versaoOfx) {
-          Arquivo OFX versão <strong>{{ versaoOfx }}</strong>
-          —
-        }
-        {{ previaImportacao()!.totalLinhas }} linha(s) de dados encontrada(s).
-      </p>
-
-      @if (previaImportacao()!.formato; as formato) {
-        <table class="tabela-mapeamento" data-testid="tabela-mapeamento-colunas">
-          <thead>
-            <tr>
-              <th scope="col">Coluna do arquivo</th>
-              <th scope="col">Campo identificado</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (coluna of formato.colunas; track coluna.indice) {
-              <tr>
-                <td>{{ coluna.nome }}</td>
-                <td>{{ rotuloCampo(coluna.campo) }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      }
-
-      <h3>Pré-visualização</h3>
-      <table class="tabela-previa" data-testid="tabela-previa-importacao">
-        <thead>
-          <tr>
-            <th scope="col">Data</th>
-            <th scope="col">Descrição</th>
-            <th scope="col">Valor</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (linha of previaImportacao()!.amostra; track $index) {
-            <tr>
-              <td>{{ linha.data }}</td>
-              <td>{{ linha.descricao }}</td>
-              <td [class.negativo]="linha.valor < 0">{{ linha.valor | number: '1.2-2' }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-
-      @if (previaImportacao()!.totalRepetidas > 0) {
-        <div class="aviso-repetidas" role="status" data-testid="aviso-transacoes-repetidas">
-          <p>
-            <strong>{{ previaImportacao()!.totalRepetidas }}</strong>
-            já estava(m) na lista (mesmo identificador ou mesma data, valor e descrição de uma transação já importada).
+    <header class="cabecalho">
+      <div class="cabecalho-titulo">
+        <h1>Categorizador de Transações</h1>
+        @if (armazenamentoDisponivel) {
+          <p class="aviso-privacidade" data-testid="aviso-privacidade-local">
+            Dados guardados só neste navegador.
           </p>
-          <fieldset class="opcoes-repetidas">
-            <legend>O que fazer com as repetidas?</legend>
-            <label>
-              <input
-                type="radio"
-                name="modo-importacao-repetidas"
-                value="pular"
-                data-testid="opcao-pular-repetidas"
-                [checked]="modoImportacaoRepetidas() === 'pular'"
-                (change)="atualizarModoImportacaoRepetidas('pular')"
-              />
-              Pular as repetidas (padrão)
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="modo-importacao-repetidas"
-                value="todas"
-                data-testid="opcao-importar-todas-repetidas"
-                [checked]="modoImportacaoRepetidas() === 'todas'"
-                (change)="atualizarModoImportacaoRepetidas('todas')"
-              />
-              Importar todas mesmo assim
-            </label>
-          </fieldset>
-        </div>
-      }
-
-      <div class="acoes-conferencia">
+        }
+      </div>
+      <div class="acoes-cabecalho">
         <iu-button
-          variant="primary"
-          label="Confirmar importação"
-          data-testid="botao-confirmar-importacao"
-          (clicked)="confirmarImportacao()"
+          variant="outlined"
+          size="sm"
+          label="Desfazer"
+          ariaLabel="Desfazer a última correção ou edição de regra (Ctrl+Z)"
+          [disabled]="!podeDesfazer()"
+          data-testid="botao-desfazer"
+          (clicked)="desfazerUltimaAcao()"
         ></iu-button>
         <iu-button
           variant="outlined"
-          label="Cancelar"
-          data-testid="botao-cancelar-importacao"
-          (clicked)="cancelarImportacao()"
+          size="sm"
+          [label]="tema() === 'escuro' ? 'Tema claro' : 'Tema escuro'"
+          [ariaLabel]="tema() === 'escuro' ? 'Mudar para tema claro' : 'Mudar para tema escuro'"
+          data-testid="botao-tema"
+          (clicked)="alternarTema()"
+        ></iu-button>
+        <iu-button
+          variant="outlined"
+          size="sm"
+          label="Ajuda"
+          ariaLabel="Ajuda: como usar e atalhos de teclado (atalho: ?)"
+          data-testid="botao-ajuda"
+          #botaoAjuda
+          (clicked)="abrirAjuda()"
         ></iu-button>
       </div>
-    </section>
-  }
 
-  @if (carregando()) {
-    <p class="estado-carregando" data-testid="estado-carregando" role="status" aria-live="polite">
-      <span class="spinner" aria-hidden="true"></span>
-      Carregando arquivo…
-    </p>
-  } @else if (transacoes().length > 0) {
-    <app-painel-resumo
-      [totalGeral]="totalGeral()"
-      [maiorCategoria]="maiorCategoria()"
-      [totalTransacoes]="transacoes().length"
-      [categoriasOrdenadas]="categoriasOrdenadas()"
-      [descricaoGraficoCategorias]="descricaoGraficoCategorias()"
-      [itensEvolucaoMeses]="itensEvolucaoMeses()"
-      [categoriasEvolucaoMeses]="categoriasEvolucaoMeses()"
-      [categoriaEvolucaoSelecionada]="categoriaEvolucaoSelecionada()"
-      [mediaEvolucaoMeses]="mediaEvolucaoMeses()"
-      [mesMaisAltoEvolucaoMeses]="mesMaisAltoEvolucaoMeses()"
-      [descricaoEvolucaoMeses]="descricaoEvolucaoMeses()"
-      [itensRecorrentes]="itensRecorrentes()"
-      [totalMensalRecorrentes]="totalMensalRecorrentes()"
-      [total12MesesRecorrentes]="total12MesesRecorrentes()"
-      [filtrosAtivos]="existemFiltrosAtivos()"
-      (exportarCsv)="exportarCsv()"
-      (baixarResumoMensal)="baixarResumoMensal()"
-      (abrirResumoImpressao)="abrirResumoImpressao()"
-      (mudarCategoriaEvolucaoMeses)="atualizarCategoriaEvolucaoMeses($event)"
-      (dispensarRecorrente)="marcarComoNaoRecorrente($event)"
-    ></app-painel-resumo>
+      <section class="painel-importacao" aria-label="Importar arquivo">
+        <label class="botao-arquivo">
+          Importar CSV ou OFX
+          <input
+            type="file"
+            accept=".csv,text/csv,.ofx,application/x-ofx"
+            (change)="onArquivoSelecionado($event)"
+            data-testid="input-csv"
+          />
+        </label>
+      </section>
+    </header>
 
-    <section class="painel-filtros" aria-label="Buscar e filtrar transações" data-testid="painel-filtros">
-      <app-filtro-transacoes
-        [busca]="buscaDescricao()"
-        [categoriasDisponiveis]="categoriasParaFiltro()"
-        [categoriasSelecionadas]="filtroCategorias()"
-        [somenteSemCategoria]="filtroSemCategoria()"
-        [valorMinTexto]="filtroValorMinTexto()"
-        [valorMaxTexto]="filtroValorMaxTexto()"
-        [contagem]="transacoesFiltradas().length"
-        [total]="totalFiltrado()"
-        [temFiltrosAtivos]="existemFiltrosAtivos()"
-        (buscaChange)="atualizarBusca($event)"
-        (categoriaToggle)="atualizarFiltroCategoria($event)"
-        (somenteSemCategoriaChange)="atualizarFiltroSemCategoria($event)"
-        (valorMinChange)="atualizarFiltroValorMin($event)"
-        (valorMaxChange)="atualizarFiltroValorMax($event)"
-        (limpar)="limparFiltros()"
-      ></app-filtro-transacoes>
-
-      <iu-select
-        variant="outlined"
-        label="Mês"
-        data-testid="filtro-mes"
-        (change)="atualizarFiltroMes($any($event.target).value)"
+    @if (!armazenamentoDisponivel) {
+      <p class="faixa-aviso" role="status" data-testid="aviso-privacidade-indisponivel">
+        Armazenamento deste navegador está indisponível (aba privada?) — os dados não serão salvos
+        ao fechar a aba.
+      </p>
+    }
+    @if (avisoArmazenamento(); as mensagemAvisoArmazenamento) {
+      <p class="faixa-aviso" role="status" data-testid="aviso-armazenamento">
+        {{ mensagemAvisoArmazenamento }}
+      </p>
+    }
+    @if (temMudancaNaoSalva()) {
+      <button
+        type="button"
+        class="botao-baixar-copia"
+        aria-label="Baixar cópia de tudo que está na tela"
+        data-testid="botao-baixar-copia-armazenamento"
+        (click)="backupDados.baixarCopia()"
       >
-        <md-select-option value="todos" [selected]="filtroMes() === 'todos'">
-          <div slot="headline">Todos os meses</div>
-        </md-select-option>
-        @for (mes of mesesDisponiveis(); track mes) {
-          <md-select-option [value]="mes" [selected]="mes === filtroMes()">
-            <div slot="headline">{{ rotuloMes(mes) }}</div>
-          </md-select-option>
-        }
-      </iu-select>
-    </section>
+        Baixar cópia
+      </button>
+    }
+    @if (erro()) {
+      <p class="faixa-aviso mensagem-erro" role="alert">{{ erro() }}</p>
+    }
 
-    <section class="painel-tabela" aria-label="Transações importadas" tabindex="-1" data-testid="painel-tabela">
-      @if (transacoesFiltradas().length === 0) {
-        <p class="estado-vazio-filtro" tabindex="-1" data-testid="estado-vazio-filtro">Nenhuma transação encontrada com estes filtros.</p>
-      } @else {
-        <table class="tabela-transacoes">
-          <caption class="apenas-leitor-de-tela">
-            Lista de transações. Em uma linha, use as setas para cima e para baixo para mover entre
-            linhas e Enter para abrir a troca de categoria.
-          </caption>
+    <p
+      class="apenas-leitor-de-tela"
+      role="status"
+      aria-live="polite"
+      data-testid="anuncio-correcao"
+    >
+      {{ anuncio() }}
+    </p>
+
+    @if (ajudaAberta()) {
+      <div class="sobreposicao-ajuda" data-testid="sobreposicao-ajuda">
+        <button
+          type="button"
+          class="fundo-ajuda"
+          aria-label="Fechar ajuda"
+          data-testid="fundo-ajuda"
+          (click)="fecharAjuda()"
+        ></button>
+
+        <section
+          class="painel-ajuda"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-ajuda"
+          tabindex="-1"
+          data-testid="painel-ajuda"
+          #painelAjuda
+        >
+          <div class="ajuda-cabecalho">
+            <h2 id="titulo-ajuda">Como usar</h2>
+            <button
+              type="button"
+              class="botao-fechar-ajuda"
+              aria-label="Fechar ajuda"
+              data-testid="botao-fechar-ajuda"
+              (click)="fecharAjuda()"
+            >
+              ✕
+            </button>
+          </div>
+
+          <iu-list class="lista-ajuda-passos">
+            <iu-list-item
+              headline="1. Importe"
+              supportingText="Clique em “Importar CSV ou OFX” e escolha o extrato. Sem um extrato à mão? Use o botão “Carregar dados de exemplo” na tela inicial."
+            ></iu-list-item>
+            <iu-list-item
+              headline="2. Confira"
+              supportingText="Veja o formato detectado e a pré-visualização das linhas antes de confirmar a importação."
+            ></iu-list-item>
+            <iu-list-item
+              headline="3. Corrija"
+              supportingText="Ajuste a categoria errada no seletor da linha — a correção vira uma regra aprendida para a próxima vez."
+            ></iu-list-item>
+            <iu-list-item
+              headline="4. Exporte"
+              supportingText="Baixe o CSV categorizado com o botão “Exportar CSV”, acima da lista de transações."
+            ></iu-list-item>
+          </iu-list>
+
+          <h3>Atalhos de teclado</h3>
+          <table class="tabela-atalhos" data-testid="tabela-atalhos">
+            <tbody>
+              <tr>
+                <td><kbd>↑</kbd> / <kbd>↓</kbd></td>
+                <td>Na lista de transações, mover o foco entre as linhas</td>
+              </tr>
+              <tr>
+                <td><kbd>Enter</kbd></td>
+                <td>Com uma linha focada, abrir o seletor para trocar a categoria</td>
+              </tr>
+              <tr>
+                <td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td>
+                <td>Desfazer a última correção ou edição de regra</td>
+              </tr>
+              <tr>
+                <td><kbd>?</kbd></td>
+                <td>Abrir ou fechar esta ajuda</td>
+              </tr>
+              <tr>
+                <td><kbd>Esc</kbd></td>
+                <td>Fechar esta ajuda</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    }
+
+    @if (previaImportacao()) {
+      <section
+        class="cartao painel-conferencia"
+        aria-label="Conferência de colunas antes de importar"
+        data-testid="painel-conferencia"
+      >
+        <h2 class="titulo-cartao">Confira o formato detectado</h2>
+        <p class="subtitulo">
+          @if (previaImportacao()!.formato; as formato) {
+            Separador
+            <strong>{{ formato.separador === ';' ? 'ponto e vírgula (;)' : 'vírgula (,)' }}</strong>
+            —
+          } @else if (previaImportacao()!.versaoOfx; as versaoOfx) {
+            Arquivo OFX versão <strong>{{ versaoOfx }}</strong>
+            —
+          }
+          {{ previaImportacao()!.totalLinhas }} linha(s) de dados encontrada(s).
+        </p>
+
+        @if (previaImportacao()!.formato; as formato) {
+          <table class="tabela-mapeamento" data-testid="tabela-mapeamento-colunas">
+            <thead>
+              <tr>
+                <th scope="col">Coluna do arquivo</th>
+                <th scope="col">Campo identificado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (coluna of formato.colunas; track coluna.indice) {
+                <tr>
+                  <td>{{ coluna.nome }}</td>
+                  <td>{{ rotuloCampo(coluna.campo) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+
+        <h3>Pré-visualização</h3>
+        <table class="tabela-previa" data-testid="tabela-previa-importacao">
           <thead>
             <tr>
               <th scope="col">Data</th>
               <th scope="col">Descrição</th>
-              <th scope="col">Valor</th>
-              <th scope="col">Categoria</th>
+              <th scope="col" class="numero">Valor</th>
             </tr>
           </thead>
           <tbody>
-            @for (transacao of transacoesFiltradas(); track transacao.id; let i = $index) {
-              <tr
-                [attr.tabindex]="i === indiceLinhaFocada() ? 0 : -1"
-                [attr.data-testid]="'linha-transacao-' + transacao.id"
-                [attr.aria-label]="transacao.data + ' — ' + transacao.descricao + ', categoria ' + transacao.categoria"
-                (keydown)="aoTeclaNaLinha($event, i)"
-              >
-                <td data-label="Data">{{ transacao.data }}</td>
-                <td data-label="Descrição">{{ transacao.descricao }}</td>
-                <td data-label="Valor" [class.negativo]="transacao.valor < 0">{{ transacao.valor | number: '1.2-2' }}</td>
-                <td data-label="Categoria">
-                  <iu-select
-                    variant="outlined"
-                    label="Categoria"
-                    [attr.data-testid]="'categoria-' + transacao.id"
-                    (change)="corrigirCategoria(transacao.id, $any($event.target).value)"
+            @for (linha of previaImportacao()!.amostra; track $index) {
+              <tr>
+                <td>{{ linha.data | dataBr }}</td>
+                <td>{{ linha.descricao }}</td>
+                <td class="numero" [class.entrada]="linha.valor > 0">{{ linha.valor | reais }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <app-linhas-ignoradas [ignoradas]="previaImportacao()!.ignoradas"></app-linhas-ignoradas>
+
+        @if (previaImportacao()!.totalRepetidas > 0) {
+          <div class="aviso-repetidas" role="status" data-testid="aviso-transacoes-repetidas">
+            <p>
+              <strong>{{ previaImportacao()!.totalRepetidas }}</strong>
+              já estava(m) na lista (mesma data e valor de uma transação já importada, com o mesmo
+              identificador ou a mesma descrição).
+            </p>
+            <fieldset class="opcoes-repetidas">
+              <legend>O que fazer com as repetidas?</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="modo-importacao-repetidas"
+                  value="pular"
+                  data-testid="opcao-pular-repetidas"
+                  [checked]="modoImportacaoRepetidas() === 'pular'"
+                  (change)="atualizarModoImportacaoRepetidas('pular')"
+                />
+                Pular as repetidas (padrão)
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="modo-importacao-repetidas"
+                  value="todas"
+                  data-testid="opcao-importar-todas-repetidas"
+                  [checked]="modoImportacaoRepetidas() === 'todas'"
+                  (change)="atualizarModoImportacaoRepetidas('todas')"
+                />
+                Importar todas mesmo assim
+              </label>
+            </fieldset>
+          </div>
+        }
+
+        @if (previaImportacao()!.totalParecidas > 0) {
+          <app-aviso-parecidas
+            [total]="previaImportacao()!.totalParecidas"
+            [pular]="pularParecidas()"
+            (pularMudou)="pularParecidas.set($event)"
+          ></app-aviso-parecidas>
+        }
+
+        <div class="acoes-conferencia">
+          <iu-button
+            variant="primary"
+            label="Confirmar importação"
+            data-testid="botao-confirmar-importacao"
+            (clicked)="confirmarImportacao()"
+          ></iu-button>
+          <iu-button
+            variant="outlined"
+            label="Cancelar"
+            data-testid="botao-cancelar-importacao"
+            (clicked)="cancelarImportacao()"
+          ></iu-button>
+        </div>
+      </section>
+    }
+
+    @if (carregando()) {
+      <p class="estado-carregando" data-testid="estado-carregando" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        Carregando arquivo…
+      </p>
+    } @else if (transacoes().length > 0) {
+      <app-painel-resumo
+        [totalGeral]="totalGeral()"
+        [totalTransacoes]="transacoes().length"
+        [maiorGasto]="maiorGasto()"
+        [progressoOrcamento]="progressoOrcamento()"
+        [mesOrcamento]="mesOrcamento"
+        [temDadosNoMesOrcamento]="mesesDisponiveis().includes(mesOrcamento)"
+        [ultimoMesComDados]="mesesDisponiveis().at(-1) ?? null"
+      ></app-painel-resumo>
+
+      <section class="cartao painel-transacoes" aria-labelledby="titulo-transacoes">
+        <div class="painel-transacoes-cabecalho">
+          <h2 class="titulo-cartao" id="titulo-transacoes">Transações</h2>
+          <app-acoes-transacoes
+            [filtrosAtivos]="existemFiltrosAtivos()"
+            (exportarCsv)="exportarCsv()"
+            (baixarResumoMensal)="baixarResumoMensal()"
+            (abrirResumoImpressao)="abrirResumoImpressao()"
+          ></app-acoes-transacoes>
+        </div>
+
+        @if (exportouCsvIncompleto()) {
+          <div
+            class="aviso-exportacao-incompleta"
+            role="status"
+            data-testid="aviso-exportacao-incompleta"
+          >
+            <p>
+              Divisões, etiquetas, notas e categorias corrigidas não voltam ao importar este CSV.
+              Para guardar tudo, use a cópia de segurança.
+            </p>
+            <button
+              type="button"
+              class="botao-baixar-copia"
+              data-testid="botao-copia-apos-exportar"
+              (click)="backupDados.baixarCopia()"
+            >
+              Baixar cópia de segurança
+            </button>
+          </div>
+        }
+
+        <section
+          class="painel-filtros"
+          aria-label="Buscar e filtrar transações"
+          data-testid="painel-filtros"
+        >
+          <app-filtro-transacoes
+            [busca]="buscaDescricao()"
+            [categoriasDisponiveis]="categoriasParaFiltro()"
+            [categoriasSelecionadas]="filtroCategorias()"
+            [somenteSemCategoria]="filtroSemCategoria()"
+            [etiquetasDisponiveis]="etiquetasConhecidas()"
+            [etiquetasSelecionadas]="filtroEtiquetas()"
+            [valorMinTexto]="filtroValorMinTexto()"
+            [valorMaxTexto]="filtroValorMaxTexto()"
+            [contagem]="transacoesFiltradas().length"
+            [total]="totalFiltrado()"
+            [temFiltrosAtivos]="existemFiltrosAtivos()"
+            (buscaChange)="atualizarBusca($event)"
+            (categoriaToggle)="atualizarFiltroCategoria($event)"
+            (somenteSemCategoriaChange)="atualizarFiltroSemCategoria($event)"
+            (etiquetaToggle)="atualizarFiltroEtiqueta($event)"
+            (valorMinChange)="atualizarFiltroValorMin($event)"
+            (valorMaxChange)="atualizarFiltroValorMax($event)"
+            (limpar)="limparFiltros()"
+          >
+            <iu-select
+              variant="outlined"
+              label="Mês"
+              data-testid="filtro-mes"
+              (change)="atualizarFiltroMes($any($event.target).value)"
+            >
+              <md-select-option value="todos" [selected]="filtroMes() === 'todos'">
+                <div slot="headline">Todos os meses</div>
+              </md-select-option>
+              @for (mes of mesesDisponiveis(); track mes) {
+                <md-select-option [value]="mes" [selected]="mes === filtroMes()">
+                  <div slot="headline">{{ rotuloMes(mes) }}</div>
+                </md-select-option>
+              }
+            </iu-select>
+          </app-filtro-transacoes>
+        </section>
+
+        <section
+          class="painel-tabela"
+          aria-label="Transações importadas"
+          tabindex="-1"
+          data-testid="painel-tabela"
+        >
+          @if (transacoesFiltradas().length === 0) {
+            <p class="estado-vazio-filtro" tabindex="-1" data-testid="estado-vazio-filtro">
+              Nenhuma transação encontrada com estes filtros.
+            </p>
+          } @else {
+            <table class="tabela-transacoes">
+              <caption class="apenas-leitor-de-tela">
+                Lista de transações. Em uma linha, use as setas para cima e para baixo para mover
+                entre linhas e Enter para abrir a troca de categoria.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Data</th>
+                  <th scope="col">Descrição</th>
+                  <th scope="col" class="numero">Valor</th>
+                  <th scope="col">Categoria</th>
+                  <th scope="col">Ações</th>
+                  <th scope="col">Etiquetas</th>
+                  <th scope="col">Nota</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (transacao of transacoesFiltradas(); track transacao.id; let i = $index) {
+                  <tr
+                    [attr.tabindex]="i === indiceLinhaFocada() ? 0 : -1"
+                    [attr.data-testid]="'linha-transacao-' + transacao.id"
+                    [attr.aria-label]="descricaoLinha(transacao)"
+                    (keydown)="aoTeclaNaLinha($event, i)"
                   >
-                    @for (categoria of opcoesCategoria(transacao.categoria); track categoria) {
-                      <md-select-option [value]="categoria" [selected]="categoria === transacao.categoria">
-                        <div slot="headline">{{ categoria }}</div>
-                      </md-select-option>
+                    <td class="data">{{ transacao.data | dataBr }}</td>
+                    <td class="descricao">{{ transacao.descricao }}</td>
+                    <td class="numero" [class.entrada]="transacao.valor > 0">
+                      {{ transacao.valor | reais }}
+                    </td>
+                    <td class="coluna-categoria">
+                      <div class="celula-categoria">
+                        @if (transacao.partes) {
+                          <iu-chip
+                            variant="assist"
+                            label="dividida"
+                            icon="call_split"
+                            ariaLabel="dividida: transação em várias categorias"
+                            class="selo-corrigida"
+                            [attr.data-testid]="'selo-dividida-' + transacao.id"
+                          ></iu-chip>
+                        } @else {
+                          <iu-select
+                            variant="outlined"
+                            label="Categoria"
+                            [attr.data-testid]="'categoria-' + transacao.id"
+                            (change)="corrigirCategoria(transacao.id, $any($event.target).value)"
+                          >
+                            @for (
+                              categoria of opcoesCategoria(transacao.categoria);
+                              track categoria
+                            ) {
+                              <md-select-option
+                                [value]="categoria"
+                                [selected]="categoria === transacao.categoria"
+                              >
+                                <div slot="headline">{{ categoria }}</div>
+                              </md-select-option>
+                            }
+                          </iu-select>
+                          @if (transacao.categoriaCorrigida) {
+                            <iu-chip
+                              variant="assist"
+                              label="editada"
+                              icon="edit"
+                              ariaLabel="editada: categoria corrigida manualmente"
+                              class="selo-corrigida"
+                            ></iu-chip>
+                          }
+                        }
+                      </div>
+                    </td>
+                    <td class="transacao-acoes">
+                      @if (transacao.partes) {
+                        <iu-button
+                          variant="outlined"
+                          size="sm"
+                          label="Desfazer divisão"
+                          [attr.aria-label]="'Desfazer divisão de ' + transacao.descricao"
+                          [attr.data-testid]="'desfazer-divisao-' + transacao.id"
+                          (clicked)="reverterDivisao(transacao.id)"
+                        ></iu-button>
+                      } @else {
+                        <iu-button
+                          variant="outlined"
+                          size="sm"
+                          label="Dividir"
+                          [attr.aria-label]="'Dividir ' + transacao.descricao + ' em categorias'"
+                          [attr.data-testid]="'dividir-' + transacao.id"
+                          (clicked)="abrirDivisao(transacao.id)"
+                        ></iu-button>
+                      }
+                    </td>
+                    <td class="coluna-etiquetas">
+                      <app-editor-etiquetas
+                        [transacaoId]="transacao.id"
+                        [descricaoTransacao]="transacao.descricao"
+                        [etiquetas]="transacao.etiquetas ?? []"
+                        [sugestoes]="etiquetasConhecidas()"
+                        (adicionar)="adicionarEtiqueta(transacao.id, $event)"
+                        (remover)="removerEtiquetaDaTransacao(transacao.id, $event)"
+                      ></app-editor-etiquetas>
+                    </td>
+                    <td class="coluna-nota">
+                      <input
+                        type="text"
+                        class="input-padrao"
+                        maxlength="280"
+                        placeholder="Nota"
+                        [value]="transacao.nota ?? ''"
+                        [attr.aria-label]="'Nota de ' + transacao.descricao"
+                        [attr.data-testid]="'nota-' + transacao.id"
+                        (change)="atualizarNota(transacao.id, $any($event.target).value)"
+                      />
+                    </td>
+                  </tr>
+                  @if (transacaoEmDivisao(); as transacaoDividir) {
+                    @if (transacaoDividir.id === transacao.id) {
+                      <tr class="linha-divisao">
+                        <td colspan="7">
+                          @defer (on immediate) {
+                            <app-dividir-transacao
+                              [transacao]="transacaoDividir"
+                              [categorias]="categoriasParaDivisao()"
+                              (confirmar)="confirmarDivisao(transacaoDividir.id, $event)"
+                              (cancelar)="fecharDivisao()"
+                            ></app-dividir-transacao>
+                          } @error {
+                            <p class="mensagem-erro" role="alert">
+                              Não foi possível abrir a divisão. Recarregue a página.
+                            </p>
+                          }
+                        </td>
+                      </tr>
                     }
-                  </iu-select>
-                  @if (transacao.categoriaCorrigida) {
+                  }
+                }
+              </tbody>
+            </table>
+          }
+
+          @if (ofertaRegra(); as oferta) {
+            <div
+              class="oferta-regra"
+              role="group"
+              aria-label="Oferta de regra"
+              data-testid="oferta-regra"
+            >
+              <span class="oferta-regra-texto" data-testid="oferta-regra-texto">
+                Aplicar a todas com "{{ oferta.trecho }}"? ({{ oferta.quantidade }}
+                {{ oferta.quantidade === 1 ? 'transação' : 'transações' }})
+              </span>
+              <div class="oferta-regra-acoes">
+                <iu-button
+                  variant="text"
+                  size="sm"
+                  label="Criar regra"
+                  data-testid="botao-criar-regra-oferta"
+                  (clicked)="aceitarOfertaRegra()"
+                ></iu-button>
+                <iu-button
+                  variant="text"
+                  size="sm"
+                  label="Agora não"
+                  data-testid="botao-recusar-regra-oferta"
+                  (clicked)="recusarOfertaRegra()"
+                ></iu-button>
+              </div>
+            </div>
+          }
+        </section>
+      </section>
+
+      <app-painel-analises
+        [categoriasOrdenadas]="categoriasOrdenadas()"
+        [descricaoGraficoCategorias]="descricaoGraficoCategorias()"
+        [itensEvolucaoMeses]="itensEvolucaoMeses()"
+        [categoriasEvolucaoMeses]="categoriasEvolucaoMeses()"
+        [categoriaEvolucaoSelecionada]="categoriaEvolucaoSelecionada()"
+        [mediaEvolucaoMeses]="mediaEvolucaoMeses()"
+        [mesMaisAltoEvolucaoMeses]="mesMaisAltoEvolucaoMeses()"
+        [descricaoEvolucaoMeses]="descricaoEvolucaoMeses()"
+        [itensRecorrentes]="itensRecorrentes()"
+        [totalMensalRecorrentes]="totalMensalRecorrentes()"
+        [total12MesesRecorrentes]="total12MesesRecorrentes()"
+        [totalPorEtiqueta]="totalPorEtiqueta()"
+        (mudarCategoriaEvolucaoMeses)="atualizarCategoriaEvolucaoMeses($event)"
+        (dispensarRecorrente)="marcarComoNaoRecorrente($event)"
+        (renomearEtiqueta)="renomearEtiquetaGlobal($event)"
+        (removerEtiqueta)="removerEtiquetaGlobal($event)"
+      ></app-painel-analises>
+
+      <app-resumo-mes-categoria
+        [titulo]="filtroMes() !== 'todos' ? rotuloMes(filtroMes()) : 'todos os meses'"
+        [mesMeta]="rotuloMes(mesMeta())"
+        [itens]="resumoCategoriasRecorte()"
+        [descricao]="descricaoResumoCategoriasRecorte()"
+      ></app-resumo-mes-categoria>
+    } @else {
+      <section
+        class="cartao estado-vazio-painel"
+        aria-labelledby="titulo-vazio"
+        data-testid="estado-vazio"
+      >
+        <div>
+          <h2 id="titulo-vazio">Descubra para onde foi o seu dinheiro</h2>
+          <p class="estado-vazio">
+            Nenhuma transação importada ainda. Importe um CSV com as colunas
+            <code>data,descricao,valor</code> ou use os dados de exemplo para ver o fluxo completo.
+          </p>
+          <div class="estado-vazio-acoes">
+            <iu-button
+              variant="outlined"
+              label="Carregar dados de exemplo"
+              data-testid="botao-carregar-exemplo"
+              (clicked)="carregarExemplo()"
+            ></iu-button>
+            <a class="link-exemplo" href="dados-exemplo.csv" download>Baixar CSV de exemplo</a>
+          </div>
+        </div>
+        <section
+          class="painel-como-funciona"
+          aria-label="Como funciona"
+          data-testid="painel-como-funciona"
+        >
+          <h3>Como funciona</h3>
+          <iu-list class="lista-como-funciona">
+            <iu-list-item
+              headline="1. Importe um CSV de extrato"
+              supportingText="Confira o formato detectado antes de confirmar."
+            ></iu-list-item>
+            <iu-list-item
+              headline="2. Revise as categorias sugeridas"
+              supportingText="Cada correção vira uma regra para as próximas importações."
+            ></iu-list-item>
+            <iu-list-item
+              headline="3. Exporte o CSV categorizado"
+              supportingText="Nenhum dado sai do seu navegador."
+            ></iu-list-item>
+          </iu-list>
+        </section>
+      </section>
+    }
+
+    <div class="grade-dois">
+      <section
+        class="cartao painel-categorias"
+        aria-label="Categorias"
+        data-testid="painel-categorias"
+      >
+        <h2 class="titulo-cartao">Categorias</h2>
+        <p class="legenda-cartao">
+          Crie, renomeie ou arquive categorias. Renomear atualiza automaticamente as transações e
+          regras que já usam o nome antigo. Arquivar some a categoria das opções de novas escolhas,
+          mas mantém o histórico.
+        </p>
+
+        <div class="nova-categoria">
+          <input
+            #campoNovaCategoria
+            type="text"
+            class="input-padrao"
+            placeholder="Nova categoria"
+            aria-label="Nome da nova categoria"
+            data-testid="input-nova-categoria"
+            (keydown.enter)="
+              criarCategoria(campoNovaCategoria.value); campoNovaCategoria.value = ''
+            "
+          />
+          <iu-button
+            variant="primary"
+            size="sm"
+            label="Criar categoria"
+            data-testid="botao-criar-categoria"
+            (clicked)="criarCategoria(campoNovaCategoria.value); campoNovaCategoria.value = ''"
+          ></iu-button>
+        </div>
+
+        <table class="tabela-categorias tabela-responsiva">
+          <thead>
+            <tr>
+              <th scope="col">Nome</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="numero">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (categoria of categorias(); track categoria.id) {
+              <tr>
+                <td data-label="Nome">
+                  <input
+                    type="text"
+                    class="input-padrao"
+                    [value]="categoria.nome"
+                    [attr.aria-label]="'Nome da categoria ' + categoria.nome"
+                    [attr.data-testid]="'categoria-nome-' + categoria.id"
+                    (change)="renomearCategoria(categoria.id, $any($event.target).value)"
+                  />
+                </td>
+                <td data-label="Status">
+                  @if (categoria.arquivada) {
                     <iu-chip
                       variant="assist"
-                      label="editada"
-                      icon="edit"
-                      ariaLabel="Categoria corrigida manualmente"
-                      class="selo-corrigida"
+                      label="arquivada"
+                      ariaLabel="Categoria arquivada"
+                      [attr.data-testid]="'categoria-status-' + categoria.id"
                     ></iu-chip>
+                  } @else {
+                    <iu-chip
+                      variant="assist"
+                      label="ativa"
+                      ariaLabel="Categoria ativa"
+                      [attr.data-testid]="'categoria-status-' + categoria.id"
+                    ></iu-chip>
+                  }
+                </td>
+                <td class="categoria-acoes" data-label="Ações">
+                  @if (categoria.arquivada) {
+                    <iu-button
+                      variant="outlined"
+                      size="sm"
+                      label="Desarquivar"
+                      ariaLabel="Desarquivar categoria"
+                      [attr.data-testid]="'categoria-desarquivar-' + categoria.id"
+                      (clicked)="desarquivarCategoria(categoria.id)"
+                    ></iu-button>
+                  } @else {
+                    <iu-button
+                      variant="outlined"
+                      size="sm"
+                      label="Arquivar"
+                      ariaLabel="Arquivar categoria"
+                      [attr.data-testid]="'categoria-arquivar-' + categoria.id"
+                      (clicked)="arquivarCategoria(categoria.id)"
+                    ></iu-button>
                   }
                 </td>
               </tr>
             }
           </tbody>
         </table>
-      }
-
-      @if (ofertaRegra(); as oferta) {
-        <div class="oferta-regra" role="group" aria-label="Oferta de regra" data-testid="oferta-regra">
-          <span class="oferta-regra-texto" data-testid="oferta-regra-texto">
-            Aplicar a todas com "{{ oferta.trecho }}"? ({{ oferta.quantidade }}
-            {{ oferta.quantidade === 1 ? 'transação' : 'transações' }})
-          </span>
-          <div class="oferta-regra-acoes">
-            <iu-button
-              variant="text"
-              size="sm"
-              label="Criar regra"
-              data-testid="botao-criar-regra-oferta"
-              (clicked)="aceitarOfertaRegra()"
-            ></iu-button>
-            <iu-button
-              variant="text"
-              size="sm"
-              label="Agora não"
-              data-testid="botao-recusar-regra-oferta"
-              (clicked)="recusarOfertaRegra()"
-            ></iu-button>
-          </div>
-        </div>
-      }
-    </section>
-
-    <app-resumo-mes-categoria
-      [titulo]="filtroMes() !== 'todos' ? rotuloMes(filtroMes()) : 'todos os meses'"
-      [itens]="resumoCategoriasRecorte()"
-      [descricao]="descricaoResumoCategoriasRecorte()"
-    ></app-resumo-mes-categoria>
-  } @else {
-    <div class="estado-vazio-painel" data-testid="estado-vazio">
-      <p class="estado-vazio">
-        Nenhuma transação importada ainda. Importe um CSV com as colunas
-        <code>data,descricao,valor</code> ou use os dados de exemplo para ver o fluxo completo.
-      </p>
-      <iu-button
-        variant="outlined"
-        label="Carregar dados de exemplo"
-        data-testid="botao-carregar-exemplo"
-        (clicked)="carregarExemplo()"
-      ></iu-button>
-    </div>
-    <section class="painel-como-funciona" aria-label="Como funciona" data-testid="painel-como-funciona">
-      <h2>Como funciona</h2>
-      <iu-list class="lista-como-funciona">
-        <iu-list-item headline="1. Importe um CSV de extrato" supportingText="Confira o formato detectado antes de confirmar."></iu-list-item>
-        <iu-list-item headline="2. Revise as categorias sugeridas" supportingText="Cada correção vira uma regra para as próximas importações."></iu-list-item>
-        <iu-list-item headline="3. Exporte o CSV categorizado" supportingText="Nenhum dado sai do seu navegador."></iu-list-item>
-      </iu-list>
-    </section>
-  }
-
-  <section class="painel-categorias" aria-label="Categorias" data-testid="painel-categorias">
-    <h2>Categorias</h2>
-    <p class="subtitulo">
-      Crie, renomeie ou arquive categorias. Renomear atualiza automaticamente as transações e regras que já usam o
-      nome antigo. Arquivar some a categoria das opções de novas escolhas, mas mantém o histórico.
-    </p>
-
-    <div class="painel-importacao">
-      <input
-        #campoNovaCategoria
-        type="text"
-        class="input-padrao"
-        placeholder="Nome da nova categoria"
-        aria-label="Nome da nova categoria"
-        data-testid="input-nova-categoria"
-        (keydown.enter)="criarCategoria(campoNovaCategoria.value); campoNovaCategoria.value = ''"
-      />
-      <iu-button
-        variant="primary"
-        size="sm"
-        label="Criar categoria"
-        data-testid="botao-criar-categoria"
-        (clicked)="criarCategoria(campoNovaCategoria.value); campoNovaCategoria.value = ''"
-      ></iu-button>
-    </div>
-
-    <table class="tabela-categorias tabela-responsiva">
-      <thead>
-        <tr>
-          <th scope="col">Nome</th>
-          <th scope="col">Status</th>
-          <th scope="col">Ações</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (categoria of categorias(); track categoria.id) {
-          <tr>
-            <td data-label="Nome">
-              <input
-                type="text"
-                class="input-padrao"
-                [value]="categoria.nome"
-                [attr.aria-label]="'Nome da categoria ' + categoria.nome"
-                [attr.data-testid]="'categoria-nome-' + categoria.id"
-                (change)="renomearCategoria(categoria.id, $any($event.target).value)"
-              />
-            </td>
-            <td data-label="Status">
-              @if (categoria.arquivada) {
-                <iu-chip variant="assist" label="arquivada" ariaLabel="Categoria arquivada" [attr.data-testid]="'categoria-status-' + categoria.id"></iu-chip>
-              } @else {
-                <iu-chip variant="assist" label="ativa" ariaLabel="Categoria ativa" [attr.data-testid]="'categoria-status-' + categoria.id"></iu-chip>
-              }
-            </td>
-            <td class="categoria-acoes" data-label="Ações">
-              @if (categoria.arquivada) {
-                <iu-button
-                  variant="outlined"
-                  size="sm"
-                  label="Desarquivar"
-                  ariaLabel="Desarquivar categoria"
-                  [attr.data-testid]="'categoria-desarquivar-' + categoria.id"
-                  (clicked)="desarquivarCategoria(categoria.id)"
-                ></iu-button>
-              } @else {
-                <iu-button
-                  variant="outlined"
-                  size="sm"
-                  label="Arquivar"
-                  ariaLabel="Arquivar categoria"
-                  [attr.data-testid]="'categoria-arquivar-' + categoria.id"
-                  (clicked)="arquivarCategoria(categoria.id)"
-                ></iu-button>
-              }
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </section>
-
-  <section class="painel-regras" aria-label="Regras de categorização" data-testid="painel-regras">
-    <h2>Regras aprendidas</h2>
-    <p class="subtitulo">Corrigir a categoria de uma transação cria ou atualiza uma regra aqui. A ordem é a prioridade: em caso de duas regras baterem na mesma descrição, a de cima vence.</p>
-
-    <div class="acoes-regras-arquivo">
-      <iu-button
-        variant="outlined"
-        label="Salvar regras"
-        [disabled]="regras().length === 0"
-        data-testid="botao-salvar-regras"
-        (clicked)="salvarRegras()"
-      ></iu-button>
-      <label class="botao-arquivo">
-        Carregar regras
-        <input
-          type="file"
-          accept=".json,application/json"
-          data-testid="input-carregar-regras"
-          (change)="onArquivoRegrasSelecionado($event)"
-        />
-      </label>
-    </div>
-
-    @if (erroRegras()) {
-      <p class="mensagem-erro" role="alert" data-testid="erro-regras">{{ erroRegras() }}</p>
-    }
-
-    @if (previaCarregarRegras()) {
-      <section class="painel-conferencia" aria-label="Confirmar carregamento de regras" data-testid="painel-confirmar-carregar-regras">
-        <h3>Confirmar carregamento de regras</h3>
-        <p class="subtitulo">
-          {{ previaCarregarRegras()!.length }} regra(s) serão carregadas do arquivo, substituindo
-          {{ regras().length }} regra(s) atual(is). Esta ação pode ser desfeita com Ctrl+Z.
-        </p>
-        <div class="acoes-conferencia">
-          <iu-button
-            variant="primary"
-            label="Confirmar carregamento"
-            data-testid="botao-confirmar-carregar-regras"
-            (clicked)="confirmarCarregarRegras()"
-          ></iu-button>
-          <iu-button
-            variant="outlined"
-            label="Cancelar"
-            data-testid="botao-cancelar-carregar-regras"
-            (clicked)="cancelarCarregarRegras()"
-          ></iu-button>
-        </div>
       </section>
-    }
 
-    @if (regras().length === 0) {
-      <p class="regras-vazio">Nenhuma regra ainda. Corrija uma categoria na tabela acima para criar a primeira.</p>
-    } @else {
-      <table class="tabela-regras tabela-responsiva">
-        <thead>
-          <tr>
-            <th scope="col">Prioridade</th>
-            <th scope="col">Texto contém</th>
-            <th scope="col">Categoria</th>
-            <th scope="col">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (regra of regras(); track regra.id; let indice = $index) {
-            <tr>
-              <td data-label="Prioridade">{{ indice + 1 }}</td>
-              <td data-label="Texto contém">
-                <input
-                  type="text"
-                  class="input-padrao"
-                  [value]="regra.padrao"
-                  [attr.aria-label]="'Texto contém, regra de prioridade ' + (indice + 1)"
-                  [attr.data-testid]="'regra-padrao-' + regra.id"
-                  (change)="atualizarPadraoRegra(regra.id, $any($event.target).value)"
-                />
-              </td>
-              <td data-label="Categoria">
-                <iu-select
-                  variant="outlined"
-                  label="Categoria"
-                  [attr.data-testid]="'regra-categoria-' + regra.id"
-                  (change)="atualizarCategoriaRegra(regra.id, $any($event.target).value)"
-                >
-                  @for (categoria of opcoesCategoria(regra.categoria); track categoria) {
-                    <md-select-option [value]="categoria" [selected]="categoria === regra.categoria">
-                      <div slot="headline">{{ categoria }}</div>
-                    </md-select-option>
-                  }
-                </iu-select>
-              </td>
-              <td class="regra-acoes" data-label="Ações">
-                <iu-button
-                  variant="outlined"
-                  size="sm"
-                  label="↑"
-                  [disabled]="indice === 0"
-                  ariaLabel="Mover regra para cima"
-                  [attr.data-testid]="'regra-subir-' + regra.id"
-                  (clicked)="moverRegraParaCima(regra.id)"
-                ></iu-button>
-                <iu-button
-                  variant="outlined"
-                  size="sm"
-                  label="↓"
-                  [disabled]="indice === regras().length - 1"
-                  ariaLabel="Mover regra para baixo"
-                  [attr.data-testid]="'regra-desce-' + regra.id"
-                  (clicked)="moverRegraParaBaixo(regra.id)"
-                ></iu-button>
-                @if (confirmandoRemoverRegraId() !== regra.id) {
-                  <iu-button
-                    variant="outlined"
-                    size="sm"
-                    label="Remover"
-                    ariaLabel="Remover regra"
-                    [attr.data-testid]="'regra-remover-' + regra.id"
-                    (clicked)="pedirConfirmacaoRemoverRegra(regra.id)"
-                  ></iu-button>
-                } @else {
-                  <span class="confirmacao-remover-regra" [attr.data-testid]="'confirmacao-remover-regra-' + regra.id">
-                    Remover esta regra?
-                    <button
-                      type="button"
-                      [attr.data-testid]="'confirmar-remover-regra-' + regra.id"
-                      (click)="confirmarRemoverRegra(regra.id)"
-                    >
-                      Sim, remover
-                    </button>
-                    <button type="button" [attr.data-testid]="'cancelar-remover-regra-' + regra.id" (click)="cancelarRemoverRegra()">
-                      Cancelar
-                    </button>
-                  </span>
-                }
-              </td>
-            </tr>
+      <div class="coluna">
+        <section
+          class="cartao painel-regras"
+          aria-label="Regras de categorização"
+          data-testid="painel-regras"
+        >
+          <h2 class="titulo-cartao">Regras aprendidas</h2>
+          <p class="legenda-cartao">
+            Corrigir a categoria de uma transação cria ou atualiza uma regra aqui. A ordem é a
+            prioridade: em caso de duas regras baterem na mesma descrição, a de cima vence.
+          </p>
+
+          <div class="acoes-regras-arquivo">
+            <iu-button
+              variant="outlined"
+              label="Salvar regras"
+              [disabled]="regras().length === 0"
+              data-testid="botao-salvar-regras"
+              (clicked)="salvarRegras()"
+            ></iu-button>
+            <label class="botao-arquivo contornado">
+              Carregar regras
+              <input
+                type="file"
+                accept=".json,application/json"
+                data-testid="input-carregar-regras"
+                (change)="onArquivoRegrasSelecionado($event)"
+              />
+            </label>
+          </div>
+
+          @if (erroRegras()) {
+            <p class="mensagem-erro" role="alert" data-testid="erro-regras">{{ erroRegras() }}</p>
           }
-        </tbody>
-      </table>
-    }
-  </section>
+
+          @if (previaCarregarRegras()) {
+            <section
+              class="painel-conferencia"
+              aria-label="Confirmar carregamento de regras"
+              data-testid="painel-confirmar-carregar-regras"
+            >
+              <h3>Confirmar carregamento de regras</h3>
+              <p class="subtitulo">
+                {{ previaCarregarRegras()!.length }} regra(s) serão carregadas do arquivo,
+                substituindo {{ regras().length }} regra(s) atual(is). Esta ação pode ser desfeita
+                com Ctrl+Z.
+              </p>
+              <div class="acoes-conferencia">
+                <iu-button
+                  variant="primary"
+                  label="Confirmar carregamento"
+                  data-testid="botao-confirmar-carregar-regras"
+                  (clicked)="confirmarCarregarRegras()"
+                ></iu-button>
+                <iu-button
+                  variant="outlined"
+                  label="Cancelar"
+                  data-testid="botao-cancelar-carregar-regras"
+                  (clicked)="cancelarCarregarRegras()"
+                ></iu-button>
+              </div>
+            </section>
+          }
+
+          @if (regras().length === 0) {
+            <p class="regras-vazio">
+              Nenhuma regra ainda. Corrija uma categoria na tabela acima para criar a primeira.
+            </p>
+          } @else {
+            <table class="tabela-regras tabela-responsiva">
+              <thead>
+                <tr>
+                  <th scope="col">Prioridade</th>
+                  <th scope="col">Texto contém</th>
+                  <th scope="col">Categoria</th>
+                  <th scope="col" class="numero">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (regra of regras(); track regra.id; let indice = $index) {
+                  <tr>
+                    <td data-label="Prioridade">{{ indice + 1 }}</td>
+                    <td data-label="Texto contém">
+                      <input
+                        type="text"
+                        class="input-padrao"
+                        [value]="regra.padrao"
+                        [attr.aria-label]="'Texto contém, regra de prioridade ' + (indice + 1)"
+                        [attr.data-testid]="'regra-padrao-' + regra.id"
+                        (change)="atualizarPadraoRegra(regra.id, $any($event.target).value)"
+                      />
+                    </td>
+                    <td data-label="Categoria">
+                      <iu-select
+                        variant="outlined"
+                        label="Categoria"
+                        [attr.data-testid]="'regra-categoria-' + regra.id"
+                        (change)="atualizarCategoriaRegra(regra.id, $any($event.target).value)"
+                      >
+                        @for (categoria of opcoesCategoria(regra.categoria); track categoria) {
+                          <md-select-option
+                            [value]="categoria"
+                            [selected]="categoria === regra.categoria"
+                          >
+                            <div slot="headline">{{ categoria }}</div>
+                          </md-select-option>
+                        }
+                      </iu-select>
+                    </td>
+                    <td class="regra-acoes" data-label="Ações">
+                      <iu-icon-button
+                        icon="↑"
+                        [disabled]="indice === 0"
+                        ariaLabel="Mover regra para cima"
+                        [attr.data-testid]="'regra-subir-' + regra.id"
+                        (clicked)="moverRegraParaCima(regra.id)"
+                      ></iu-icon-button>
+                      <iu-icon-button
+                        icon="↓"
+                        [disabled]="indice === regras().length - 1"
+                        ariaLabel="Mover regra para baixo"
+                        [attr.data-testid]="'regra-desce-' + regra.id"
+                        (clicked)="moverRegraParaBaixo(regra.id)"
+                      ></iu-icon-button>
+                      @if (confirmandoRemoverRegraId() !== regra.id) {
+                        <iu-button
+                          variant="outlined"
+                          size="sm"
+                          label="Remover"
+                          ariaLabel="Remover regra"
+                          [attr.data-testid]="'regra-remover-' + regra.id"
+                          (clicked)="pedirConfirmacaoRemoverRegra(regra.id)"
+                        ></iu-button>
+                      } @else {
+                        <span
+                          class="confirmacao-remover-regra"
+                          [attr.data-testid]="'confirmacao-remover-regra-' + regra.id"
+                        >
+                          Remover esta regra?
+                          <button
+                            type="button"
+                            [attr.data-testid]="'confirmar-remover-regra-' + regra.id"
+                            (click)="confirmarRemoverRegra(regra.id)"
+                          >
+                            Sim, remover
+                          </button>
+                          <button
+                            type="button"
+                            [attr.data-testid]="'cancelar-remover-regra-' + regra.id"
+                            (click)="cancelarRemoverRegra()"
+                          >
+                            Cancelar
+                          </button>
+                        </span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </section>
+
+        <app-importar-lote
+          [transacoesExistentes]="transacoes()"
+          (confirmar)="confirmarLoteImportacao($event)"
+        >
+          @if (transacoes().length > 0) {
+            <a class="link-exemplo" href="dados-exemplo.csv" download>Baixar CSV de exemplo</a>
+          }
+        </app-importar-lote>
+
+        <app-backup-dados
+          #backupDados
+          [transacoes]="transacoes()"
+          [regras]="regras()"
+          [categorias]="categorias()"
+          [metas]="metas()"
+          [filtroMes]="filtroMes()"
+          [tema]="tema()"
+          [orcamentoMensal]="orcamentoMensal()"
+          [recorrentesDispensadas]="recorrentesDispensadas()"
+          (restaurar)="restaurarBackup($event)"
+        >
+          @if (existeAlgoParaApagar()) {
+            @if (!confirmandoApagarTudo()) {
+              <button
+                type="button"
+                class="botao-apagar-tudo"
+                data-testid="botao-apagar-tudo"
+                (click)="pedirConfirmacaoApagarTudo()"
+              >
+                Apagar tudo
+              </button>
+            } @else {
+              <span class="confirmacao-apagar-tudo" data-testid="confirmacao-apagar-tudo">
+                Apagar transações e regras salvas neste navegador?
+                <button
+                  type="button"
+                  data-testid="botao-confirmar-apagar-tudo"
+                  (click)="apagarTudo()"
+                >
+                  Sim, apagar tudo
+                </button>
+                <button
+                  type="button"
+                  data-testid="botao-cancelar-apagar-tudo"
+                  (click)="cancelarApagarTudo()"
+                >
+                  Cancelar
+                </button>
+              </span>
+            }
+          }
+        </app-backup-dados>
+      </div>
+    </div>
   }
   @if (atualizacaoDisponivel()) {
     <div class="aviso-atualizacao" role="status" data-testid="aviso-atualizacao-disponivel">
       <p>Nova versão disponível: recarregar</p>
-      <button type="button" data-testid="botao-recarregar-atualizacao" (click)="recarregarParaAtualizar()">Recarregar</button>
+      <button
+        type="button"
+        data-testid="botao-recarregar-atualizacao"
+        (click)="recarregarParaAtualizar()"
+      >
+        Recarregar
+      </button>
     </div>
   }
 </main>

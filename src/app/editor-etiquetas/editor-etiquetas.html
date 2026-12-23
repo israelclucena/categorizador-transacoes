@@ -1,0 +1,34 @@
+<div class="editor-etiquetas" [attr.data-testid]="'editor-etiquetas-' + transacaoId()">
+  @if (etiquetas().length > 0) {
+    <ul class="lista-etiquetas" [attr.aria-label]="'Etiquetas de ' + descricaoTransacao()">
+      @for (etiqueta of etiquetas(); track etiqueta) {
+        <li>
+          <iu-chip
+            variant="input"
+            [label]="etiqueta"
+            [removable]="true"
+            [attr.data-testid]="'etiqueta-' + transacaoId() + '-' + etiqueta"
+            (removed)="remover.emit(etiqueta)"
+          ></iu-chip>
+        </li>
+      }
+    </ul>
+  }
+
+  <form class="form-nova-etiqueta" (submit)="aoConfirmarNovaEtiqueta($event)">
+    <input
+      #campoNovaEtiqueta
+      type="text"
+      class="campo-nova-etiqueta"
+      placeholder="+ etiqueta"
+      [attr.aria-label]="'Nova etiqueta para ' + descricaoTransacao()"
+      [attr.list]="'sugestoes-etiquetas-' + transacaoId()"
+      [attr.data-testid]="'nova-etiqueta-' + transacaoId()"
+    />
+    <datalist [id]="'sugestoes-etiquetas-' + transacaoId()">
+      @for (sugestao of sugestoesRestantes(); track sugestao) {
+        <option [value]="sugestao"></option>
+      }
+    </datalist>
+  </form>
+</div>

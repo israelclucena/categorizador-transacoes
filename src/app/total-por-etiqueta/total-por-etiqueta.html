@@ -1,0 +1,48 @@
+@if (itens().length > 0) {
+  <details class="recolhivel cartao compacto" data-testid="painel-total-por-etiqueta">
+    <summary>
+      <h2 class="titulo-cartao">Por etiqueta ({{ itens().length }})</h2>
+    </summary>
+    <table class="tabela-etiquetas" data-testid="tabela-total-por-etiqueta">
+      <caption class="apenas-leitor-de-tela">
+        Valor total e quantidade de transações por etiqueta
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Etiqueta</th>
+          <th scope="col" class="numero">Total</th>
+          <th scope="col" class="numero">Qtd.</th>
+          <th scope="col">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of itens(); track item.etiqueta) {
+          <tr [attr.data-testid]="'linha-total-etiqueta-' + item.etiqueta">
+            <td>
+              <input
+                type="text"
+                class="campo-renomear-etiqueta"
+                [value]="item.etiqueta"
+                [attr.aria-label]="'Renomear etiqueta ' + item.etiqueta"
+                [attr.data-testid]="'renomear-etiqueta-' + item.etiqueta"
+                (change)="aoRenomear(item.etiqueta, $event.target)"
+              />
+            </td>
+            <td class="numero" [class.entrada]="item.valor > 0">{{ item.valor | reais }}</td>
+            <td class="numero">{{ item.quantidade }}</td>
+            <td>
+              <iu-button
+                variant="text"
+                size="sm"
+                label="Remover"
+                [ariaLabel]="'Remover etiqueta ' + item.etiqueta + ' de todas as transações'"
+                [attr.data-testid]="'remover-etiqueta-' + item.etiqueta"
+                (clicked)="remover.emit(item.etiqueta)"
+              ></iu-button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </details>
+}

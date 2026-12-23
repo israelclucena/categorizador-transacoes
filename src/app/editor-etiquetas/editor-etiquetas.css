@@ -1,0 +1,44 @@
+:host {
+  display: contents;
+}
+
+.editor-etiquetas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 9rem;
+}
+
+.lista-etiquetas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.form-nova-etiqueta {
+  display: contents;
+}
+
+.campo-nova-etiqueta {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 8px;
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+}
+
+.campo-nova-etiqueta::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.campo-nova-etiqueta:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 1px;
+}

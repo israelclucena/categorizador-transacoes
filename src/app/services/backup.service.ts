@@ -3,7 +3,8 @@ import { Transacao } from '../models/transaction';
 import { RegraCategorizacao } from '../models/rule';
 import { CategoriaItem } from '../models/category';
 import { Tema } from './tema.service';
-import { DuplicatasService } from './duplicatas.service';
+import { regraSemAspas, transacaoSemAspas } from './aspas';
+import { contarSituacoes, DuplicatasService } from './duplicatas.service';
 import { ehCategoriaValida, ehNomeCategoriaValido, ehRegraValida, ehTransacaoValida } from './persistence.service';
 
 /** Versão do formato do arquivo de backup completo. Incrementar só quando o formato mudar de um
@@ -15,6 +16,8 @@ const VERSAO_MINIMA_SUPORTADA = 1;
 export interface PreferenciasBackup {
   filtroMes: string;
   tema: Tema;
+  /** Orçamento mensal total definido pelo usuário; null quando não há um definido. */
+  orcamentoMensal: number | null;
 }
 
 export interface BackupCompleto {
@@ -24,6 +27,8 @@ export interface BackupCompleto {
   categorias: CategoriaItem[];
   metas: Record<string, number>;
   preferencias: PreferenciasBackup;
+  /** Cobranças marcadas como "Não é recorrente". Ausente em cópias feitas antes de o campo existir. */
+  recorrentesDispensadas?: string[];
 }
 
 /** Dados atuais do navegador no momento de restaurar, usados para calcular o que já existia e o
@@ -33,6 +38,8 @@ export interface DadosAtuaisBackup {
   regras: RegraCategorizacao[];
   categorias: CategoriaItem[];
   metas: Record<string, number>;
+  orcamentoMensal?: number | null;
+  recorrentesDispensadas?: string[];
 }
 
 export type ModoRestauracao = 'substituir' | 'juntar';
@@ -49,6 +56,8 @@ export interface ResumoRestauracao {
   totalTransacoesArquivo: number;
   transacoesNovas: number;
   transacoesJaExistiam: number;
+  /** Só no modo "juntar": pode ser que já existam, sem certeza (ver `DuplicatasService.classificar`). */
+  transacoesParecidas: number;
   totalRegrasArquivo: number;
   regrasNovas: number;
   regrasJaExistiam: number;
@@ -58,17 +67,27 @@ export interface ResumoRestauracao {
   totalMetasArquivo: number;
   metasNovas: number;
   metasJaExistiam: number;
+  /** Só no modo "juntar": o orçamento da cópia entra, ou fica o atual, que era outro. */
+  orcamento: 'entra' | 'mantem-atual' | null;
+  /** Só no modo "juntar": categorias da cópia que aqui têm outro nome, porque foram renomeadas. */
+  categoriasRenomeadas: { naCopia: string; atual: string }[];
 }
 
 export interface PlanoRestauracao {
   modo: ModoRestauracao;
+  /** As parecidas ficaram de fora de `transacoes`. */
+  pularParecidas: boolean;
   transacoes: Transacao[];
   regras: RegraCategorizacao[];
   categorias: CategoriaItem[];
   metas: Record<string, number>;
-  /** Null no modo "juntar": preferências (mês do filtro, tema) são valores únicos, não listas --
-   * não há o que "juntar" nelas, então ficam como estão e só mudam no modo "substituir". */
+  /** Null no modo "juntar": mês do filtro e tema são valores únicos, não listas -- não há o que
+   * "juntar" neles, então ficam como estão e só mudam no modo "substituir". */
   preferencias: PreferenciasBackup | null;
+  /** Só no modo "juntar": orçamento da cópia a adotar porque não há um definido; null = não mexer. */
+  orcamentoMensal: number | null;
+  /** Lista final de recorrentes dispensadas; null quando a cópia não a traz (não mexer). */
+  recorrentesDispensadas: string[] | null;
   resumo: ResumoRestauracao;
 }
 
@@ -123,7 +142,7 @@ export class BackupService {
         erro: 'Formato de arquivo não reconhecido: esperado um objeto com "versao" e os dados do backup.',
       };
     }
-    const { versao, transacoes, regras, categorias, metas, preferencias } = bruto as Record<string, unknown>;
+    const { versao, transacoes, regras, categorias, metas, preferencias, recorrentesDispensadas } = bruto as Record<string, unknown>;
     if (typeof versao !== 'number' || versao > VERSAO_ATUAL) {
       return {
         ok: false,
@@ -149,26 +168,48 @@ export class BackupService {
     if (!ehPreferenciasValidas(preferencias)) {
       return { ok: false, dados: null, erro: 'Arquivo corrompido: "preferencias" ausente ou em formato inválido.' };
     }
-    return { ok: true, dados: { versao, transacoes, regras, categorias, metas, preferencias }, erro: null };
+    if (recorrentesDispensadas === undefined) {
+      // Cópia de uma versão anterior: pode trazer as aspas do extrato no meio do texto.
+      return {
+        ok: true,
+        dados: { versao, transacoes: transacoes.map(transacaoSemAspas), regras: regras.map(regraSemAspas), categorias, metas, preferencias },
+        erro: null,
+      };
+    }
+    if (!Array.isArray(recorrentesDispensadas) || !recorrentesDispensadas.every(ehNomeCategoriaValido)) {
+      return { ok: false, dados: null, erro: 'Arquivo corrompido: "recorrentesDispensadas" em formato inválido.' };
+    }
+    return { ok: true, dados: { versao, transacoes, regras, categorias, metas, preferencias, recorrentesDispensadas }, erro: null };
   }
 
   /** Calcula o que vai entrar (e o que já havia) ao restaurar `backup` sobre `atual`, no modo
    * escolhido -- usado tanto pra prévia (antes de confirmar) quanto pro resultado final aplicado
    * após a confirmação. No modo "substituir", tudo do arquivo substitui o que já existe. No modo
-   * "juntar", só acrescenta o que falta -- nada que já existe é duplicado ou sobrescrito. */
-  planejarRestauracao(atual: DadosAtuaisBackup, backup: BackupCompleto, modo: ModoRestauracao): PlanoRestauracao {
+   * "juntar", só acrescenta o que falta -- nada que já existe é duplicado ou sobrescrito. As transações
+   * passam pela mesma classificação da importação: `pularParecidas` é a escolha da pessoa e, enquanto
+   * ela não escolhe (null), vale o mesmo começo da prévia de importação. */
+  planejarRestauracao(
+    atual: DadosAtuaisBackup,
+    backup: BackupCompleto,
+    modo: ModoRestauracao,
+    pularParecidas: boolean | null = null,
+  ): PlanoRestauracao {
     if (modo === 'substituir') {
       return {
         modo,
+        pularParecidas: false,
         transacoes: backup.transacoes,
         regras: backup.regras,
         categorias: backup.categorias,
         metas: backup.metas,
         preferencias: backup.preferencias,
+        recorrentesDispensadas: backup.recorrentesDispensadas ?? null,
+        orcamentoMensal: null,
         resumo: {
           totalTransacoesArquivo: backup.transacoes.length,
           transacoesNovas: backup.transacoes.length,
           transacoesJaExistiam: atual.transacoes.length,
+          transacoesParecidas: 0,
           totalRegrasArquivo: backup.regras.length,
           regrasNovas: backup.regras.length,
           regrasJaExistiam: atual.regras.length,
@@ -178,36 +219,63 @@ export class BackupService {
           totalMetasArquivo: Object.keys(backup.metas).length,
           metasNovas: Object.keys(backup.metas).length,
           metasJaExistiam: Object.keys(atual.metas).length,
+          orcamento: null,
+          categoriasRenomeadas: [],
         },
       };
     }
 
-    const repetidas = this.duplicatasService.detectarRepetidas(atual.transacoes, backup.transacoes);
-    const transacoesNovas = backup.transacoes.filter((_, indice) => !repetidas[indice]);
+    const nomes = nomesAtuaisDasCategorias(atual.categorias, backup.categorias);
+    const nomeAtual = (nome: string) => nomes.get(nome) ?? nome;
+    const comNomeAtual = <T extends { categoria: string }>(item: T): T => ({ ...item, categoria: nomeAtual(item.categoria) });
+
+    const situacoes = this.duplicatasService.classificar(atual.transacoes, backup.transacoes);
+    const { totalRepetidas, totalParecidas } = contarSituacoes(situacoes);
+    const semParecidas = pularParecidas ?? this.duplicatasService.pareceMesmoExtrato(atual.transacoes, backup.transacoes, situacoes);
+    const transacoesNovas = backup.transacoes
+      .filter((_, indice) => situacoes[indice] === 'nova' || (situacoes[indice] === 'parecida' && !semParecidas))
+      .map(comNomeAtual)
+      .map((transacao) => (transacao.partes ? { ...transacao, partes: transacao.partes.map(comNomeAtual) } : transacao));
     const transacoesFinal = [...atual.transacoes, ...transacoesNovas];
 
+    const idsDeRegras = new Set(atual.regras.map((regra) => regra.id));
     const padroesAtuais = new Set(atual.regras.map((regra) => regra.padrao.trim().toLowerCase()));
-    const regrasNovas = backup.regras.filter((regra) => !padroesAtuais.has(regra.padrao.trim().toLowerCase()));
+    const regrasNovas = backup.regras
+      .filter((regra) => !padroesAtuais.has(regra.padrao.trim().toLowerCase()))
+      .map(comNomeAtual)
+      // Regra com o texto editado depois da cópia: as duas ficam, cada uma com o seu id.
+      .map((regra) => (idsDeRegras.has(regra.id) ? { ...regra, id: `${regra.id}-copia-${Math.random().toString(36).slice(2, 8)}` } : regra));
     const regrasFinal = [...atual.regras, ...regrasNovas];
 
-    const nomesAtuais = new Set(atual.categorias.map((categoria) => categoria.nome.trim().toLowerCase()));
-    const categoriasNovas = backup.categorias.filter((categoria) => !nomesAtuais.has(categoria.nome.trim().toLowerCase()));
+    const categoriasNovas = backup.categorias.filter((categoria) => !nomes.has(categoria.nome));
     const categoriasFinal = [...atual.categorias, ...categoriasNovas];
 
-    const metasFinal = { ...backup.metas, ...atual.metas }; // atual vence: "cobre só o que falta".
-    const metasNovas = Object.keys(backup.metas).filter((categoria) => !(categoria in atual.metas));
+    const metasDaCopia = Object.fromEntries(Object.entries(backup.metas).map(([categoria, meta]) => [nomeAtual(categoria), meta]));
+    const metasFinal = { ...metasDaCopia, ...atual.metas }; // atual vence: "cobre só o que falta".
+    const metasNovas = Object.keys(metasDaCopia).filter((categoria) => !(categoria in atual.metas));
+
+    const orcamentoAtual = atual.orcamentoMensal ?? null;
+    const orcamentoDaCopia = backup.preferencias.orcamentoMensal ?? null;
+    const orcamentoEntra = orcamentoDaCopia !== null && orcamentoAtual === null;
+    const orcamentoDiverge = orcamentoDaCopia !== null && !orcamentoEntra && orcamentoDaCopia !== orcamentoAtual;
 
     return {
       modo,
+      pularParecidas: semParecidas,
       transacoes: transacoesFinal,
       regras: regrasFinal,
       categorias: categoriasFinal,
       metas: metasFinal,
       preferencias: null,
+      orcamentoMensal: orcamentoEntra ? orcamentoDaCopia : null,
+      recorrentesDispensadas: backup.recorrentesDispensadas
+        ? [...new Set([...(atual.recorrentesDispensadas ?? []), ...backup.recorrentesDispensadas])]
+        : null,
       resumo: {
         totalTransacoesArquivo: backup.transacoes.length,
         transacoesNovas: transacoesNovas.length,
-        transacoesJaExistiam: backup.transacoes.length - transacoesNovas.length,
+        transacoesJaExistiam: totalRepetidas,
+        transacoesParecidas: totalParecidas,
         totalRegrasArquivo: backup.regras.length,
         regrasNovas: regrasNovas.length,
         regrasJaExistiam: backup.regras.length - regrasNovas.length,
@@ -217,9 +285,27 @@ export class BackupService {
         totalMetasArquivo: Object.keys(backup.metas).length,
         metasNovas: metasNovas.length,
         metasJaExistiam: Object.keys(backup.metas).length - metasNovas.length,
+        orcamento: orcamentoEntra ? 'entra' : orcamentoDiverge ? 'mantem-atual' : null,
+        categoriasRenomeadas: [...nomes]
+          .filter(([naCopia, atual]) => naCopia.trim().toLowerCase() !== atual.trim().toLowerCase())
+          .map(([naCopia, atual]) => ({ naCopia, atual })),
       },
     };
   }
+}
+
+/** Nome que cada categoria da cópia tem hoje: a de mesmo nome ou, se foi renomeada depois da cópia (ou
+ * antes, no outro aparelho), a de mesmo id. Quem não está no mapa é categoria nova. */
+function nomesAtuaisDasCategorias(atuais: CategoriaItem[], daCopia: CategoriaItem[]): Map<string, string> {
+  const normalizar = (nome: string) => nome.trim().toLowerCase();
+  const porNome = new Map(atuais.map(({ nome }) => [normalizar(nome), nome]));
+  const porId = new Map(atuais.map(({ id, nome }) => [id, nome]));
+  return new Map(
+    daCopia.flatMap(({ id, nome }) => {
+      const atual = porNome.get(normalizar(nome)) ?? porId.get(id);
+      return atual === undefined ? [] : [[nome, atual] as const];
+    }),
+  );
 }
 
 function ehMetasValidas(valor: unknown): valor is Record<string, number> {
@@ -235,6 +321,14 @@ function ehPreferenciasValidas(valor: unknown): valor is PreferenciasBackup {
   if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) {
     return false;
   }
-  const { filtroMes, tema } = valor as Record<string, unknown>;
-  return typeof filtroMes === 'string' && (tema === 'claro' || tema === 'escuro');
+  const { filtroMes, tema, orcamentoMensal } = valor as Record<string, unknown>;
+  // orcamentoMensal é opcional: arquivos salvos antes dele existir não têm essa chave
+  // (undefined) -- tratado igual a null ("sem orçamento"), não como arquivo corrompido.
+  return (
+    typeof filtroMes === 'string' &&
+    (tema === 'claro' || tema === 'escuro') &&
+    (orcamentoMensal === undefined ||
+      orcamentoMensal === null ||
+      (typeof orcamentoMensal === 'number' && Number.isFinite(orcamentoMensal) && orcamentoMensal > 0))
+  );
 }

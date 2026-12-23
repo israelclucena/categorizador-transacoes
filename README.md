@@ -59,23 +59,25 @@ npm run screenshots:fluxo   # sobe ng serve temporário, roda o fluxo real, mont
 
 Fluxo mostrado: importar `public/dados-exemplo.csv` → categorização automática
 por palavra-chave → um **resumo por categoria** com o total geral em destaque
-(um número grande, a maior categoria em texto, detalhes por categoria atrás
-de "Ver totais por categoria") → corrigir uma categoria no `iu-select`
+(um número grande, o maior gasto logo abaixo e os detalhes por categoria
+depois da lista de transações) → corrigir uma categoria no `iu-select`
 (ng-m3) → a correção vira uma regra aprendida, visível no painel de regras,
 com prioridade sobre a regra padrão na próxima transação com a mesma
 descrição. Cada regra aprendida pode ser **editada** (trocar o padrão de
 busca ou a categoria) ou **apagada**/removida (com confirmação antes de
 remover) direto nesse painel — foto do painel de regras acima. O botão **Exportar CSV**
 baixa as transações visíveis na tela (respeita busca e filtros ativos) num
-CSV com colunas `data;descricao;valor;categoria`, separador `;` e BOM UTF-8
-(abre certo no Excel em pt-BR), nome do arquivo com a data de hoje. As categorias
+CSV com colunas `data;descricao;valor;categoria;etiquetas;nota;identificador`,
+separador `;`, vírgula decimal e BOM UTF-8 (abre certo no Excel em pt-BR), nome do arquivo com a data de hoje. As categorias
 em si são editáveis no painel **Categorias**: criar uma nova, renomear (a
 mudança propaga pras transações e regras que já usavam o nome antigo) ou
 arquivar (some das opções de novas escolhas, mas nunca apaga o histórico).
 Tudo isso persiste no navegador: recarregar a página mantém transações,
 regras, categorias e o mês escolhido no filtro; se o armazenamento do
 navegador estiver indisponível (aba privada) ou cheio, um aviso discreto
-avisa em vez do app quebrar. O botão **Apagar tudo** (com confirmação) limpa
+avisa em vez do app quebrar, com um botão **Baixar cópia** para guardar o que
+está na tela e não coube. Dá para usar o app em duas abas: o que muda numa
+aparece na outra, sem uma apagar o trabalho da outra. O botão **Apagar tudo** (com confirmação) limpa
 tudo de uma vez, inclusive categorias personalizadas. O botão **Resumo do mês para
 impressão** abre uma folha com total do mês, total por categoria e as
 maiores despesas, com uma folha de estilo própria (`@media print`) que
@@ -120,17 +122,39 @@ Além do fluxo básico acima, o app cresceu nestas frentes:
   importação lida com cabeçalho com linhas de preâmbulo antes da tabela e
   arquivos em Latin-1 (não só UTF-8), e aponta exatamente qual coluna faltou
   quando o arquivo não bate com o esperado — sem pedir pra reformatar o
-  extrato manualmente antes de importar.
+  extrato manualmente antes de importar. Lê campos entre aspas, símbolo de
+  moeda e milhar em qualquer estilo, decidindo o separador decimal pela coluna
+  inteira. Uma coluna "Tipo" com D/C dá o sinal ao valor que vem sem ele, e
+  linha sem essa marca é recusada em vez de virar receita. O
+  que continua em dúvida (`1.234` sozinho) não é adivinhado: a prévia mostra
+  quantas linhas foram ignoradas, quais e por quê. Linhas de saldo do extrato
+  também ficam de fora, com o motivo.
 - **Importação de extrato OFX.** O mesmo botão de importar aceita `.ofx` dos
   dois formatos usados pelos bancos — 1.x (SGML) e 2.x (XML) — lendo data,
   descrição, valor e o identificador da transação (FITID); o identificador
   também entra na detecção de repetidas, então reimportar o mesmo extrato não
-  dobra a lista mesmo se a descrição mudar um pouco entre exportações.
-  Arquivo inválido ou sem transações mostra um erro claro, igual ao CSV.
+  dobra a lista mesmo se a descrição mudar um pouco entre exportações. O
+  separador decimal segue a regra do CSV, e valor em dúvida aparece na prévia.
+  Arquivo cortado no meio também avisa na prévia. Arquivo inválido ou sem
+  transações mostra um erro claro, igual ao CSV.
+- **Importar vários arquivos de uma vez.** Escolher ou arrastar até 12
+  arquivos (CSV e OFX misturados) de uma vez: uma fila mostra o andamento e o
+  resultado de cada arquivo (quantas transações novas, quantas duplicadas
+  foram ignoradas, ou o motivo do erro — um arquivo inválido não trava os
+  outros), com uma única confirmação no fim somando o total. Duplicata entre
+  dois arquivos do mesmo lote também é descartada, não só contra o que já
+  existia. Cancelar a qualquer momento (inclusive no meio do processamento)
+  não soma nada parcialmente.
 - **Aviso de transação repetida.** Se uma transação já importada aparecer de
   novo (mesma data, descrição e valor), um aviso aparece na tela de
   conferência antes de confirmar a importação, com a opção de pular as
-  repetidas (padrão) ou importar todas mesmo assim.
+  repetidas (padrão) ou importar todas mesmo assim. Duas compras iguais no
+  mesmo dia não se confundem: vale o identificador do banco, com data e valor,
+  ou a quantidade de ocorrências. Sem certeza, a prévia avisa e oferece "Pular
+  as parecidas": já vem ligada quando tudo que o arquivo traz de novo é igual
+  ao que está na lista, menos no identificador (banco que troca os
+  identificadores a cada download). A mesma opção aparece ao importar vários
+  arquivos e ao juntar uma cópia de segurança.
 - **Oferta de criar regra ao corrigir.** Corrigir a categoria de uma
   transação oferece aplicar a mesma correção de uma vez a todas as outras
   transações com a mesma descrição, não só à que foi corrigida:
@@ -147,14 +171,30 @@ Além do fluxo básico acima, o app cresceu nestas frentes:
   arquivo `.json` com versão, e restaura essa cópia mostrando antes quantas
   transações/regras/categorias/metas vão entrar, com a escolha entre
   substituir tudo ou juntar sem duplicar o que já existe (usa a mesma
-  detecção de repetidas da importação). Arquivo de versão mais nova que o app
+  detecção de repetidas da importação). Ao juntar, o orçamento entra se não
+  houver um definido, e categoria renomeada continua sendo uma só. Arquivo de versão mais nova que o app
   conhece ou JSON corrompido é recusado com aviso claro, sem mudar nada — é
   assim que os dados presos num navegador vão pra outro aparelho.
 - **Metas por categoria.** Cada categoria pode receber um valor opcional de
   meta mensal; uma barra de progresso mostra quanto já foi gasto dela no mês
-  e muda de estado (dentro da meta, perto do limite, estourou):
+  e muda de estado (dentro da meta, perto do limite, estourou). O gasto é a
+  mesma conta do orçamento e do maior gasto: receita não entra. Com todos os
+  meses na tela, vale o mês mais recente, e o painel diz qual é:
 
   ![Metas por categoria com barra de progresso, mobile 360px](docs/screenshots/mobile-360-metas-categoria.png)
+
+- **Orçamento mensal total ("quanto ainda posso gastar").** Além das metas
+  por categoria, um orçamento total opcional pro mês inteiro: no topo do
+  resumo aparece quanto já foi gasto (receita não entra na conta; estorno
+  abate o gasto da categoria), quanto ainda falta e quanto dá pra
+  gastar por dia até o fim do mês, com uma barra que muda de estado (dentro,
+  apertado ou estourado) sempre em texto e ícone, nunca só a cor. Sem
+  orçamento definido, o bloco convida a definir em vez de inventar número, e sem
+  transação no mês atual diz até que mês vão os dados e o que importar; um
+  mês que já passou não mostra "por dia" (não há resto de mês nele). Entra no
+  resumo de impressão e na cópia de segurança:
+
+  ![Orçamento mensal total, mobile 360px](docs/screenshots/mobile-360-orcamento-mes.png)
 
 - **Comparação com o mês anterior.** O resumo mensal mostra as categorias
   que mais subiram e mais caíram em relação ao mês anterior, lado a lado com
@@ -166,15 +206,28 @@ Além do fluxo básico acima, o app cresceu nestas frentes:
   resumo detecta assinaturas e cobranças mensais (mesma descrição, valor
   parecido, meses de calendário seguidos) e mostra valor médio, último mês,
   quantos meses seguidos, total mensal e projeção em 12 meses — com aviso
-  quando o valor subiu mais de 10% em relação ao mês anterior. "Não é
+  quando o valor subiu mais de 10% em relação ao mês anterior. Cobranças de
+  mesma descrição no mês são somadas, e assinatura sem cobrança no último mês
+  importado nem no anterior sai da lista. "Não é
   recorrente" tira o item da lista e a escolha fica guardada.
 - **Continuar de onde parou.** Recarregar a página ou voltar outro dia
   mantém transações, regras, categorias, metas e o mês escolhido no filtro —
   tudo salvo no `localStorage` do navegador (ver "Privacidade" no topo).
 - **Duas exportações em CSV**, não só uma: as transações visíveis na tela
   (respeitando busca e filtros ativos) e, separadamente, o resumo mensal por
-  categoria — ambas com separador `;` e BOM UTF-8 pra abrir certo no Excel em
-  pt-BR.
+  categoria — ambas com separador `;`, vírgula decimal e BOM UTF-8 pra abrir
+  certo no Excel em pt-BR. Texto que a planilha leria como fórmula ganha um
+  apóstrofo na frente, retirado ao importar o arquivo de volta. A coluna
+  `identificador` evita contar em dobro uma transação dividida reimportada. O
+  CSV não devolve divisões, etiquetas, notas nem categorias corrigidas; quando
+  há alguma, a tela aponta a cópia de segurança, que guarda tudo.
+- **Etiquetas e nota por transação.** Além da categoria, cada transação pode
+  receber etiquetas livres (ex.: "viagem", "reembolsável", "casa") e uma nota
+  curta, editadas direto na linha, com sugestão das etiquetas já usadas ao
+  digitar. A barra de filtros ganha um filtro por etiqueta e o resumo ganha um
+  bloco recolhido "Por etiqueta" com o total de cada uma e a opção de renomear
+  ou remover uma etiqueta em todas as transações de uma vez. As duas colunas
+  entram na exportação em CSV e na cópia de segurança completa.
 
 ### Temas claro e escuro
 
@@ -219,11 +272,12 @@ npm run demo:smoke    # mesma coisa, mas automático: abre a home, importa o
 ```
 
 Tamanho do bundle de produção (`npm run build`, medido em 2026-12-23):
-**766.10 kB** raw / **134.41 kB** transferência estimada (chunk inicial,
-já com o service worker da seção "Instalar como app" abaixo — antes dele
-eram 754.27 kB / 131.46 kB, alta de +11.83 kB); `leaflet` fica num chunk
-lazy à parte (só carrega se o mapa for usado). Dentro do orçamento do
-`angular.json` (`maximumError: 1MB`).
+**891.51 kB** raw / **167.37 kB** transferência estimada (carga inicial,
+já com o service worker da seção "Instalar como app" abaixo); o resumo para
+impressão e o painel de dividir transação ficam fora dela e só são baixados
+quando abertos; `leaflet` fica num chunk
+lazy à parte (só carrega se o mapa for usado). Acima do aviso de
+700 kB do `angular.json` e dentro do limite (`maximumError: 1MB`).
 
 ### Página de apresentação
 
@@ -336,7 +390,8 @@ que abrem navegador ficam fora do CI porque dependem de um checkout do
 ng-m3 com Chromium instalado; rodam localmente com `npm run verificar`.
 
 Cobertura:
-- `CsvParserService` — parse de CSV válido, linhas malformadas, valores decimais.
+- `CsvParserService` — parse de CSV válido, aspas, valores decimais e de milhar,
+  datas, e o motivo de cada linha ignorada.
 - `CategorizerService` — regras de categorização por palavra-chave.
 - `RulesService` — regras aprendidas a partir de correção manual, prioridade,
   reordenação e persistência (recarregar mantém regras, `limpar()` apaga
@@ -348,6 +403,20 @@ Cobertura:
   transações e regras, JSON corrompido ou item com formato inválido não
   quebra (filtra e segue), e armazenamento indisponível (bloqueado ou com
   cota excedida) não lança erro — o app cai para memória apenas.
+- `duas-abas.spec.ts` — duas abas editando ao mesmo tempo, **Apagar tudo** e
+  desfazer entre abas, dado de versão futura preservado e armazenamento cheio.
+- `desfazer-renomear-lote.spec.ts` — desfazer depois de renomear categoria
+  (inclusive em outra aba), nada apontando para categoria inexistente, lote
+  conferido de novo ao confirmar e gasto do orçamento.
+- `sequencias-aleatorias.spec.ts` — centenas de sequências sorteadas (semente
+  fixa) de ações em uma e duas abas: desfazer tudo volta ao começo.
+- `trocas-entre-navegadores.spec.ts` — centenas de sequências sorteadas de
+  extratos, CSV exportado e cópias entre dois navegadores: o saldo é sempre o
+  das transações que chegaram a cada um.
+- `importar-de-novo.spec.ts` — o que é repetido, o que é só parecido e o que
+  precisa continuar entrando, inclusive com dados da primeira versão.
+- `contas-que-batem.spec.ts` — saldo, resumo, metas, orçamento, exportações e
+  impressão contam o mesmo, em centavos.
 - `App` — fluxo completo importar → categorizar → corrigir categoria,
   incluindo uma asserção no DOM real (o `<select>` de cada linha precisa
   refletir a categoria real da transação, não só o estado interno), o
@@ -393,9 +462,10 @@ Cobertura:
   baixo) em vez de uma heurística implícita de "mais recente ganha".
 - **Resumo com um número só em destaque, detalhe atrás de disclosure.**
   Em vez de uma grade de cartões com o mesmo peso visual para cada categoria,
-  o total geral vira um número grande (hero), com a maior categoria em texto
-  logo abaixo e o detalhamento por categoria escondido atrás de um
-  `<details>` — o usuário vê a resposta antes de pedir o detalhe.
+  o total geral vira um número grande (hero), com o maior gasto logo abaixo e
+  o detalhamento por categoria depois da lista de transações — o usuário vê a
+  resposta antes de pedir o detalhe. O que se usa pouco (importar vários
+  arquivos, cópia dos dados, filtros por categoria e valor) fica recolhido.
 - **Exportação server-less.** `ExportService.gerarCsv` monta o CSV em memória
   (sem backend) e `baixarCsv` dispara o download via `Blob` + link temporário;
   mantém o app 100% client-side.
@@ -408,7 +478,10 @@ Cobertura:
   discretamente, em vez de sumir sem dizer nada. O formato salvo tem um
   envelope `{ versao, dados }`, mas dado salvo por uma versão anterior do
   app (sem envelope) continua lido normalmente — só uma versão futura
-  desconhecida é ignorada (com aviso). `RulesService` e `App` chamam o
+  desconhecida é ignorada (com aviso), e o conteúdo original vai para outra
+  chave antes de qualquer gravação. Com duas abas abertas, cada gravação junta
+  o que a aba mudou com o que está no disco (`juntar.ts`: a última mudança por
+  campo vence, e apagar vence editar), e o evento `storage` atualiza a outra. `RulesService` e `App` chamam o
   serviço depois de cada mutação (sem `effect()`, para o momento em que o
   dado é salvo ficar determinístico e fácil de testar).
 - **Teste de regressão no DOM real.** Um bug real apareceu na revisão
@@ -440,17 +513,20 @@ Toda função citada acima tem um eval com placar que a confere de verdade
 | Desfazer | `scripts/eval_desfazer_correcao.py` |
 | Editar/apagar regras | `scripts/eval_regras_editar_apagar_desfazer.py` |
 | Gráfico por categoria | `scripts/eval_dados_exemplo.py` |
-| Vários formatos de extrato | `scripts/eval_importar_csv_formatos.py`, `scripts/eval_importar_formatos_extrato.py` |
+| Vários formatos de extrato | `scripts/eval_importar_csv_formatos.py`, `scripts/eval_importar_formatos_extrato.py`, `scripts/eval_linhas_ignoradas.py` |
 | Importação de extrato OFX | `scripts/eval_importar_ofx.py` |
+| Importar vários arquivos de uma vez | `scripts/eval_importar_lote.py` |
 | Aviso de transação repetida | `scripts/eval_avisar_transacao_repetida.py` |
 | Oferta de criar regra ao corrigir | `scripts/eval_oferta_regra.py` |
 | Salvar/carregar regras em arquivo | `scripts/eval_regras_salvar_carregar_arquivo.py` |
 | Seus dados: baixar e restaurar cópia completa | `scripts/eval_backup_restaurar_dados.py` |
 | Metas por categoria | `scripts/eval_meta_categoria.py` |
+| Orçamento mensal total ("quanto ainda posso gastar") | `scripts/eval_orcamento_mes.py` |
 | Comparação com o mês anterior | `scripts/eval_comparativo_mes_anterior.py` |
 | Cobranças recorrentes ("Todo mês") | `scripts/eval_recorrentes.py` |
-| Continuar de onde parou | `scripts/eval_persistencia_local.py` |
+| Continuar de onde parou | `scripts/eval_persistencia_local.py`, `scripts/eval_duas_abas.py` |
 | Exportação em CSV (transações e resumo mensal) | `scripts/eval_export_resumo.py` |
+| Etiquetas e nota por transação | `scripts/eval_etiquetas_nota.py` |
 
 ## Licença
 

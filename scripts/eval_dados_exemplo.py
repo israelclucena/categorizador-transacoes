@@ -3,7 +3,7 @@
 
 Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
 1. `node scripts/e2e-dados-exemplo.mjs` cobre em Chromium real o clique no
-   botão do estado vazio até o resumo (total, maior categoria, gráfico,
+   botão do estado vazio até o resumo (total, maior gasto, gráfico,
    ausência de regras aprendidas, botão de exportar), desktop e mobile
    360px, com checagem de contraste AA -- com no mínimo 10 asserts.
 2. Roda verde (todas as asserções OK) em 2 rodadas consecutivas, não só uma

@@ -1,7 +1,16 @@
+import { TestBed } from '@angular/core/testing';
+import { CategoriesService } from './categories.service';
 import { CategorizerService } from './categorizer.service';
 
 describe('CategorizerService', () => {
-  const service = new CategorizerService();
+  let service: CategorizerService;
+
+  beforeEach(() => {
+    localStorage.clear();
+    service = TestBed.inject(CategorizerService);
+  });
+
+  afterEach(() => localStorage.clear());
 
   it('categoriza transporte por palavra-chave', () => {
     expect(service.sugerir('Uber Trip 123')).toBe('Transporte');
@@ -21,5 +30,13 @@ describe('CategorizerService', () => {
 
   it('cai em Outros quando não reconhece', () => {
     expect(service.sugerir('Transferência Diversos ABC')).toBe('Outros');
+  });
+
+  it('categoria padrão renomeada: sugere o nome novo, mesmo que outra tenha ficado com o antigo', () => {
+    const categorias = TestBed.inject(CategoriesService);
+    categorias.renomear('Transporte', 'Mobilidade');
+    categorias.renomear('Lazer', 'Transporte');
+
+    expect(service.sugerir('Uber Trip 123')).toBe('Mobilidade');
   });
 });

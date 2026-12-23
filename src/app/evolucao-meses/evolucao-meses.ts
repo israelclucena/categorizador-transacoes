@@ -1,6 +1,6 @@
-import { DecimalPipe } from '@angular/common';
 import { Component, CUSTOM_ELEMENTS_SCHEMA, input, output } from '@angular/core';
 import { SelectComponent } from 'ng-m3';
+import { ReaisPipe } from '../formato/formato';
 
 export interface ItemEvolucaoMes {
   mes: string;
@@ -17,7 +17,7 @@ export interface MesValorEvolucao {
 
 @Component({
   selector: 'app-evolucao-meses',
-  imports: [DecimalPipe, SelectComponent],
+  imports: [ReaisPipe, SelectComponent],
   templateUrl: './evolucao-meses.html',
   styleUrl: './evolucao-meses.css',
   schemas: [CUSTOM_ELEMENTS_SCHEMA],

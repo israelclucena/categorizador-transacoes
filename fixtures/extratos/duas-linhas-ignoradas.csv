@@ -1,0 +1,6 @@
+data;descricao;valor
+01/03/2026;Mercado Exemplo;-45,90
+31/02/2026;Data que nao existe;-10,00
+03/03/2026;"Loja Exemplo; Filial";-1.234,56
+04/03/2026;Valor escrito por extenso;dez reais
+05/03/2026;Salario Exemplo;4.000,00

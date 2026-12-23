@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { CATEGORIAS } from '../models/transaction';
-import { CategoriaItem } from '../models/category';
+import { Categoria } from '../models/transaction';
+import { CategoriaItem, categoriasPadrao } from '../models/category';
+import { encontrarCategoria, NomesAntigos } from './nomes-categoria';
 import { PersistenceService } from './persistence.service';
 
 /**
@@ -16,18 +17,21 @@ import { PersistenceService } from './persistence.service';
 @Injectable({ providedIn: 'root' })
 export class CategoriesService {
   private readonly persistence = inject(PersistenceService);
-  private readonly _categorias = signal<CategoriaItem[]>(this.carregarOuSemear());
+  private readonly _categorias = signal<CategoriaItem[]>(this.ouPadrao(this.persistence.carregarCategorias()));
+  private readonly _nomesAntigos = signal<NomesAntigos>(this.persistence.carregarNomesAntigos());
 
   readonly categorias = this._categorias.asReadonly();
   readonly categoriasAtivas = computed(() => this._categorias().filter((categoria) => !categoria.arquivada));
   readonly nomesAtivos = computed(() => this.categoriasAtivas().map((categoria) => categoria.nome));
 
-  private carregarOuSemear(): CategoriaItem[] {
-    const persistidas = this.persistence.carregarCategorias();
-    if (persistidas.length > 0) {
-      return persistidas;
-    }
-    return CATEGORIAS.map((nome) => ({ id: nome, nome, arquivada: false }));
+  constructor() {
+    this.persistence.acompanhar('categorias', (categorias) => this._categorias.set(this.ouPadrao(categorias)));
+    this.persistence.acompanhar('nomes-antigos', (nomes) => this._nomesAntigos.set(nomes));
+  }
+
+  /** Sem nenhuma categoria salva, vale a lista padrão. */
+  private ouPadrao(salvas: CategoriaItem[]): CategoriaItem[] {
+    return salvas.length > 0 ? salvas : categoriasPadrao();
   }
 
   /** Nomes a oferecer num seletor: as ativas, mais a categoria atual mesmo que tenha sido arquivada (pra não quebrar a seleção já feita). */
@@ -65,9 +69,46 @@ export class CategoriesService {
       return null;
     }
     const nomeAnterior = atual.nome;
+    this.guardarNomesAntigos({ ...this._nomesAntigos(), [nomeAnterior]: id });
     this._categorias.update((lista) => lista.map((categoria) => (categoria.id === id ? { ...categoria, nome: nomeLimpo } : categoria)));
     this.persistir();
     return nomeAnterior;
+  }
+
+  /**
+   * Volta ao nome de antes da renomeação. Retorna false (sem efeito) se a categoria já mudou de nome
+   * de novo, ou se outra que já existia na época (`idsNaEpoca`) ficou com o nome antigo. Uma criada
+   * depois com o nome antigo é absorvida, para não sobrarem duas iguais.
+   */
+  desfazerRenomeacao(id: string, nomeNovo: string, nomeAnterior: string, idsNaEpoca: ReadonlySet<string>): boolean {
+    const atual = this._categorias().find((categoria) => categoria.id === id);
+    const donas = this._categorias().filter((item) => item.id !== id && item.nome.toLowerCase() === nomeAnterior.toLowerCase());
+    if (atual?.nome !== nomeNovo || donas.some((item) => idsNaEpoca.has(item.id))) {
+      return false;
+    }
+    const antigos = Object.entries(this._nomesAntigos()).map(([nome, dono]) => [nome, donas.some((item) => item.id === dono) ? id : dono]);
+    this.guardarNomesAntigos({ ...Object.fromEntries(antigos), [nomeNovo]: id });
+    this.restaurarCategorias(
+      this._categorias()
+        .filter((item) => !donas.includes(item))
+        .map((item) => (item.id === id ? { ...item, nome: nomeAnterior } : item)),
+    );
+    return true;
+  }
+
+  /** Nome atual de uma categoria padrão, que pode ter sido renomeada. */
+  nomeDaPadrao(nome: Categoria): Categoria {
+    return this._categorias().find((categoria) => categoria.id === nome)?.nome ?? nome;
+  }
+
+  /** Guarda a que categoria cada nome se refere agora. A função devolvida diz como ela se chama
+   * no momento da chamada, mesmo que tenha sido renomeada (aqui ou em outra aba) nesse meio-tempo. */
+  prepararTradutor(): (nome: Categoria) => Categoria {
+    const [categorias, antigos] = [this._categorias(), this._nomesAntigos()];
+    return (nome) => {
+      const id = encontrarCategoria(nome, categorias, antigos)?.id;
+      return this._categorias().find((categoria) => categoria.id === id)?.nome ?? nome;
+    };
   }
 
   /** Arquiva a categoria. Retorna false (sem efeito) se ela já estiver arquivada ou for a última categoria ativa — sempre precisa sobrar ao menos uma ativa pra categorizar algo novo. */
@@ -97,8 +138,13 @@ export class CategoriesService {
 
   /** Volta à lista padrão de fábrica, descartando categorias personalizadas e arquivamentos (usado pelo "apagar tudo"). */
   restaurarPadrao(): void {
-    this._categorias.set(CATEGORIAS.map((nome) => ({ id: nome, nome, arquivada: false })));
+    this._categorias.set(categoriasPadrao());
     this.persistir();
+  }
+
+  private guardarNomesAntigos(nomes: NomesAntigos): void {
+    this._nomesAntigos.set(nomes);
+    this.persistence.salvarNomesAntigos(nomes);
   }
 
   private persistir(): void {

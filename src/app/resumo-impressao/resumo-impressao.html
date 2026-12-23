@@ -36,10 +36,19 @@
       </p>
     </header>
 
+    @if (mesResumoEfetivo()) {
+      <app-orcamento-mes
+        class="folha-resumo-orcamento"
+        [progresso]="progressoOrcamentoMesResumo()"
+        [mes]="mesResumoEfetivo()!"
+        [editavel]="false"
+      ></app-orcamento-mes>
+    }
+
     <section class="folha-resumo-total" aria-label="Total do mês" data-testid="folha-resumo-total">
       <span class="folha-resumo-total-rotulo">Total do mês</span>
       <span class="folha-resumo-total-numero" [class.negativo]="totalMesResumo() < 0">{{
-        totalMesResumo() | number: '1.2-2'
+        totalMesResumo() | reais
       }}</span>
     </section>
 
@@ -61,8 +70,8 @@
                 <span class="barra-fill" [class.negativo]="item.valor < 0" [style.width.%]="item.largura"></span>
               </span>
               <span class="barra-valor">
-                {{ item.valor | number: '1.2-2' }}
-                <span class="barra-percentual">({{ item.percentual | number: '1.0-1' }}%)</span>
+                {{ item.valor | reais }}
+                <span class="barra-percentual">({{ item.percentual | percentual }}%)</span>
               </span>
             </div>
           }
@@ -72,16 +81,16 @@
           <thead>
             <tr>
               <th scope="col">Categoria</th>
-              <th scope="col">Valor</th>
-              <th scope="col">%</th>
+              <th scope="col" class="numero">Valor</th>
+              <th scope="col" class="numero">%</th>
             </tr>
           </thead>
           <tbody>
             @for (item of categoriasMesResumo(); track item.categoria) {
               <tr>
                 <td>{{ item.categoria }}</td>
-                <td [class.negativo]="item.valor < 0">{{ item.valor | number: '1.2-2' }}</td>
-                <td>{{ item.percentual | number: '1.0-1' }}%</td>
+                <td class="numero">{{ item.valor | reais }}</td>
+                <td class="numero">{{ item.percentual | percentual }}%</td>
               </tr>
             }
           </tbody>
@@ -111,8 +120,12 @@
                     @for (item of maioresAltasComparativo(); track item.categoria) {
                       <li class="comparativo-subiu">
                         <span aria-hidden="true">{{ setaSinalComparativo(item.sinal) }}</span>
-                        {{ item.categoria }}: {{ rotuloSinalComparativo(item.sinal) }}
-                        {{ item.diferencaPercentual! | number: '1.0-1' }}%
+                        {{ item.categoria }}:
+                        @if (item.diferencaPercentual === null) {
+                          nova neste mês
+                        } @else {
+                          {{ rotuloSinalComparativo(item.sinal) }} {{ item.diferencaPercentual | percentual }}%
+                        }
                       </li>
                     }
                   </ul>
@@ -125,8 +138,12 @@
                     @for (item of maioresQuedasComparativo(); track item.categoria) {
                       <li class="comparativo-caiu">
                         <span aria-hidden="true">{{ setaSinalComparativo(item.sinal) }}</span>
-                        {{ item.categoria }}: {{ rotuloSinalComparativo(item.sinal) }}
-                        {{ item.diferencaPercentual! | number: '1.0-1' }}%
+                        {{ item.categoria }}:
+                        @if (item.diferencaPercentual === null) {
+                          nova neste mês
+                        } @else {
+                          {{ rotuloSinalComparativo(item.sinal) }} {{ item.diferencaPercentual | percentual }}%
+                        }
                       </li>
                     }
                   </ul>
@@ -139,9 +156,9 @@
               <thead>
                 <tr>
                   <th scope="col">Categoria</th>
-                  <th scope="col">Atual</th>
-                  <th scope="col">Anterior</th>
-                  <th scope="col">Diferença</th>
+                  <th scope="col" class="numero">Atual</th>
+                  <th scope="col" class="numero">Anterior</th>
+                  <th scope="col" class="numero">Diferença</th>
                   <th scope="col">Sinal</th>
                 </tr>
               </thead>
@@ -149,19 +166,19 @@
                 @for (item of comparativoCategoriasMesResumo(); track item.categoria) {
                   <tr>
                     <td data-label="Categoria">{{ item.categoria }}</td>
-                    <td data-label="Atual" [class.negativo]="item.valor < 0">{{
-                      item.valor | number: '1.2-2'
+                    <td data-label="Atual" class="numero">{{
+                      item.valor | reais
                     }}</td>
-                    <td data-label="Anterior" [class.negativo]="item.valorAnterior < 0">{{
-                      item.valorAnterior | number: '1.2-2'
+                    <td data-label="Anterior" class="numero">{{
+                      item.valorAnterior | reais
                     }}</td>
-                    <td data-label="Diferença">
+                    <td data-label="Diferença" class="numero">
                       @if (item.nova) {
                         nova
                       } @else {
-                        {{ item.diferencaValor >= 0 ? '+' : '' }}{{ item.diferencaValor | number: '1.2-2' }} ({{
+                        {{ item.diferencaValor >= 0 ? '+' : '' }}{{ item.diferencaValor | reais }} ({{
                           item.diferencaPercentual! >= 0 ? '+' : ''
-                        }}{{ item.diferencaPercentual! | number: '1.0-1' }}%)
+                        }}{{ item.diferencaPercentual! | percentual }}%)
                       }
                     </td>
                     <td data-label="Sinal" class="comparativo-{{ item.sinal }}">
@@ -201,8 +218,8 @@
                 [attr.data-testid]="'folha-resumo-meta-estado-' + item.categoria"
               >
                 <span aria-hidden="true" class="meta-icone">{{ iconeEstadoMeta(item.estadoMeta) }}</span>
-                {{ rotuloEstadoMeta(item.estadoMeta) }} — {{ item.valor | number: '1.2-2' }} /
-                {{ item.meta | number: '1.2-2' }} ({{ item.percentualMeta | number: '1.0-1' }}%)
+                {{ rotuloEstadoMeta(item.estadoMeta) }}: {{ item.valorMesMeta | reais }} de
+                {{ item.meta | reais }} ({{ item.percentualMeta! | percentual }}%)
               </span>
             </div>
           }
@@ -222,16 +239,16 @@
                 <th scope="col">Data</th>
                 <th scope="col">Descrição</th>
                 <th scope="col">Categoria</th>
-                <th scope="col">Valor</th>
+                <th scope="col" class="numero">Valor</th>
               </tr>
             </thead>
             <tbody>
               @for (transacao of maioresGastosMesResumo(); track transacao.id) {
                 <tr>
-                  <td data-label="Data">{{ transacao.data }}</td>
+                  <td data-label="Data">{{ transacao.data | dataBr }}</td>
                   <td data-label="Descrição">{{ transacao.descricao }}</td>
                   <td data-label="Categoria">{{ transacao.categoria }}</td>
-                  <td data-label="Valor" class="negativo">{{ transacao.valor | number: '1.2-2' }}</td>
+                  <td data-label="Valor" class="numero">{{ transacao.valor | reais }}</td>
                 </tr>
               }
             </tbody>

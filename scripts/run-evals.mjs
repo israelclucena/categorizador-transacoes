@@ -11,6 +11,7 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { subirServidorCompartilhado } from './e2e-shared-server.mjs';
+import { ativarCache } from './comando-com-cache.mjs';
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(scriptsDir);
@@ -45,7 +46,7 @@ function rodarEval(nome) {
     const inicio = Date.now();
     const proc = spawn('python3', [path.join(scriptsDir, nome)], {
       cwd: root,
-      env: { ...process.env, EVALS_RUNNING_GUARD: '1' },
+      env: { ...process.env, ...cache.env, EVALS_RUNNING_GUARD: '1' },
     });
     let saida = '';
     proc.stdout.on('data', (chunk) => {
@@ -74,6 +75,10 @@ function linhaPlacar(r) {
 const resultados = [];
 const inicioTotal = Date.now();
 
+// Vários evals repetem a mesma suíte de testes e o mesmo build sem o código ter
+// mudado: dentro da bateria cada um roda uma vez por versão do código.
+const cache = ativarCache();
+
 // Os e2e que dependem de
 // `ng serve` (estados, fluxo-completo, acessibilidade, ajuda-atalhos,
 // resumo-mensal) subiam e derrubavam o PRÓPRIO servidor a cada chamada --
@@ -97,6 +102,7 @@ try {
 } finally {
   servidorCompartilhado.derrubar();
   delete process.env.EVALS_SHARED_SERVER_PORT;
+  console.log(`\n${cache.encerrar()} execuções repetidas de testes/build reaproveitadas (código idêntico).`);
 }
 
 // Prova de zero-serving do servidor compartilhado: nenhum processo/porta

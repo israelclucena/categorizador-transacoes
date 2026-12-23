@@ -1,0 +1,140 @@
+:host {
+  display: block;
+}
+
+.orcamento-mes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  height: 100%;
+}
+
+.orcamento-mes-titulo {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.orcamento-mes-aviso,
+.orcamento-mes-convite {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.orcamento-mes-aviso {
+  color: var(--md-sys-color-on-surface);
+}
+
+.orcamento-mes-erro {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--md-sys-color-error);
+}
+
+.orcamento-mes-numeros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 2rem;
+}
+
+.orcamento-numero {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.orcamento-numero.principal {
+  font-size: 1.75rem;
+  letter-spacing: -0.03em;
+}
+
+.orcamento-numero.negativo {
+  color: var(--md-sys-color-error);
+}
+
+.orcamento-numero-rotulo {
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.orcamento-trilha {
+  position: relative;
+  display: block;
+  height: 8px;
+  width: 100%;
+  background: var(--md-sys-color-surface-container-high);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.orcamento-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 4px;
+  background: var(--md-sys-color-primary);
+}
+
+.orcamento-fill.apertado {
+  background: var(--md-sys-color-tertiary);
+}
+
+.orcamento-fill.estourado {
+  background: var(--md-sys-color-error);
+}
+
+.orcamento-estado {
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.orcamento-estado.apertado {
+  color: var(--md-sys-color-tertiary);
+}
+
+.orcamento-estado.estourado {
+  color: var(--md-sys-color-error);
+}
+
+.orcamento-mes-editar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin-top: auto;
+  padding-top: 0.25rem;
+}
+
+.orcamento-mes-editar-rotulo {
+  font-size: 0.8rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.orcamento-mensal-input {
+  flex: 0 1 9rem;
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .orcamento-mensal-input {
+    flex-basis: 100%;
+    text-align: left;
+  }
+}

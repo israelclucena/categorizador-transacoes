@@ -1,7 +1,7 @@
-import { DecimalPipe } from '@angular/common';
-import { Component, inject, input } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { Categoria } from '../models/transaction';
 import { EstadoMeta, MetasService, ROTULOS_ESTADO_META } from '../services/metas.service';
+import { PercentualPipe, ReaisPipe, formatarParaCampo, formatarPercentual, formatarReais } from '../formato/formato';
 
 export interface ItemResumoCategoriaRecorte {
   categoria: Categoria;
@@ -10,6 +10,8 @@ export interface ItemResumoCategoriaRecorte {
   percentual: number;
   largura: number;
   meta: number | null;
+  /** Quanto a categoria gastou no mês comparado com a meta, sempre positivo. */
+  valorMesMeta: number;
   estadoMeta: EstadoMeta;
   percentualMeta: number | null;
   larguraMeta: number;
@@ -17,7 +19,7 @@ export interface ItemResumoCategoriaRecorte {
 
 @Component({
   selector: 'app-resumo-mes-categoria',
-  imports: [DecimalPipe],
+  imports: [PercentualPipe, ReaisPipe],
   templateUrl: './resumo-mes-categoria.html',
   styleUrl: './resumo-mes-categoria.css',
 })
@@ -27,6 +29,8 @@ export class ResumoMesCategoriaComponent {
   readonly titulo = input.required<string>();
   readonly itens = input.required<ItemResumoCategoriaRecorte[]>();
   readonly descricao = input.required<string>();
+  /** Rótulo do mês comparado com as metas ("03/2026"). */
+  readonly mesMeta = input.required<string>();
 
   rotuloEstadoMeta(estado: EstadoMeta): string {
     return ROTULOS_ESTADO_META[estado].texto;
@@ -42,23 +46,20 @@ export class ResumoMesCategoriaComponent {
       return `${item.categoria}: sem meta definida.`;
     }
     return (
-      `${item.categoria}: gastou ${Math.abs(item.valor).toFixed(2)} de uma meta de ${item.meta.toFixed(2)}` +
-      ` (${item.percentualMeta.toFixed(1)} por cento). ${this.rotuloEstadoMeta(item.estadoMeta)}.`
+      `${item.categoria}: gastou ${formatarReais(item.valorMesMeta)} em ${this.mesMeta()} de uma meta de ${formatarReais(item.meta)}` +
+      ` (${formatarPercentual(item.percentualMeta)} por cento). ${this.rotuloEstadoMeta(item.estadoMeta)}.`
     );
   }
 
-  /** Define (ou remove, se o texto não for um número > 0) a meta mensal da categoria a partir do campo na tela. */
-  atualizarMeta(categoria: Categoria, valorTexto: string): void {
-    const texto = valorTexto.trim();
-    if (!texto) {
-      this.metasService.remover(categoria);
-      return;
-    }
-    const valor = Number(texto);
-    if (!Number.isFinite(valor) || valor <= 0) {
-      this.metasService.remover(categoria);
-      return;
-    }
-    this.metasService.definir(categoria, valor);
+  /** Por que o último texto digitado numa meta não foi aceito. */
+  protected readonly avisoMeta = signal<{ categoria: Categoria; texto: string } | null>(null);
+
+  protected readonly paraCampo = formatarParaCampo;
+
+  /** Reescreve o campo com o que ficou salvo, mesmo quando o valor não mudou ("400" -> "400,00"). */
+  protected aoMudarCampo(categoria: Categoria, campo: HTMLInputElement): void {
+    const texto = this.metasService.definirPeloTexto(categoria, campo.value);
+    this.avisoMeta.set(texto === null ? null : { categoria, texto });
+    campo.value = formatarParaCampo(this.metasService.obter(categoria));
   }
 }

@@ -1,85 +1,91 @@
 .filtro-transacoes {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: 0.25rem;
 }
 
-.filtros-controles {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+.filtros-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 13rem;
+  align-items: end;
   gap: 0.75rem;
 }
 
 .campo-filtro {
   display: flex;
   flex-direction: column;
-  flex: 1 1 14rem;
   min-width: 0;
   gap: 0.3rem;
   font-size: 0.8rem;
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.mais-filtros > summary {
+  width: fit-content;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--md-sys-color-primary);
+}
+
+.filtros-campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 1rem 2rem;
+  padding: 0.25rem 0 0.75rem;
+}
+
 .campo-categorias,
+.campo-etiquetas,
 .campo-faixa-valor {
   border: none;
   margin: 0;
   padding: 0;
-  /* fieldset tem min-width intrínseco = min-content do UA, que ignora
-     flex-shrink -- sem este reset o par de inputs de valor empurra a
-     linha pra fora da viewport em telas estreitas (360px). */
-  min-width: 0;
 }
 
-.campo-categorias {
-  flex: 1 1 18rem;
-}
-
-.campo-faixa-valor {
-  flex: 0 1 18rem;
+.campo-etiquetas {
+  order: 1;
+  grid-column: 1 / -1;
 }
 
 .campo-categorias legend,
+.campo-etiquetas legend,
 .campo-faixa-valor legend {
-  font-size: 0.8rem;
   padding: 0;
-  margin-bottom: 0.3rem;
-  color: var(--md-sys-color-on-surface-variant);
+  margin-bottom: 0.4rem;
 }
 
-.lista-categorias {
+.lista-categorias,
+.lista-etiquetas-filtro {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.75rem;
-}
-
-.opcao-sem-categoria {
-  padding-left: 0.75rem;
-  border-left: 1px solid var(--md-sys-color-outline);
+  gap: 0.25rem 1.25rem;
 }
 
 .par-valor {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
 
 .par-valor label {
   display: flex;
   flex-direction: column;
-  flex: 1 1 8rem;
-  min-width: 0;
   gap: 0.3rem;
-  font-size: 0.8rem;
-  color: var(--md-sys-color-on-surface-variant);
+}
+
+.filtros-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  min-height: 44px;
 }
 
 .filtros-resumo {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--md-sys-color-on-surface-variant);
 }
 
@@ -89,6 +95,14 @@
   color: var(--md-sys-color-on-surface);
 }
 
-.filtros-resumo span.negativo {
-  color: var(--md-sys-color-error);
+@media (max-width: 640px) {
+  /* Sem filtro para limpar, o botão só ocuparia uma linha. */
+  .filtros-rodape iu-button:has([disabled]) {
+    display: none;
+  }
+
+  .filtros-linha,
+  .filtros-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

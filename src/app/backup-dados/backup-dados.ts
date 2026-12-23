@@ -1,5 +1,6 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { ButtonComponent } from 'ng-m3';
+import { AvisoParecidasComponent } from '../aviso-parecidas/aviso-parecidas';
 import { Transacao } from '../models/transaction';
 import { RegraCategorizacao } from '../models/rule';
 import { CategoriaItem } from '../models/category';
@@ -16,7 +17,7 @@ import { BackupCompleto, BackupService, ModoRestauracao, PlanoRestauracao } from
  */
 @Component({
   selector: 'app-backup-dados',
-  imports: [ButtonComponent],
+  imports: [AvisoParecidasComponent, ButtonComponent],
   templateUrl: './backup-dados.html',
   styleUrl: './backup-dados.css',
 })
@@ -29,12 +30,16 @@ export class BackupDadosComponent {
   readonly metas = input.required<Record<string, number>>();
   readonly filtroMes = input.required<string>();
   readonly tema = input.required<Tema>();
+  readonly orcamentoMensal = input.required<number | null>();
+  readonly recorrentesDispensadas = input.required<ReadonlySet<string>>();
 
   readonly restaurar = output<PlanoRestauracao>();
 
   protected readonly erro = signal<string | null>(null);
   private readonly backupValidado = signal<BackupCompleto | null>(null);
   protected readonly modoEscolhido = signal<ModoRestauracao>('juntar');
+  /** O que a pessoa escolheu fazer com as parecidas; null enquanto ela não mexe na opção. */
+  protected readonly pularParecidas = signal<boolean | null>(null);
 
   /** Plano calculado a partir do arquivo validado + modo escolhido; null enquanto não há arquivo
    * válido carregado (nenhuma prévia pra mostrar). */
@@ -49,10 +54,20 @@ export class BackupDadosComponent {
         regras: this.regras(),
         categorias: this.categorias(),
         metas: this.metas(),
+        orcamentoMensal: this.orcamentoMensal(),
+        recorrentesDispensadas: [...this.recorrentesDispensadas()],
       },
       backup,
       this.modoEscolhido(),
+      this.pularParecidas(),
     );
+  });
+
+  /** Aberto enquanto a pessoa ainda não importou nada; depois dá lugar ao resumo e à tabela, e só
+   * quem precisa abre. Nunca se fecha com algo pendente dentro. */
+  protected readonly aberto = linkedSignal<boolean, boolean>({
+    source: () => this.transacoes().length === 0 || this.plano() !== null || this.erro() !== null,
+    computation: (precisaAbrir) => precisaAbrir,
   });
 
   /** Baixa todos os dados atuais (transações, regras, categorias, metas e preferências) como um
@@ -63,7 +78,8 @@ export class BackupDadosComponent {
       regras: this.regras(),
       categorias: this.categorias(),
       metas: this.metas(),
-      preferencias: { filtroMes: this.filtroMes(), tema: this.tema() },
+      preferencias: { filtroMes: this.filtroMes(), tema: this.tema(), orcamentoMensal: this.orcamentoMensal() },
+      recorrentesDispensadas: [...this.recorrentesDispensadas()],
     });
     this.backupService.baixarJson(conteudo, this.backupService.nomeArquivo());
   }
@@ -80,6 +96,7 @@ export class BackupDadosComponent {
     this.erro.set(null);
     this.backupValidado.set(null);
     this.modoEscolhido.set('juntar');
+    this.pularParecidas.set(null);
     try {
       const conteudo = await arquivo.text();
       const resultado = this.backupService.validar(conteudo);

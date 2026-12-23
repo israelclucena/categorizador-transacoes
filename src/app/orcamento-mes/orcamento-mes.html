@@ -1,0 +1,95 @@
+<section class="orcamento-mes" [attr.aria-label]="titulo()" data-testid="orcamento-mes">
+  <h2 class="orcamento-mes-titulo">{{ titulo() }}</h2>
+
+  @if (!temDadosNoMes()) {
+    <p class="orcamento-mes-aviso" data-testid="orcamento-sem-dados">
+      {{ explicacaoSemDados() }}
+      @if (editavel()) {
+        Importe o extrato deste mês para acompanhar o gasto.
+      }
+    </p>
+  }
+
+  @if (progresso().orcamento === null) {
+    <p class="orcamento-mes-convite" data-testid="orcamento-convite">
+      {{
+        editavel()
+          ? 'Defina quanto quer gastar por mês e veja aqui quanto ainda sobra.'
+          : 'Nenhum orçamento definido.'
+      }}
+    </p>
+  } @else if (temDadosNoMes()) {
+    <div class="orcamento-mes-numeros">
+      <span
+        class="orcamento-numero principal"
+        [class.negativo]="progresso().restante! < 0"
+        data-testid="orcamento-restante"
+      >
+        <span class="orcamento-numero-rotulo">{{ rotuloRestante() }}</span>
+        {{ (progresso().restante! < 0 ? -progresso().restante! : progresso().restante!) | reais }}
+      </span>
+      <span class="orcamento-numero" data-testid="orcamento-gasto">
+        <span class="orcamento-numero-rotulo">{{
+          progresso().ehMesAtual ? 'Gasto até agora' : 'Gasto no mês'
+        }}</span>
+        {{ progresso().gasto | reais }}
+      </span>
+      @if (progresso().porDia !== null) {
+        <span class="orcamento-numero" data-testid="orcamento-por-dia">
+          <span class="orcamento-numero-rotulo">Por dia até o fim do mês</span>
+          {{ progresso().porDia! | reais }}
+        </span>
+      }
+    </div>
+
+    <span
+      class="orcamento-trilha"
+      role="img"
+      [attr.aria-label]="descricaoBarra()"
+      data-testid="orcamento-barra"
+    >
+      <span
+        class="orcamento-fill"
+        [class.dentro]="progresso().estado === 'dentro'"
+        [class.apertado]="progresso().estado === 'apertado'"
+        [class.estourado]="progresso().estado === 'estourado'"
+        [style.width.%]="progresso().largura"
+      ></span>
+    </span>
+    <span
+      class="orcamento-estado"
+      [class.dentro]="progresso().estado === 'dentro'"
+      [class.apertado]="progresso().estado === 'apertado'"
+      [class.estourado]="progresso().estado === 'estourado'"
+      data-testid="orcamento-estado"
+    >
+      <span aria-hidden="true" class="orcamento-icone">{{ iconeEstado(progresso().estado) }}</span>
+      {{ rotuloEstado(progresso().estado) }}: {{ progresso().percentual! | percentual }}% de
+      {{ progresso().orcamento! | reais }}
+    </span>
+  }
+
+  @if (editavel()) {
+    <div class="orcamento-mes-editar">
+      <label class="orcamento-mes-editar-rotulo" for="orcamento-mensal-input"
+        >Orçamento mensal total (R$)</label
+      >
+      <input
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        class="input-padrao orcamento-mensal-input"
+        id="orcamento-mensal-input"
+        data-testid="orcamento-input"
+        [value]="valorNoCampo()"
+        placeholder="Sem orçamento"
+        (change)="aoMudarCampo($any($event.target))"
+      />
+    </div>
+    @if (avisoCampo()) {
+      <p class="orcamento-mes-erro" role="alert" data-testid="orcamento-aviso">
+        {{ avisoCampo() }}
+      </p>
+    }
+  }
+</section>

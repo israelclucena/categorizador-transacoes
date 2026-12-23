@@ -1,10 +1,9 @@
-<section class="evolucao-meses" aria-label="Evolução dos últimos meses" data-testid="evolucao-meses">
+<section class="evolucao-meses cartao" aria-label="Evolução dos últimos meses" data-testid="evolucao-meses">
   <div class="evolucao-cabecalho">
-    <h2 class="evolucao-titulo">Últimos meses</h2>
+    <h2 class="titulo-cartao">Últimos meses</h2>
     <iu-select
       variant="outlined"
       label="Categoria"
-      density="compact"
       data-testid="select-categoria-evolucao"
       (change)="mudarCategoria.emit($any($event.target).value)"
     >
@@ -46,28 +45,28 @@
     </div>
 
     <p class="evolucao-estatisticas" data-testid="evolucao-estatisticas">
-      Média do período: <strong>{{ media() | number: '1.2-2' }}</strong>.
+      Média do período: <strong>{{ media() | reais }}</strong>.
       @if (mesMaisAlto()) {
-        Mês mais alto: <strong>{{ mesMaisAlto()!.rotuloMes }}</strong> ({{ mesMaisAlto()!.valor | number: '1.2-2' }}).
+        Mês mais alto: <strong>{{ mesMaisAlto()!.rotuloMes }}</strong> ({{ mesMaisAlto()!.valor | reais }}).
       }
     </p>
 
-    <details class="evolucao-tabela-detalhes">
+    <details class="ver-tabela">
       <summary>Ver como tabela</summary>
       <table class="evolucao-tabela" data-testid="evolucao-tabela">
         <caption class="apenas-leitor-de-tela">Valor por mês da evolução dos últimos meses</caption>
         <thead>
           <tr>
             <th scope="col">Mês</th>
-            <th scope="col">Valor</th>
+            <th scope="col" class="numero">Valor</th>
           </tr>
         </thead>
         <tbody>
           @for (item of itens(); track item.mes) {
             <tr>
               <td>{{ item.rotuloMes }}</td>
-              <td [class.negativo]="item.valor !== null && item.valor < 0">
-                {{ item.valor === null ? 'sem dados' : (item.valor | number: '1.2-2') }}
+              <td class="numero">
+                {{ item.valor === null ? 'sem dados' : (item.valor | reais) }}
               </td>
             </tr>
           }

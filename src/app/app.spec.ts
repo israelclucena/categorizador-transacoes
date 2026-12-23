@@ -1,7 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { App } from './app';
+import { ParteTransacao, Transacao } from './models/transaction';
+import { PlanoRestauracao } from './services/backup.service';
 import { ExportService } from './services/export.service';
+import { MetasService } from './services/metas.service';
 import { PersistenceService } from './services/persistence.service';
 
 const CSV_EXEMPLO = `data,descricao,valor
@@ -138,15 +141,15 @@ describe('App — fluxo importar → categorizar → corrigir', () => {
     const painel = fixture.nativeElement.querySelector('[data-testid="painel-resumo"]');
     const numero = fixture.nativeElement.querySelector('[data-testid="resumo-numero-total"]');
     expect(painel).toBeTruthy();
-    expect(numero?.textContent?.trim()).toContain('4,329.30');
+    expect(numero?.textContent?.trim()).toContain('4.329,30');
   });
 
-  it('identifica a maior categoria (por valor absoluto) na frase de resumo', () => {
+  it('o destaque do resumo é o maior gasto, mesmo com uma receita maior que ele', () => {
     const fixture = TestBed.createComponent(App);
     fixture.componentInstance.importarCsv(CSV_EXEMPLO);
 
-    const maior = fixture.componentInstance['maiorCategoria']();
-    expect(maior?.[0]).toBe('Salário');
+    const maior = fixture.componentInstance['maiorGasto']();
+    expect(maior).toEqual({ categoria: 'Alimentação', valor: 152.3, quantidade: 1 });
   });
 
   it('não mostra o painel de resumo sem transações importadas', () => {
@@ -712,6 +715,71 @@ describe('App — importação de extrato OFX', () => {
 
     app.confirmarImportacao();
     expect(app['transacoes']().length).toBe(3);
+  });
+});
+
+describe('App — confirmarLoteImportacao (fim da importação de vários arquivos de uma vez)', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('soma as linhas do lote numa ÚNICA atualização, categorizando cada uma automaticamente', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.confirmarLoteImportacao([
+      { data: '2026-06-01', descricao: 'Uber Trip Centro', valor: -18.4, origem: 'csv' },
+      { data: '2026-06-02', descricao: 'Pagamento Folha Salario', valor: 4500, origem: 'csv' },
+    ]);
+
+    const transacoes = app['transacoes']();
+    expect(transacoes.length).toBe(2);
+    expect(transacoes[0].categoria).toBe('Transporte');
+    expect(transacoes[1].categoria).toBe('Salário');
+    expect(transacoes.every((t) => !t.categoriaCorrigida)).toBe(true);
+  });
+
+  it('preserva o identificador (FITID) só das linhas de origem OFX', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.confirmarLoteImportacao([
+      { data: '2026-06-01', descricao: 'Mercado', valor: -50, identificador: 'FIT-77', origem: 'ofx' },
+      { data: '2026-06-02', descricao: 'Padaria', valor: -10, origem: 'csv' },
+    ]);
+
+    const [doOfx, doCsv] = app['transacoes']();
+    expect(doOfx.identificador).toBe('FIT-77');
+    expect(doCsv.identificador).toBeUndefined();
+  });
+
+  it('soma às transações já existentes (não substitui) e persiste', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const totalAntes = app['transacoes']().length;
+
+    app.confirmarLoteImportacao([{ data: '2026-06-01', descricao: 'Mercado', valor: -50, origem: 'csv' }]);
+
+    expect(app['transacoes']().length).toBe(totalAntes + 1);
+    const persistence = app['persistence'];
+    expect(persistence.carregarTransacoes().length).toBe(totalAntes + 1);
+  });
+
+  it('lote vazio (nada de novo em nenhum arquivo) não altera a lista', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const totalAntes = app['transacoes']().length;
+
+    app.confirmarLoteImportacao([]);
+
+    expect(app['transacoes']().length).toBe(totalAntes);
   });
 });
 
@@ -1714,7 +1782,7 @@ describe('App — buscar e filtrar transações (descrição, categoria, mês)',
     expect(resumo.getAttribute('role')).toBe('status');
     expect(resumo.getAttribute('aria-live')).toBe('polite');
     expect(resumo.textContent).toContain('1 transação');
-    expect(resumo.textContent).toContain('4,500.00');
+    expect(resumo.textContent).toContain('4.500,00');
   });
 
   it('importar um novo CSV reseta busca e filtros aplicados anteriormente', () => {
@@ -1958,7 +2026,7 @@ describe('App — resumo por categoria abaixo da tabela de transações', () => 
     const linhaTransporte = fixture.nativeElement.querySelector(
       '[data-testid="resumo-mes-categoria-linha-Transporte"]',
     ) as HTMLElement;
-    expect(linhaTransporte.textContent).toContain('-18.40');
+    expect(linhaTransporte.textContent).toContain('-R$\u00a018,40');
   });
 
   it('resumoCategoriasRecorte calcula a largura da barra relativa à maior categoria do recorte (100% pra maior)', () => {
@@ -2031,13 +2099,13 @@ describe('App — resumo por categoria abaixo da tabela de transações', () => 
     expect(barras.getAttribute('role')).toBe('img');
     const altText = barras.getAttribute('aria-label') ?? '';
     expect(altText).toContain('Transporte');
-    expect(altText).toContain('-18.40');
+    expect(altText).toContain('-R$\u00a018,40');
     expect(altText.length).toBeGreaterThan(0);
 
     const barraTransporte = fixture.nativeElement.querySelector(
       '[data-testid="barra-resumo-mes-categoria-Transporte"]',
     ) as HTMLElement;
-    expect(barraTransporte.textContent).toContain('-18.40');
+    expect(barraTransporte.textContent).toContain('-R$\u00a018,40');
     const fill = barraTransporte.querySelector('.barra-fill') as HTMLElement;
     expect(fill.classList.contains('negativo')).toBe(true);
 
@@ -2168,7 +2236,7 @@ describe('App — meta mensal por categoria com progresso', () => {
     expect(transporte.estadoMeta).toBe('sem-meta');
   });
 
-  it('meta com texto negativo ou inválido é ignorada (remove em vez de salvar valor sem sentido)', () => {
+  it('meta com valor negativo é removida; texto que não é número mantém a anterior', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
@@ -2183,7 +2251,7 @@ describe('App — meta mensal por categoria com progresso', () => {
 
     app.atualizarMeta('Transporte', '50');
     app.atualizarMeta('Transporte', 'abc');
-    expect(metaDeTransporte()).toBeNull();
+    expect(metaDeTransporte()).toBe(50);
   });
 
   it('transação com valor negativo (despesa): o percentual usa o valor absoluto do gasto', () => {
@@ -2217,7 +2285,7 @@ describe('App — meta mensal por categoria com progresso', () => {
 
     const input = fixture.nativeElement.querySelector('[data-testid="meta-input-Transporte"]') as HTMLInputElement;
     expect(input).toBeTruthy();
-    expect(input.value).toBe('10');
+    expect(input.value).toBe('10,00');
 
     const estado = fixture.nativeElement.querySelector('[data-testid="meta-estado-Transporte"]') as HTMLElement;
     expect(estado.classList.contains('acima')).toBe(true);
@@ -2316,7 +2384,7 @@ describe('App — resumo mensal para impressão', () => {
     localStorage.clear();
   });
 
-  it('abrirResumoImpressao mostra a página de resumo e esconde a tela principal', () => {
+  it('abrirResumoImpressao mostra a página de resumo e esconde a tela principal', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_DOIS_MESES);
@@ -2324,17 +2392,19 @@ describe('App — resumo mensal para impressão', () => {
 
     app.abrirResumoImpressao();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('[data-testid="pagina-resumo-impressao"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('[data-testid="painel-resumo"]')).toBeNull();
   });
 
-  it('fecharResumoImpressao volta a mostrar a tela principal', () => {
+  it('fecharResumoImpressao volta a mostrar a tela principal', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_DOIS_MESES);
     app.abrirResumoImpressao();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     app.fecharResumoImpressao();
     fixture.detectChanges();
@@ -2399,11 +2469,12 @@ describe('App — resumo mensal para impressão', () => {
     expect(maiores.length).toBeLessThanOrEqual(8);
   });
 
-  it('sem transações, mesResumoEfetivo é null e o resumo mostra a mensagem de mês vazio', () => {
+  it('sem transações, mesResumoEfetivo é null e o resumo mostra a mensagem de mês vazio', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.abrirResumoImpressao();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(app['mesResumoEfetivo']()).toBeNull();
     expect(fixture.nativeElement.querySelector('[data-testid="folha-resumo-mes"]')?.textContent?.trim()).toBe(
@@ -2434,12 +2505,13 @@ describe('App — resumo mensal para impressão', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="botao-abrir-resumo-impressao"]')).toBeTruthy();
   });
 
-  it('a folha de impressão mostra as barras por categoria do mês (role="img" + aria-label)', () => {
+  it('a folha de impressão mostra as barras por categoria do mês (role="img" + aria-label)', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_DOIS_MESES);
     app.abrirResumoImpressao();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     const barras = fixture.nativeElement.querySelector('[data-testid="folha-resumo-barras"]') as HTMLElement;
     expect(barras).toBeTruthy();
@@ -2448,24 +2520,26 @@ describe('App — resumo mensal para impressão', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="folha-resumo-barra-Salário"]')).toBeTruthy();
   });
 
-  it('sem meta definida em nenhuma categoria, a folha de impressão não mostra a seção de metas', () => {
+  it('sem meta definida em nenhuma categoria, a folha de impressão não mostra a seção de metas', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_DOIS_MESES);
     app.abrirResumoImpressao();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(app['temMetasMesResumo']()).toBe(false);
     expect(fixture.nativeElement.querySelector('[data-testid="folha-resumo-metas"]')).toBeNull();
   });
 
-  it('com meta definida, a folha de impressão mostra a meta da categoria com progresso', () => {
+  it('com meta definida, a folha de impressão mostra a meta da categoria com progresso', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_DOIS_MESES); // Transporte (Uber) do mês de resumo (2026-02) = -45.00
     app.atualizarMeta('Transporte', '50');
     app.abrirResumoImpressao();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(app['temMetasMesResumo']()).toBe(true);
     const secaoMetas = fixture.nativeElement.querySelector('[data-testid="folha-resumo-metas"]');
@@ -2483,12 +2557,13 @@ describe('App — resumo mensal para impressão', () => {
     ).toBeNull();
   });
 
-  it('o botão "Imprimir" é um elemento focável/ativável por teclado (não uma div com onClick)', () => {
+  it('o botão "Imprimir" é um elemento focável/ativável por teclado (não uma div com onClick)', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_DOIS_MESES);
     app.abrirResumoImpressao();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     const host = fixture.nativeElement.querySelector('[data-testid="botao-imprimir-resumo"]') as HTMLElement;
     const botaoReal = host.querySelector(SELETOR_BOTAO_MWC) as HTMLElement;
@@ -2517,7 +2592,7 @@ describe('App — comparação do resumo mensal com o mês anterior', () => {
     localStorage.clear();
   });
 
-  it('mês sem transação no mês anterior: comparativo é null e a tela mostra a explicação, não números', () => {
+  it('mês sem transação no mês anterior: comparativo é null e a tela mostra a explicação, não números', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(`data,descricao,valor
@@ -2525,6 +2600,7 @@ describe('App — comparação do resumo mensal com o mês anterior', () => {
 2026-01-03,Mercado Bom Preco,-152.30`);
     app.abrirResumoImpressao();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(app['mesResumoEfetivo']()).toBe('2026-01');
     expect(app['mesAnteriorResumo']()).toBe('2025-12');
@@ -2657,7 +2733,7 @@ describe('App — comparação do resumo mensal com o mês anterior', () => {
     expect(quedas[0].categoria).toBe('Saúde');
   });
 
-  it('a tela mostra a tabela comparativa com texto do sinal (não só cor/seta) quando há mês anterior', () => {
+  it('a tela mostra a tabela comparativa com texto do sinal (não só cor/seta) quando há mês anterior', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(`data,descricao,valor
@@ -2665,6 +2741,7 @@ describe('App — comparação do resumo mensal com o mês anterior', () => {
 2026-02-05,Uber Aeroporto,-80.00`);
     app.abrirResumoImpressao();
     fixture.detectChanges();
+    await fixture.whenStable();
 
     const tabela = fixture.nativeElement.querySelector('[data-testid="tabela-comparativo-categorias"]');
     expect(tabela).toBeTruthy();
@@ -3375,5 +3452,753 @@ describe('App — painel de ajuda ("Como usar") e atalhos de teclado', () => {
       .querySelector('[data-testid="botao-ajuda"]')
       ?.querySelector('.iu-btn');
     expect(document.activeElement).toBe(botaoAjuda);
+  });
+});
+
+describe('App — dividir uma transação em 2 a 5 categorias', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [App],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  // "Mercado Bom Preco" (-152.30, CSV_EXEMPLO) dividida em Alimentação + Saúde -- uma
+  // compra de mercado com comida e farmácia.
+  function partesMercado(): ParteTransacao[] {
+    return [
+      { id: 'parte-alimentacao', categoria: 'Alimentação', valor: -100 },
+      { id: 'parte-saude', categoria: 'Saúde', valor: -52.3 },
+    ];
+  }
+
+  function transacaoMercado(app: App) {
+    return app['transacoes']().find((transacao: { descricao: string }) => transacao.descricao === 'Mercado Bom Preco')!;
+  }
+
+  it('abrirDivisao marca a transação em edição; fecharDivisao limpa', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+
+    app.abrirDivisao(alvo.id);
+    expect(app['transacaoEmDivisao']()?.id).toBe(alvo.id);
+
+    app.fecharDivisao();
+    expect(app['transacaoEmDivisao']()).toBeNull();
+  });
+
+  it('confirmarDivisao aplica as partes quando a soma fecha (em centavos) com o total', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+
+    app.abrirDivisao(alvo.id);
+    app.confirmarDivisao(alvo.id, partesMercado());
+
+    const atualizada = app['transacoes']().find((t: { id: string }) => t.id === alvo.id);
+    expect(atualizada?.partes).toEqual(partesMercado());
+    expect(app['erro']()).toBeNull();
+    expect(app['transacaoEmDivisao']()).toBeNull(); // painel fecha sozinho ao confirmar
+  });
+
+  it('confirmarDivisao recusa partes cuja soma não fecha com o total e não altera a transação', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+
+    app.confirmarDivisao(alvo.id, [
+      { id: 'x1', categoria: 'Alimentação', valor: -100 },
+      { id: 'x2', categoria: 'Saúde', valor: -50 },
+    ]);
+
+    const inalterada = app['transacoes']().find((t: { id: string }) => t.id === alvo.id);
+    expect(inalterada?.partes).toBeUndefined();
+    expect(app['erro']()).toContain('soma');
+  });
+
+  it('confirmarDivisao recusa menos de 2 partes', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+
+    app.confirmarDivisao(alvo.id, [{ id: 'x1', categoria: 'Alimentação', valor: -152.3 }]);
+
+    expect(app['transacoes']().find((t: { id: string }) => t.id === alvo.id)?.partes).toBeUndefined();
+    expect(app['erro']()).toContain('entre 2 e 5');
+  });
+
+  it('transação dividida conta cada parte na categoria certa no total por categoria', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+    app.confirmarDivisao(alvo.id, partesMercado());
+
+    const totais = new Map(app['totalPorCategoria']());
+    expect(totais.get('Alimentação')).toBeCloseTo(-100, 5);
+    expect(totais.get('Saúde')).toBeCloseTo(-52.3, 5);
+    // a categoria "congelada" da transação original não soma mais sozinha o valor inteiro
+    expect(totais.get('Alimentação')).not.toBeCloseTo(-152.3, 5);
+  });
+
+  it('transação dividida conta cada parte separadamente no resumo abaixo da tabela (recorte filtrado)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+    app.confirmarDivisao(alvo.id, partesMercado());
+
+    const resumo = new Map(app['resumoCategoriasRecorte']().map((item: { categoria: string; valor: number }) => [item.categoria, item.valor]));
+    expect(resumo.get('Alimentação')).toBeCloseTo(-100, 5);
+    expect(resumo.get('Saúde')).toBeCloseTo(-52.3, 5);
+  });
+
+  it('transação dividida conta cada parte na meta da categoria certa', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+    app.confirmarDivisao(alvo.id, partesMercado());
+    app.atualizarMeta('Saúde', '100');
+
+    const itemSaude = app['resumoCategoriasRecorte']().find((item: { categoria: string }) => item.categoria === 'Saúde');
+    expect(itemSaude?.meta).toBe(100);
+    expect(itemSaude?.percentualMeta).toBeCloseTo(52.3, 1);
+  });
+
+  it('transação dividida conta a parte no mês certo da evolução dos últimos meses', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+    app.confirmarDivisao(alvo.id, partesMercado());
+    app.atualizarCategoriaEvolucaoMeses('Saúde');
+
+    const item = app['itensEvolucaoMeses']().find((i: { mes: string }) => i.mes === '2026-01');
+    expect(item?.valor).toBeCloseTo(-52.3, 5);
+  });
+
+  it('exportarCsv exporta uma linha por parte da transação dividida, com a categoria e o valor de cada uma', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+    app.confirmarDivisao(alvo.id, partesMercado());
+
+    const gerarCsvSpy = vi.spyOn(app['exportService'], 'gerarCsv');
+    app.exportarCsv();
+
+    const linhasExportadas = gerarCsvSpy.mock.calls[0][0] as Array<{ id: string; categoria: string; valor: number }>;
+    expect(linhasExportadas.some((t) => t.categoria === 'Alimentação' && t.valor === -100)).toBe(true);
+    expect(linhasExportadas.some((t) => t.categoria === 'Saúde' && t.valor === -52.3)).toBe(true);
+    expect(linhasExportadas.find((t) => t.id === alvo.id)).toBeUndefined();
+  });
+
+  it('reverterDivisao volta a transação a uma única categoria', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+    app.confirmarDivisao(alvo.id, partesMercado());
+
+    app.reverterDivisao(alvo.id);
+
+    const revertida = app['transacoes']().find((t: { id: string }) => t.id === alvo.id);
+    expect(revertida?.partes).toBeUndefined();
+    expect(revertida?.categoria).toBe(alvo.categoria);
+  });
+
+  it('Ctrl+Z desfaz uma divisão recém-confirmada', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+    app.confirmarDivisao(alvo.id, partesMercado());
+
+    app.desfazerUltimaAcao();
+
+    const revertida = app['transacoes']().find((t: { id: string }) => t.id === alvo.id);
+    expect(revertida?.partes).toBeUndefined();
+  });
+
+  it('Ctrl+Z depois do botão "Desfazer divisão" reaplica as mesmas partes (desfazer do desfazer)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+    app.confirmarDivisao(alvo.id, partesMercado());
+    app.reverterDivisao(alvo.id);
+
+    app.desfazerUltimaAcao();
+
+    const reaplicada = app['transacoes']().find((t: { id: string }) => t.id === alvo.id);
+    expect(reaplicada?.partes).toEqual(partesMercado());
+  });
+
+  it('dividir uma transação não cria regra aprendida a partir da categoria das partes', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+    const regrasAntes = app['rulesService'].regras().length;
+
+    app.confirmarDivisao(alvo.id, partesMercado());
+
+    expect(app['rulesService'].regras().length).toBe(regrasAntes);
+  });
+
+  it('confirmarDivisao com id inexistente não faz nada', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const totalAntes = app['transacoes']().length;
+
+    app.confirmarDivisao('id-que-nao-existe', partesMercado());
+
+    expect(app['transacoes']().length).toBe(totalAntes);
+  });
+
+  it('reverterDivisao não faz nada numa transação que não está dividida', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+
+    app.reverterDivisao(alvo.id);
+
+    expect(app['transacoes']().find((t: { id: string }) => t.id === alvo.id)).toEqual(alvo);
+  });
+
+  it('a persistência salva a divisão: recarregar a página (nova instância) mantém as partes', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const alvo = transacaoMercado(app);
+    app.confirmarDivisao(alvo.id, partesMercado());
+
+    const novoFixture = TestBed.createComponent(App);
+    const novoApp = novoFixture.componentInstance;
+
+    const recarregada = novoApp['transacoes']().find((t: { id: string }) => t.id === alvo.id);
+    expect(recarregada?.partes).toEqual(partesMercado());
+  });
+});
+
+describe('App — etiquetas e nota por transação', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [App],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('adiciona uma etiqueta a uma transação', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira] = app['transacoes']();
+
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+
+    const atualizada = app['transacoes']().find((t) => t.id === primeira.id);
+    expect(atualizada?.etiquetas).toEqual(['viagem']);
+  });
+
+  it('ignora etiqueta em branco e etiqueta repetida (sem diferenciar maiúscula/minúscula)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira] = app['transacoes']();
+
+    app.adicionarEtiqueta(primeira.id, '  ');
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app.adicionarEtiqueta(primeira.id, 'VIAGEM');
+
+    const atualizada = app['transacoes']().find((t) => t.id === primeira.id);
+    expect(atualizada?.etiquetas).toEqual(['viagem']);
+  });
+
+  it('remove uma etiqueta só da transação escolhida', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira, segunda] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app.adicionarEtiqueta(segunda.id, 'viagem');
+
+    app.removerEtiquetaDaTransacao(primeira.id, 'viagem');
+
+    expect(app['transacoes']().find((t) => t.id === primeira.id)?.etiquetas).toEqual([]);
+    expect(app['transacoes']().find((t) => t.id === segunda.id)?.etiquetas).toEqual(['viagem']);
+  });
+
+  it('desfazer (Ctrl+Z) reverte adicionar etiqueta', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+
+    app.desfazerUltimaAcao();
+
+    expect(app['transacoes']().find((t) => t.id === primeira.id)?.etiquetas).toBeUndefined();
+  });
+
+  it('renomeia uma etiqueta em TODAS as transações que a usam de uma vez', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira, segunda, terceira] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app.adicionarEtiqueta(segunda.id, 'viagem');
+
+    app.renomearEtiquetaGlobal({ antiga: 'viagem', nova: 'trabalho' });
+
+    expect(app['transacoes']().find((t) => t.id === primeira.id)?.etiquetas).toEqual(['trabalho']);
+    expect(app['transacoes']().find((t) => t.id === segunda.id)?.etiquetas).toEqual(['trabalho']);
+    expect(app['transacoes']().find((t) => t.id === terceira.id)?.etiquetas ?? []).toEqual([]);
+  });
+
+  it('renomear etiqueta para um nome já usado na mesma transação funde (não duplica)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app.adicionarEtiqueta(primeira.id, 'trabalho');
+
+    app.renomearEtiquetaGlobal({ antiga: 'viagem', nova: 'trabalho' });
+
+    expect(app['transacoes']().find((t) => t.id === primeira.id)?.etiquetas).toEqual(['trabalho']);
+  });
+
+  it('remove uma etiqueta de TODAS as transações que a usam de uma vez', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira, segunda] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app.adicionarEtiqueta(segunda.id, 'viagem');
+
+    app.removerEtiquetaGlobal('viagem');
+
+    expect(app['transacoes']().find((t) => t.id === primeira.id)?.etiquetas).toEqual([]);
+    expect(app['transacoes']().find((t) => t.id === segunda.id)?.etiquetas).toEqual([]);
+  });
+
+  it('filtro por etiqueta mostra só as transações com a etiqueta marcada', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+
+    app.atualizarFiltroEtiqueta({ etiqueta: 'viagem', selecionada: true });
+
+    const filtradas = app['transacoesFiltradas']();
+    expect(filtradas.length).toBe(1);
+    expect(filtradas[0].id).toBe(primeira.id);
+  });
+
+  it('filtro por etiqueta com várias marcadas mostra a união delas', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira, segunda] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app.adicionarEtiqueta(segunda.id, 'mercado');
+
+    app.atualizarFiltroEtiqueta({ etiqueta: 'viagem', selecionada: true });
+    app.atualizarFiltroEtiqueta({ etiqueta: 'mercado', selecionada: true });
+
+    expect(app['transacoesFiltradas']().length).toBe(2);
+  });
+
+  it('"Limpar filtros" também limpa o filtro de etiqueta', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app.atualizarFiltroEtiqueta({ etiqueta: 'viagem', selecionada: true });
+
+    app.limparFiltros();
+
+    expect(app['filtroEtiquetas']().size).toBe(0);
+    expect(app['transacoesFiltradas']().length).toBe(3);
+  });
+
+  it('calcula o total e a quantidade por etiqueta (uma transação com 2 etiquetas entra nas duas somas)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira, segunda] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app.adicionarEtiqueta(primeira.id, 'reembolsável');
+    app.adicionarEtiqueta(segunda.id, 'reembolsável');
+
+    const totais = app['totalPorEtiqueta']();
+    const viagem = totais.find((t: { etiqueta: string }) => t.etiqueta === 'viagem');
+    const reembolsavel = totais.find((t: { etiqueta: string }) => t.etiqueta === 'reembolsável');
+
+    expect(viagem).toEqual({ etiqueta: 'viagem', valor: primeira.valor, quantidade: 1 });
+    expect(reembolsavel).toEqual({
+      etiqueta: 'reembolsável',
+      valor: primeira.valor + segunda.valor,
+      quantidade: 2,
+    });
+  });
+
+  it('"etiquetasConhecidas" lista as etiquetas usadas, sem repetir', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira, segunda] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app.adicionarEtiqueta(segunda.id, 'viagem');
+
+    expect(app['etiquetasConhecidas']()).toEqual(['viagem']);
+  });
+
+  it('atualiza a nota de uma transação', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira] = app['transacoes']();
+
+    app.atualizarNota(primeira.id, 'cliente X');
+
+    expect(app['transacoes']().find((t) => t.id === primeira.id)?.nota).toBe('cliente X');
+  });
+
+  it('nota em branco remove o campo (volta a undefined)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira] = app['transacoes']();
+    app.atualizarNota(primeira.id, 'cliente X');
+
+    app.atualizarNota(primeira.id, '   ');
+
+    expect(app['transacoes']().find((t) => t.id === primeira.id)?.nota).toBeUndefined();
+  });
+
+  it('desfazer (Ctrl+Z) reverte editar nota', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira] = app['transacoes']();
+    app.atualizarNota(primeira.id, 'cliente X');
+
+    app.desfazerUltimaAcao();
+
+    expect(app['transacoes']().find((t) => t.id === primeira.id)?.nota).toBeUndefined();
+  });
+
+  it('etiquetas e nota sobrevivem a persistência local (reload da página)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app.atualizarNota(primeira.id, 'cliente X');
+
+    const fixtureNova = TestBed.createComponent(App);
+    const appNova = fixtureNova.componentInstance;
+    const recarregada = appNova['transacoes']().find((t: { id: string }) => t.id === primeira.id);
+
+    expect(recarregada?.etiquetas).toEqual(['viagem']);
+    expect(recarregada?.nota).toBe('cliente X');
+  });
+
+  it('exportarCsv (via ExportService) inclui etiquetas e nota das transações filtradas', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    const exportService = TestBed.inject(ExportService);
+    app.importarCsv(CSV_EXEMPLO);
+    const [primeira] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app.atualizarNota(primeira.id, 'cliente X');
+
+    const csv = exportService.gerarCsv(app['transacoesFiltradas']());
+
+    expect(csv).toContain('viagem');
+    expect(csv).toContain('cliente X');
+  });
+});
+
+describe('App — desfazer preserva o que mudou depois da ação', () => {
+  const CSV_MAIS_DUAS = `data,descricao,valor
+2026-02-04,Farmacia Exemplo,-31.00
+2026-02-05,Cinema Exemplo,-42.00`;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [App],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  function appComExtrato(): App {
+    const app = TestBed.createComponent(App).componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    return app;
+  }
+
+  function idDaCategoria(app: App, nome: string): string {
+    return app['categorias']().find((c) => c.nome === nome)!.id;
+  }
+
+  /** Importa mais 2, desfaz e confere (na tela e no navegador): as 3 do primeiro extrato voltam a
+   * ser `antes` e as 2 importadas depois continuam como entraram. */
+  function importarMaisDuasEDesfazer(app: App, antes: Transacao[]): void {
+    app.importarCsv(CSV_MAIS_DUAS);
+    const importadasDepois = app['transacoes']().slice(3);
+    expect(importadasDepois.length).toBe(2);
+
+    app.desfazerUltimaAcao();
+
+    expect(app['transacoes']()).toEqual([...antes, ...importadasDepois]);
+    expect(TestBed.inject(PersistenceService).carregarTransacoes()).toEqual(
+      JSON.parse(JSON.stringify([...antes, ...importadasDepois])),
+    );
+  }
+
+  it('correção de categoria: importar depois e desfazer mantém as importadas', () => {
+    const app = appComExtrato();
+    const antes = app['transacoes']();
+    app.corrigirCategoria(antes[0].id, 'Lazer');
+
+    importarMaisDuasEDesfazer(app, antes);
+    expect(app['regras']()).toEqual([]);
+  });
+
+  it.each([
+    ['editar o padrão', (app: App, id: string) => app.atualizarPadraoRegra(id, 'texto que nao casa')],
+    ['editar a categoria', (app: App, id: string) => app.atualizarCategoriaRegra(id, 'Saúde')],
+    ['apagar', (app: App, id: string) => app.confirmarRemoverRegra(id)],
+  ])('regra (%s): importar depois e desfazer mantém as importadas', (_nome, agir) => {
+    const app = appComExtrato();
+    app.corrigirCategoria(app['transacoes']()[0].id, 'Lazer');
+    const antes = app['transacoes']();
+    const regrasAntes = app['regras']();
+    agir(app, regrasAntes[0].id);
+    expect(app['transacoes']()[0].categoria).not.toBe('Lazer');
+
+    importarMaisDuasEDesfazer(app, antes);
+    expect(app['regras']()).toEqual(regrasAntes);
+  });
+
+  it('regra (generalizar pela oferta): importar depois e desfazer mantém as importadas', () => {
+    const app = TestBed.createComponent(App).componentInstance;
+    app.importarCsv(`data,descricao,valor
+2026-01-05,iFood Pedido 1111,-30.00
+2026-01-06,iFood Pedido 2222,-40.00
+2026-01-07,iFood Pedido 3333,-50.00`);
+    app.corrigirCategoria(app['transacoes']()[0].id, 'Lazer');
+    const antes = app['transacoes']();
+    app['aceitarOfertaRegra']();
+    expect(app['transacoes']()[1].categoria).toBe('Lazer');
+
+    importarMaisDuasEDesfazer(app, antes);
+  });
+
+  it('renomear categoria: importar depois e desfazer mantém as importadas', () => {
+    const app = appComExtrato();
+    const antes = app['transacoes']();
+    app.renomearCategoria(idDaCategoria(app, 'Transporte'), 'Mobilidade');
+
+    importarMaisDuasEDesfazer(app, antes);
+    expect(app['categorias']().map((c) => c.nome)).toContain('Transporte');
+    expect(app['categorias']().map((c) => c.nome)).not.toContain('Mobilidade');
+  });
+
+  it('renomear categoria: a importada já com o nome novo volta ao nome antigo ao desfazer', () => {
+    const app = appComExtrato();
+    app.corrigirCategoria(app['transacoes']()[0].id, 'Transporte');
+    app.renomearCategoria(idDaCategoria(app, 'Transporte'), 'Mobilidade');
+    app.importarCsv('data,descricao,valor\n2026-02-04,Uber Trip Centro,-20.00');
+    expect(app['transacoes']()[3].categoria).toBe('Mobilidade');
+
+    app.desfazerUltimaAcao();
+
+    expect(app['transacoes']().map((t) => t.categoria)).toEqual(['Transporte', 'Alimentação', 'Salário', 'Transporte']);
+  });
+
+  it('renomear categoria: categoria criada e meta definida depois sobrevivem ao desfazer', () => {
+    const app = appComExtrato();
+    const metas = TestBed.inject(MetasService);
+    metas.definir('Transporte', 100);
+    app.renomearCategoria(idDaCategoria(app, 'Transporte'), 'Mobilidade');
+    app.criarCategoria('Viagens');
+    metas.definir('Lazer', 50);
+
+    app.desfazerUltimaAcao();
+
+    expect(app['categorias']().map((c) => c.nome)).toContain('Viagens');
+    expect(metas.metas()).toEqual({ Transporte: 100, Lazer: 50 });
+  });
+
+  it('renomear categoria: recriar o nome antigo antes de desfazer não deixa duas iguais', () => {
+    const app = appComExtrato();
+    app.renomearCategoria(idDaCategoria(app, 'Transporte'), 'Mobilidade');
+    app.criarCategoria('Transporte');
+
+    app.desfazerUltimaAcao();
+
+    expect(app['categorias']().filter((c) => c.nome === 'Transporte').length).toBe(1);
+    expect(app['categorias']().some((c) => c.nome === 'Mobilidade')).toBe(false);
+    expect(app['transacoes']()[0].categoria).toBe('Transporte');
+  });
+
+  it('arquivar categoria: importar e criar categoria depois sobrevivem ao desfazer', () => {
+    const app = appComExtrato();
+    const antes = app['transacoes']();
+    app.arquivarCategoria(idDaCategoria(app, 'Lazer'));
+    app.criarCategoria('Viagens');
+
+    importarMaisDuasEDesfazer(app, antes);
+    expect(app['categorias']().find((c) => c.nome === 'Lazer')?.arquivada).toBe(false);
+    expect(app['categorias']().map((c) => c.nome)).toContain('Viagens');
+  });
+
+  it('dividir e juntar de volta: importar depois e desfazer mantém as importadas', () => {
+    const app = appComExtrato();
+    const antes = app['transacoes']();
+    app.confirmarDivisao(antes[1].id, [
+      { id: 'parte-1', categoria: 'Alimentação', valor: -100 },
+      { id: 'parte-2', categoria: 'Saúde', valor: -52.3 },
+    ]);
+    const dividida = app['transacoes']();
+    app.reverterDivisao(antes[1].id);
+
+    importarMaisDuasEDesfazer(app, dividida);
+    app.desfazerUltimaAcao();
+    expect(app['transacoes']().length).toBe(5);
+    expect(app['transacoes']()[1].partes).toBeUndefined();
+  });
+
+  it.each([
+    ['adicionar', (app: App, id: string) => app.adicionarEtiqueta(id, 'reembolso')],
+    ['remover da transação', (app: App, id: string) => app.removerEtiquetaDaTransacao(id, 'viagem')],
+    ['renomear em todas', (app: App) => app.renomearEtiquetaGlobal({ antiga: 'viagem', nova: 'trabalho' })],
+    ['remover de todas', (app: App) => app.removerEtiquetaGlobal('viagem')],
+  ])('etiqueta (%s): importar depois e desfazer mantém as importadas', (_nome, agir) => {
+    const app = appComExtrato();
+    app.adicionarEtiqueta(app['transacoes']()[0].id, 'viagem');
+    app.adicionarEtiqueta(app['transacoes']()[1].id, 'viagem');
+    const antes = app['transacoes']();
+    agir(app, antes[0].id);
+    expect(app['transacoes']()[0].etiquetas).not.toEqual(['viagem']);
+
+    importarMaisDuasEDesfazer(app, antes);
+  });
+
+  it('nota: importar depois e desfazer mantém as importadas', () => {
+    const app = appComExtrato();
+    const antes = app['transacoes']();
+    app.atualizarNota(antes[0].id, 'nota de teste');
+
+    importarMaisDuasEDesfazer(app, antes);
+  });
+
+  it('desfazer duas ações na mesma transação volta uma de cada vez, com importação no meio', () => {
+    const app = appComExtrato();
+    const antes = app['transacoes']();
+    app.adicionarEtiqueta(antes[0].id, 'viagem');
+    app.importarCsv(CSV_MAIS_DUAS);
+    app.adicionarEtiqueta(antes[0].id, 'reembolso');
+
+    app.desfazerUltimaAcao();
+    expect(app['transacoes']()[0].etiquetas).toEqual(['viagem']);
+    app.desfazerUltimaAcao();
+
+    expect(app['transacoes']()[0]).toEqual(antes[0]);
+    expect(app['transacoes']().length).toBe(5);
+  });
+
+  it('desfazer não traz de volta uma transação que já não existe', () => {
+    const app = appComExtrato();
+    const [primeira, ...restantes] = app['transacoes']();
+    app.adicionarEtiqueta(primeira.id, 'viagem');
+    app['transacoes'].set(restantes);
+
+    app.desfazerUltimaAcao();
+
+    expect(app['transacoes']()).toEqual(restantes);
+  });
+
+  it('depois de "Apagar tudo", Ctrl+Z não traz dados antigos de volta', () => {
+    const app = appComExtrato();
+    app.adicionarEtiqueta(app['transacoes']()[0].id, 'viagem');
+    app.corrigirCategoria(app['transacoes']()[0].id, 'Lazer');
+
+    app.apagarTudo();
+    expect(app['podeDesfazer']()).toBe(false);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+
+    expect(app['transacoes']()).toEqual([]);
+    expect(app['regras']()).toEqual([]);
+    expect(TestBed.inject(PersistenceService).carregarTransacoes()).toEqual([]);
+  });
+
+  it.each(['substituir', 'juntar'] as const)('depois de restaurar uma cópia (%s), Ctrl+Z não muda nada', (modo) => {
+    const app = appComExtrato();
+    app.corrigirCategoria(app['transacoes']()[0].id, 'Lazer');
+    const daCopia: Transacao[] = [
+      { id: 'copia-1', data: '2026-03-01', descricao: 'Livraria Exemplo', valor: -20, categoria: 'Lazer', categoriaCorrigida: false },
+    ];
+    const plano: PlanoRestauracao = {
+      modo,
+      pularParecidas: false,
+      transacoes: modo === 'juntar' ? [...app['transacoes'](), ...daCopia] : daCopia,
+      regras: [{ id: 'regra-copia', padrao: 'Livraria', categoria: 'Lazer' }],
+      categorias: app['categorias'](),
+      metas: {},
+      preferencias: null,
+      orcamentoMensal: null,
+      recorrentesDispensadas: null,
+      resumo: {
+        totalTransacoesArquivo: 1,
+        transacoesNovas: 1,
+        transacoesJaExistiam: 0,
+        transacoesParecidas: 0,
+        totalRegrasArquivo: 1,
+        regrasNovas: 1,
+        regrasJaExistiam: 0,
+        totalCategoriasArquivo: 0,
+        categoriasNovas: 0,
+        categoriasJaExistiam: 0,
+        totalMetasArquivo: 0,
+        metasNovas: 0,
+        metasJaExistiam: 0,
+        orcamento: null,
+        categoriasRenomeadas: [],
+      },
+    };
+
+    app.restaurarBackup(plano);
+    expect(app['podeDesfazer']()).toBe(false);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }));
+
+    expect(app['transacoes']()).toEqual(plano.transacoes);
+    expect(app['regras']()).toEqual(plano.regras);
   });
 });

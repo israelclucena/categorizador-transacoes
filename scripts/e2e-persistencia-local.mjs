@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { portaCompartilhada, subindoServidorProprio, matarServidorProprio } from './e2e-shared-server.mjs';
+import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, abrirRecolhido } from './e2e-shared-server.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -168,6 +168,7 @@ async function main() {
     );
 
     // --- Apaga tudo e confirma ---
+    await abrirRecolhido(page, 'painel-backup-dados');
     await page.locator('[data-testid="botao-apagar-tudo"]').click();
     await page.locator('[data-testid="botao-confirmar-apagar-tudo"]').click();
     await page.waitForSelector('[data-testid="estado-vazio"]');

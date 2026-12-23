@@ -1,13 +1,25 @@
-/* You can add global styles to this file, and also import other style files */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
-/* Alvo de toque >=44px (nng-c15, ux-review): os botoes "sm" do painel de
-   regras (setas subir/descer, remover) vem do ng-m3 a 32px
-   de altura real (md-outlined-button.iu-btn--sm). A var CSS que o
-   componente consome so pode ser sobrescrita a partir de um stylesheet
-   global (sem o escopo _ngcontent do Angular) -- por isso vive aqui, e
-   nao em app.css. */
+body {
+  margin: 0;
+}
+
+/* O fundo que aparece ao puxar a página e a barra de rolagem seguem o tema do app. */
+html:has(.tema-escuro) {
+  background: #0f1012;
+  color-scheme: dark;
+}
+
+/* Alvo de toque >=44px para remover uma regra: o botão "sm" do ng-m3 tem 32px, e a variável que
+   ele consome só pode ser sobrescrita de fora do escopo do componente. */
 .regra-acoes md-outlined-button.iu-btn--sm {
   --md-outlined-button-container-height: 44px !important;
+  --md-outlined-button-leading-space: 14px !important;
+  --md-outlined-button-trailing-space: 14px !important;
 }
 
 /* Regras de app.css usadas tanto no app-root quanto nos componentes extraídos do resumo
@@ -40,18 +52,167 @@ summary:focus-visible {
   border-radius: var(--md-sys-shape-corner-small);
 }
 
+/* Cartões de destaque do ng-m3 com o mesmo respiro dos demais. */
+.painel-resumo .iu-card {
+  justify-content: center;
+}
+
+.painel-resumo .iu-card__body {
+  padding: 1.1rem 1.25rem;
+}
+
+/* Superfície branca que agrupa um assunto da tela. */
+.cartao {
+  padding: 1.25rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+.titulo-cartao {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+}
+
+.legenda-cartao {
+  margin: 0.2rem 0 1rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+summary {
+  cursor: pointer;
+}
+
+/* Bloco que se abre e fecha: a linha inteira é o alvo do clique. */
+.recolhivel > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  list-style: none;
+}
+
+.recolhivel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.recolhivel > summary::after {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.25rem 0.25rem 0 auto;
+  border: solid var(--md-sys-color-on-surface-variant);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.recolhivel[open] > summary::after {
+  margin-top: 0.25rem;
+  transform: rotate(-135deg);
+}
+
+.recolhivel.cartao {
+  padding-block: 0.5rem;
+}
+
+.recolhivel[open].cartao {
+  padding-bottom: 1.25rem;
+}
+
+.ver-tabela {
+  margin-top: 0.9rem;
+}
+
+.ver-tabela > summary {
+  width: fit-content;
+  padding: 0.3rem 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--md-sys-color-primary);
+}
+
+.link-exemplo {
+  color: var(--md-sys-color-primary);
+  text-underline-offset: 0.2em;
+  font-size: 0.875rem;
+}
+
+/* Escolha de arquivo com a cara de um botão ng-m3 (o input cobre o rótulo inteiro). */
+.botao-arquivo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 1.5rem;
+  border-radius: 20px;
+  border: 1px solid var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+}
+
+.botao-arquivo.contornado {
+  border-color: var(--md-sys-color-outline);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+}
+
+.botao-arquivo input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.botao-arquivo:hover {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+
+.botao-arquivo:has(input:focus-visible) {
+  box-shadow:
+    0 0 0 2px var(--md-sys-color-surface),
+    0 0 0 4px var(--md-sys-color-on-surface);
+}
+
 iu-select {
   min-width: 10rem;
+  text-align: left;
+  --md-outlined-field-top-space: 8px;
+  --md-outlined-field-bottom-space: 8px;
+}
+
+body iu-select md-outlined-select {
+  width: 100%;
+  min-width: 0;
 }
 
 .input-padrao {
   width: 100%;
-  min-width: 140px;
+  min-width: 0;
+  min-height: 40px;
   border-radius: var(--md-sys-shape-corner-small);
   border: 1px solid var(--md-sys-color-outline);
-  padding: 0.3rem 0.5rem;
-  background: var(--md-sys-color-surface);
+  padding: 0.4rem 0.7rem;
+  background: var(--md-sys-color-surface-container-lowest);
   color: var(--md-sys-color-on-surface);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.input-padrao::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 1;
 }
 
 table {
@@ -63,28 +224,59 @@ th,
 td {
   text-align: left;
   padding: 0.6rem 0.75rem;
-  border-bottom: 1px solid var(--md-sys-color-outline);
-  font-size: 0.9rem;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  font-size: 0.875rem;
 }
 
 th {
-  background: var(--md-sys-color-surface-container);
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Dentro de um cartão, a primeira e a última coluna encostam na margem do resto do conteúdo. */
+.cartao table:not(.tabela-transacoes) :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.cartao table:not(.tabela-transacoes) :is(th, td):last-child {
+  padding-right: 0;
+}
+
+/* Número alinha pela direita, um embaixo do outro. */
+th.numero,
+td.numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+td.numero {
+  font-weight: 500;
+}
+
+/* Saída é o normal de um extrato e fica na cor do texto; só a entrada ganha cor. */
+td.numero.entrada {
+  color: var(--md-sys-color-sucesso);
 }
 
 /* Barra horizontal rotulada (categoria + trilha + valor), usada no gráfico de "Por categoria"
    (app-painel-resumo) e no resumo por categoria do recorte (app-resumo-mes-categoria). */
 .barra-linha {
   display: grid;
-  grid-template-columns: 6rem 1fr auto;
+  grid-template-columns: 6.5rem minmax(3rem, 1fr) 11rem;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.85rem;
+  gap: 0.75rem;
+  font-size: 0.875rem;
 }
 
 .barra-rotulo {
-  text-align: right;
-  color: var(--md-sys-color-on-surface-variant);
+  color: var(--md-sys-color-on-surface);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -93,9 +285,9 @@ th {
 .barra-trilha {
   position: relative;
   display: block;
-  height: 20px;
+  height: 12px;
   background: var(--md-sys-color-surface-container);
-  border-radius: 4px;
+  border-radius: 3px;
   overflow: hidden;
 }
 
@@ -105,12 +297,13 @@ th {
   display: block;
   height: 100%;
   width: 0%;
-  background: var(--md-sys-color-primary);
-  border-radius: 0 4px 4px 0;
+  background: var(--md-sys-color-sucesso);
+  border-radius: 3px;
 }
 
+/* Mesma leitura da tabela: saída na cor principal, entrada em verde (o sinal está no valor). */
 .barra-fill.negativo {
-  background: var(--md-sys-color-error);
+  background: var(--md-sys-color-primary);
 }
 
 .barra-valor {
@@ -125,27 +318,16 @@ th {
   color: var(--md-sys-color-on-surface-variant);
 }
 
-@media (max-width: 420px) {
-  .barra-linha {
-    grid-template-columns: 1fr;
-    gap: 0.15rem;
-  }
-
-  .barra-rotulo {
-    text-align: left;
-  }
-
-  .barra-valor {
-    text-align: left;
-  }
-}
-
 @media (max-width: 480px) {
-  .painel-tabela,
-  .tabela-regras,
-  .tabela-categorias,
-  .tabela-resumo-mes-categoria {
-    font-size: 0.8rem;
+  .barra-linha {
+    grid-template-columns: 1fr auto;
+    gap: 0.3rem 0.75rem;
+  }
+
+  .barra-trilha {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    height: 8px;
   }
 }
 
@@ -181,7 +363,8 @@ th {
   }
 
   .tabela-responsiva tr {
-    padding: 0.5rem 0;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
   }
 
   .tabela-responsiva tr:last-child {
@@ -194,18 +377,19 @@ th {
     justify-content: space-between;
     gap: 0.75rem;
     border-bottom: none;
-    padding: 0.3rem 0.75rem;
+    padding: 0.3rem 0;
+    text-align: right;
   }
 
   .tabela-responsiva td::before {
     content: attr(data-label);
-    font-weight: 600;
+    font-weight: 400;
     color: var(--md-sys-color-on-surface-variant);
     flex-shrink: 0;
   }
 
-  .regra-acoes,
-  .categoria-acoes {
+  .tabela-responsiva .regra-acoes,
+  .tabela-responsiva .categoria-acoes {
     justify-content: flex-end;
   }
 
@@ -216,16 +400,223 @@ th {
     display: none;
   }
 
-  /* Célula de categoria: rótulo + select empilhados (o select tem
-     min-width:10rem fixo no desktop e nao cabe ao lado do rotulo). */
-  .tabela-transacoes td[data-label='Categoria'] {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.25rem;
+  /* Categoria: nome, situação e ação cabem numa linha só. */
+  .tabela-categorias tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.5rem;
+    border: none;
+    padding: 0.25rem 0;
   }
 
-  .tabela-transacoes iu-select {
-    width: 100%;
+  .tabela-categorias td {
+    padding: 0;
+  }
+
+  .tabela-categorias td::before {
+    display: none;
+  }
+}
+
+/* Tabela de transações: a mesma lista em duas formas. Com espaço, linhas com cabeçalho fixo; sem
+   espaço, cada transação vira um bloco com descrição e valor na primeira linha. */
+.celula-categoria iu-select {
+  width: 10.5rem;
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container);
+  /* O nome do campo continua lá para o leitor de tela; na tela, a coluna já diz "Categoria". */
+  --md-outlined-select-text-field-label-text-color: transparent;
+  --md-outlined-select-text-field-hover-label-text-color: transparent;
+  --md-outlined-select-text-field-focus-label-text-color: transparent;
+  --md-outlined-select-text-field-outline-color: transparent;
+  --md-outlined-select-text-field-container-shape: 8px;
+}
+
+.celula-categoria {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tabela-transacoes .descricao {
+  min-width: 12rem;
+  font-weight: 500;
+}
+
+.tabela-transacoes .data {
+  color: var(--md-sys-color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (min-width: 1100px) {
+  .painel-tabela {
+    max-height: 36rem;
+    overflow: auto;
+  }
+
+  .tabela-transacoes thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--md-sys-color-surface-container);
+  }
+
+  .tabela-transacoes td {
+    padding-block: 0.4rem;
+  }
+
+  .tabela-transacoes tbody tr:hover {
+    background: var(--md-sys-color-surface);
+  }
+
+  /* Campos livres parecem texto até a pessoa passar por eles; o recuo alinha com o cabeçalho. */
+  .tabela-transacoes .coluna-etiquetas input,
+  .tabela-transacoes .coluna-nota input {
+    width: 7.5rem;
+    min-height: 36px;
+    margin-left: -0.7rem;
+    padding: 0.4rem 0.7rem;
+    font-size: 0.875rem;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .tabela-transacoes .coluna-etiquetas input:is(:hover, :focus),
+  .tabela-transacoes .coluna-nota input:is(:hover, :focus) {
+    border-color: var(--md-sys-color-outline);
+  }
+}
+
+@media (max-width: 1099.98px) {
+  .tabela-transacoes,
+  .tabela-transacoes tbody {
+    display: block;
+  }
+
+  .tabela-transacoes thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .tabela-transacoes tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.2rem 0.75rem;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  }
+
+  .tabela-transacoes tr:last-child {
+    border-bottom: none;
+  }
+
+  .tabela-transacoes td {
+    padding: 0;
+    border: none;
     min-width: 0;
+  }
+
+  .tabela-transacoes .descricao {
+    grid-area: 1 / 1;
+    min-width: 0;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .tabela-transacoes .numero {
+    grid-area: 1 / 2;
+    align-self: start;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .tabela-transacoes .data {
+    grid-area: 2 / 1 / auto / -1;
+    font-size: 0.8rem;
+  }
+
+  .coluna-categoria,
+  .coluna-etiquetas,
+  .coluna-nota,
+  .transacao-acoes {
+    margin-top: 0.4rem;
+  }
+
+  .celula-categoria iu-select {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 16rem;
+    min-width: 0;
+  }
+
+  .transacao-acoes {
+    text-align: right;
+  }
+
+  .linha-divisao td {
+    grid-column: 1 / -1;
+  }
+
+  .tabela-transacoes .coluna-etiquetas input,
+  .tabela-transacoes .coluna-nota input {
+    min-height: 40px;
+    border-color: var(--md-sys-color-outline-variant);
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1099.98px) {
+  .tabela-transacoes tr:not(.linha-divisao) {
+    grid-template-columns: minmax(0, 1fr) 9.5rem 9.5rem auto;
+  }
+
+  .tabela-transacoes .descricao {
+    grid-column: 1 / 4;
+  }
+
+  .tabela-transacoes .numero {
+    grid-column: 4;
+  }
+
+  .coluna-categoria {
+    grid-area: 3 / 1;
+  }
+
+  .coluna-etiquetas {
+    grid-area: 3 / 2;
+  }
+
+  .coluna-nota {
+    grid-area: 3 / 3;
+  }
+
+  .transacao-acoes {
+    grid-area: 3 / 4;
+  }
+}
+
+@media (max-width: 699.98px) {
+  .coluna-etiquetas {
+    align-self: end;
+  }
+
+  /* Com o selo "editada" ao lado, o nome da categoria não caberia. */
+  .celula-categoria {
+    flex-wrap: wrap;
+  }
+
+  .celula-categoria iu-select {
+    flex-basis: 8.5rem;
+  }
+
+  .coluna-nota {
+    width: 7rem;
+    align-self: end;
+    justify-self: end;
   }
 }

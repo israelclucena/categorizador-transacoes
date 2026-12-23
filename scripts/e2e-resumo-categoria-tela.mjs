@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { portaCompartilhada, subindoServidorProprio, matarServidorProprio } from './e2e-shared-server.mjs';
+import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, abrirRecolhido } from './e2e-shared-server.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -127,6 +127,7 @@ async function main() {
     await page.click('[data-testid="botao-confirmar-importacao"]');
     await page.waitForSelector('.painel-tabela table');
 
+    await abrirRecolhido(page, 'tabela-recorte');
     await page.waitForSelector('[data-testid="tabela-resumo-mes-categoria"]');
     assert(
       'o resumo por categoria aparece abaixo da tabela de transações, depois de importar',
@@ -154,7 +155,7 @@ async function main() {
     const altTextoInicial = (await barras.getAttribute('aria-label')) ?? '';
     assert(
       'o texto alternativo das barras cita a categoria e o valor com sinal (não depende só da cor)',
-      /Transporte: -\d/.test(altTextoInicial),
+      /Transporte: -R\$\s\d/.test(altTextoInicial),
       `aria-label="${altTextoInicial}"`,
     );
     const primeiraBarraFill = page.locator('[data-testid^="barra-resumo-mes-categoria-"] .barra-fill').first();
@@ -292,6 +293,7 @@ async function main() {
     await pageMobile.setInputFiles('[data-testid="input-csv"]', amostraCsv);
     await pageMobile.waitForSelector('[data-testid="painel-conferencia"]');
     await pageMobile.click('[data-testid="botao-confirmar-importacao"]');
+    await abrirRecolhido(pageMobile, 'tabela-recorte');
     await pageMobile.waitForSelector('[data-testid="tabela-resumo-mes-categoria"]');
 
     const semOverflow360 = await pageMobile.evaluate(

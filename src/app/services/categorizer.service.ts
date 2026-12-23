@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Categoria } from '../models/transaction';
+import { CategoriesService } from './categories.service';
 
 const REGRAS: Array<{ categoria: Categoria; palavras: string[] }> = [
   { categoria: 'Transporte', palavras: ['uber', '99app', 'posto', 'combustivel', 'combustível', 'metro', 'metrô', 'onibus', 'ônibus'] },
@@ -12,13 +13,16 @@ const REGRAS: Array<{ categoria: Categoria; palavras: string[] }> = [
 
 @Injectable({ providedIn: 'root' })
 export class CategorizerService {
+  private readonly categoriesService = inject(CategoriesService);
+
+  /** Categoria padrão que combina com a descrição, com o nome que ela tiver hoje. */
   sugerir(descricao: string): Categoria {
     const texto = descricao.toLowerCase();
     for (const regra of REGRAS) {
       if (regra.palavras.some((palavra) => texto.includes(palavra))) {
-        return regra.categoria;
+        return this.categoriesService.nomeDaPadrao(regra.categoria);
       }
     }
-    return 'Outros';
+    return this.categoriesService.nomeDaPadrao('Outros');
   }
 }

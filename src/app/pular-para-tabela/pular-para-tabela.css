@@ -1,7 +1,7 @@
 /* Skip link clássico: fora da tela até receber foco, aí aparece por cima de tudo no
    canto superior esquerdo. z-index alto o bastante pra ficar acima do cabeçalho. */
 :host {
-  display: block;
+  display: contents;
 }
 
 .link-pular-tabela {

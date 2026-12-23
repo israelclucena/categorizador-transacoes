@@ -117,17 +117,17 @@ async function checarApareceESome(page, rotuloTema) {
     const estilo = getComputedStyle(folha);
     return { fundo: estilo.backgroundColor, texto: estilo.color };
   });
-  // --md-sys-color-surface/on-surface forçados pro par claro (#fdf8ff / #1b1b1f) no
+  // --md-sys-color-surface/on-surface forçados pro par claro (#ffffff / #18181b) no
   // :host sob @media print, mesmo com .tema-escuro aplicado -- texto escuro sobre
   // fundo branco também no papel/PDF gerado em tema escuro.
   assert(
-    `[tema ${rotuloTema}] fundo impresso é claro (#fdf8ff) mesmo com tema escuro ativo`,
-    cores.fundo === 'rgb(253, 248, 255)',
+    `[tema ${rotuloTema}] fundo impresso é claro (#ffffff) mesmo com tema escuro ativo`,
+    cores.fundo === 'rgb(255, 255, 255)',
     `fundo=${cores.fundo}`,
   );
   assert(
-    `[tema ${rotuloTema}] texto impresso é escuro (#1b1b1f) mesmo com tema escuro ativo`,
-    cores.texto === 'rgb(27, 27, 31)',
+    `[tema ${rotuloTema}] texto impresso é escuro (#18181b) mesmo com tema escuro ativo`,
+    cores.texto === 'rgb(24, 24, 27)',
     `texto=${cores.texto}`,
   );
 

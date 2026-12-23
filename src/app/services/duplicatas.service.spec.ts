@@ -90,4 +90,41 @@ describe('DuplicatasService', () => {
     const novasCsv: LinhaCsv[] = [{ data: '2026-11-20', descricao: 'Farmacia Remedio', valor: -40 }];
     expect(service.detectarRepetidas(existentes, novasCsv)).toEqual([true]);
   });
+
+  it('sem identificador, compara por quantidade: 1 na lista e 2 no arquivo deixa entrar a segunda', () => {
+    const padaria = { data: '2026-11-05', descricao: 'Padaria Pao', valor: -12 };
+    expect(service.detectarRepetidas([transacao(padaria)], [padaria, padaria])).toEqual([true, false]);
+    expect(service.detectarRepetidas([transacao(padaria), transacao(padaria)], [padaria, padaria])).toEqual([true, true]);
+  });
+
+  it('mesma compra com identificadores diferentes dos dois lados não é repetição', () => {
+    const padaria = { data: '2026-11-05', descricao: 'Padaria Pao', valor: -12 };
+    const existentes = [transacao({ ...padaria, identificador: 'FIT-1' })];
+    expect(service.detectarRepetidas(existentes, [{ ...padaria, identificador: 'FIT-2' }])).toEqual([false]);
+  });
+
+  it.each([
+    ['data', { data: '2026-12-05', valor: -12 }],
+    ['valor', { data: '2026-11-05', valor: -15 }],
+  ])('identificador igual com %s diferente não é repetição', (_campo, mudanca) => {
+    const existentes = [transacao({ data: '2026-11-05', descricao: 'Padaria Pao', valor: -12, identificador: 'FIT-1' })];
+    const nova = { descricao: 'Padaria Pao', identificador: 'FIT-1', ...mudanca };
+    expect(service.detectarRepetidas(existentes, [nova])).toEqual([false]);
+  });
+
+  it('identificador criado pelo próprio app não conta como identificador do banco', () => {
+    const padaria = { data: '2026-11-05', descricao: 'Padaria Pao', valor: -12 };
+    const existentes = [transacao({ ...padaria, identificador: '1767600000000-0-abc123' })];
+    expect(service.detectarRepetidas(existentes, [{ ...padaria, identificador: 'FIT-1' }])).toEqual([true]);
+  });
+
+  it('sem certeza, a linha é marcada como parecida; compra que o arquivo mostra ao lado da outra, não', () => {
+    const padaria = { data: '2026-11-05', descricao: 'Padaria Pao', valor: -12 };
+    const existentes = [transacao({ ...padaria, identificador: 'FIT-1' })];
+    const comId = (identificador: string, valor = -12) => ({ ...padaria, valor, identificador });
+    expect(service.classificar(existentes, [comId('FIT-2')])).toEqual(['parecida']);
+    expect(service.classificar(existentes, [comId('FIT-1', -15)])).toEqual(['parecida']);
+    expect(service.classificar(existentes, [comId('FIT-1'), comId('FIT-2')])).toEqual(['repetida', 'nova']);
+    expect(service.classificar(existentes, [{ ...comId('FIT-1'), data: '2026-12-05' }])).toEqual(['nova']);
+  });
 });

@@ -1,4 +1,5 @@
 import { CsvParserService } from './csv-parser.service';
+import { ExportService } from './export.service';
 
 // Conteúdo idêntico aos arquivos em fixtures/extratos/ (fonte sintética versionada, usada
 // também pelo e2e e pelo eval do card) -- embutido aqui porque este projeto não tem
@@ -228,5 +229,54 @@ describe('CsvParserService — fixtures de formatos comuns de extrato', () => {
 
     const faltaDebito = service.diagnosticarColunasFaltando('data,descricao,credito\n2026-01-01,Teste,10.00');
     expect(faltaDebito.some((item) => item.startsWith('débito'))).toBe(true);
+  });
+});
+
+describe('CsvParserService — arquivos exportados pelo próprio app', () => {
+  const service = new CsvParserService();
+  const exportador = new ExportService();
+
+  it.each([
+    '=1+1',
+    '+351',
+    '-desconto',
+    '@loja',
+    '\tTab',
+    '\rCR',
+    "'=já tinha apóstrofo",
+    "'texto comum",
+    'Loja; filial "2"',
+    '=SOMA(1;2)',
+    'duas\r\nlinhas',
+    '',
+  ])('descrição %j volta igual', (descricao) => {
+    const csv = exportador.gerarCsv([
+      { id: 't1', data: '2026-01-05', descricao, valor: -1234.56, categoria: 'Outros', categoriaCorrigida: false },
+      { id: 't2', data: '2026-01-06', descricao: 'Outra', valor: 10, categoria: 'Outros', categoriaCorrigida: false },
+    ]);
+    expect(service.parse(csv)).toEqual([
+      { data: '2026-01-05', descricao, valor: -1234.56, identificadorOriginal: 't1' },
+      { data: '2026-01-06', descricao: 'Outra', valor: 10, identificadorOriginal: 't2' },
+    ]);
+  });
+
+  it('arquivo exportado por uma versão anterior (ponto decimal, sem identificador) importa como antes', () => {
+    const antigo =
+      '\uFEFFdata;descricao;valor;categoria;etiquetas;nota\r\n2026-01-05;=1+1;-1234.50;Outros;;\r\n' +
+      "2026-01-06;'=2;80.25;Saúde;viagem,casa;nota";
+    expect(service.parse(antigo)).toEqual([
+      { data: '2026-01-05', descricao: '=1+1', valor: -1234.5 },
+      { data: '2026-01-06', descricao: "'=2", valor: 80.25 },
+    ]);
+  });
+
+  it('linha com o identificador apagado na planilha ainda é importada', () => {
+    const csv = exportador.gerarCsv([]) + '\r\n05/01/2026;Mercado;-1.234,50;Outros;;;';
+    expect(service.parse(csv)).toEqual([{ data: '2026-01-05', descricao: 'Mercado', valor: -1234.5 }]);
+  });
+
+  it('extrato de banco com coluna "Identificador" não é confundido com arquivo do app', () => {
+    const banco = "Data,Valor,Identificador,Descrição\n05/01/2026,-10.00,abc,'=1";
+    expect(service.parse(banco)).toEqual([{ data: '2026-01-05', descricao: "'=1", valor: -10 }]);
   });
 });

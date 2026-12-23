@@ -108,12 +108,12 @@ def check_componente_proprio() -> None:
 
 
 def check_integracao_painel() -> None:
-    path = PROJECT / "src/app/painel-resumo/painel-resumo.html"
+    path = PROJECT / "src/app/painel-analises/painel-analises.html"
     if not path.exists():
-        record("painel-resumo integra <app-recorrentes>", False, "arquivo ausente")
+        record("painel-analises integra <app-recorrentes>", False, "arquivo ausente")
         return
     texto = path.read_text(encoding="utf-8")
-    record("painel-resumo integra <app-recorrentes>", "<app-recorrentes" in texto, "")
+    record("painel-analises integra <app-recorrentes>", "<app-recorrentes" in texto, "")
 
 
 def check_sem_dados_reais() -> None:

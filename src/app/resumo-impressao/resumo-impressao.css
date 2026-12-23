@@ -2,24 +2,6 @@
   display: block;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  text-align: left;
-  padding: 0.6rem 0.75rem;
-  border-bottom: 1px solid var(--md-sys-color-outline);
-  font-size: 0.9rem;
-}
-
-th {
-  background: var(--md-sys-color-surface-container);
-  font-weight: 600;
-}
-
 /* Resumo mensal para impressão: tela separada dentro do
    mesmo componente (sem Router — o build é um site estático de página
    só, ver README) com folha de estilo própria pra imprimir uma única
@@ -37,9 +19,9 @@ th {
   max-width: 48rem;
   margin: 0 auto;
   padding: 1.5rem;
-  border: 1px solid var(--md-sys-color-outline);
+  border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-corner-medium);
-  background: var(--md-sys-color-surface);
+  background: var(--md-sys-color-surface-container-lowest);
 }
 
 .folha-resumo-cabecalho {
@@ -70,16 +52,14 @@ th {
 
 .folha-resumo-total-rotulo {
   font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .folha-resumo-total-numero {
   font-size: 2rem;
   font-weight: 700;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  color: var(--md-sys-color-primary);
 }
 
 .folha-resumo-total-numero.negativo {
@@ -88,12 +68,14 @@ th {
 
 .folha-resumo-categorias,
 .folha-resumo-maiores-gastos,
+.folha-resumo-comparativo,
 .folha-resumo-metas {
   margin-bottom: 1.5rem;
 }
 
 .folha-resumo-categorias h2,
 .folha-resumo-maiores-gastos h2,
+.folha-resumo-comparativo h2,
 .folha-resumo-metas h2 {
   font-size: 1rem;
   margin: 0 0 0.5rem;
@@ -103,21 +85,69 @@ th {
   margin-bottom: 0.75rem;
 }
 
-.folha-resumo-metas .meta-linha {
-  grid-template-columns: 6rem 8rem 1fr;
+.folha-resumo-orcamento {
+  margin-bottom: 1.5rem;
 }
 
-.folha-resumo-categorias table td.negativo,
-.folha-resumo-maiores-gastos table td.negativo,
-.folha-resumo-comparativo table td.negativo {
+.folha-resumo-categorias .barras-resumo-mes-categoria {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.meta-linha {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(4rem, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+  font-size: 0.875rem;
+}
+
+.meta-trilha {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--md-sys-color-surface-container-high);
+  overflow: hidden;
+}
+
+.meta-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--md-sys-color-primary);
+}
+
+.meta-fill.perto {
+  background: var(--md-sys-color-tertiary);
+}
+
+.meta-fill.acima {
+  background: var(--md-sys-color-error);
+}
+
+.meta-estado.perto {
+  color: var(--md-sys-color-tertiary);
+}
+
+.meta-estado.acima {
   color: var(--md-sys-color-error);
-  font-variant-numeric: tabular-nums;
+}
+
+/* Sem moldura em volta, a tabela encosta na margem da folha. */
+.folha-resumo-categorias :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.folha-resumo-categorias :is(th, td):last-child {
+  padding-right: 0;
 }
 
 .tabela-resumo-impressao-wrapper {
   overflow-x: auto;
   border-radius: var(--md-sys-shape-corner-medium);
-  border: 1px solid var(--md-sys-color-outline);
+  border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .comparativo-destaques {
@@ -160,6 +190,8 @@ th {
 }
 
 .folha-resumo-vazio {
+  margin: 0;
+  font-size: 0.875rem;
   color: var(--md-sys-color-on-surface-variant);
 }
 
@@ -175,6 +207,24 @@ th {
    páginas com o tamanho de tabela padrão do app — achado rodando o
    resumo com categorias extras antes de fechar o card, não só com o CSV
    de exemplo. */
+@media (max-width: 640px) {
+  .folha-resumo {
+    padding: 1.25rem;
+  }
+
+  .tabela-resumo-impressao-wrapper {
+    border: none;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .meta-linha {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+  }
+}
+
 @media print {
   /* Força os tokens claros mesmo com o tema escuro ativo no app: a maioria
      dos navegadores não imprime cor de fundo por padrão (precisa do
@@ -185,11 +235,13 @@ th {
   :host {
     --md-sys-color-primary: #3a5ba0;
     --md-sys-color-on-primary: #ffffff;
-    --md-sys-color-surface: #fdf8ff;
-    --md-sys-color-surface-container: #f1ecf4;
-    --md-sys-color-on-surface: #1b1b1f;
+    --md-sys-color-surface: #ffffff;
+    --md-sys-color-surface-container-lowest: #ffffff;
+    --md-sys-color-surface-container: #f4f4f5;
+    --md-sys-color-on-surface: #18181b;
     --md-sys-color-on-surface-variant: #46464f;
-    --md-sys-color-outline: #c9c5d0;
+    --md-sys-color-outline: #8a8a94;
+    --md-sys-color-outline-variant: #d4d4d8;
     --md-sys-color-error: #ba1a1a;
     --md-sys-color-on-error: #ffffff;
     --md-sys-color-sucesso: #146c2e;
@@ -228,12 +280,14 @@ th {
 
   .folha-resumo-categorias,
   .folha-resumo-maiores-gastos,
+  .folha-resumo-comparativo,
   .folha-resumo-metas {
     margin-bottom: 0.85rem;
   }
 
   .folha-resumo-categorias h2,
   .folha-resumo-maiores-gastos h2,
+  .folha-resumo-comparativo h2,
   .folha-resumo-metas h2 {
     font-size: 0.85rem;
     margin-bottom: 0.25rem;

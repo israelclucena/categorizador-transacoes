@@ -49,11 +49,12 @@ def check_parser_api() -> None:
         record("CsvParserService expõe detecção automática de formato", False, "arquivo ausente")
         return
     texto = path.read_text(encoding="utf-8")
+    valores = (ROOT / "src/app/services/csv-valores.ts").read_text(encoding="utf-8")
     checks = {
         "detectarFormato (separador + colunas)": "detectarFormato" in texto,
         "separador , ou ;": "';'" in texto and "','" in texto,
-        "normaliza data dd/mm/aaaa -> ISO": "normalizarData" in texto and "\\/" in texto,
-        "normaliza valor com vírgula decimal": "normalizarNumero" in texto and "replace(',', '.')" in texto,
+        "normaliza data dd/mm/aaaa -> ISO": "lerData" in texto and "DATA_DIA_PRIMEIRO" in valores,
+        "normaliza valor com vírgula decimal": "lerValor" in texto and "replace(',', '.')" in valores,
         "suporta débito/crédito separados": "'debito'" in texto and "'credito'" in texto,
     }
     record("CsvParserService expõe detecção automática de formato", all(checks.values()), str(checks))

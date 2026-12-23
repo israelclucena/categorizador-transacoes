@@ -1,44 +1,35 @@
-import { DecimalPipe } from '@angular/common';
-import { Component, input, output } from '@angular/core';
-import { ButtonComponent, CardComponent } from 'ng-m3';
+import { Component, input } from '@angular/core';
+import { CardComponent } from 'ng-m3';
+import { ReaisPipe } from '../formato/formato';
 import { Categoria } from '../models/transaction';
-import { EvolucaoMesesComponent, ItemEvolucaoMes, MesValorEvolucao } from '../evolucao-meses/evolucao-meses';
-import { ItemRecorrenteView, RecorrentesComponent } from '../recorrentes/recorrentes';
+import { OrcamentoMesComponent } from '../orcamento-mes/orcamento-mes';
+import { ProgressoOrcamento } from '../services/orcamento.service';
 
-export interface ItemCategoriaOrdenada {
+export interface MaiorGasto {
   categoria: Categoria;
+  /** Total gasto na categoria, positivo. */
   valor: number;
-  percentual: number;
-  largura: number;
+  quantidade: number;
 }
 
+/** O que a pessoa quer saber primeiro: saldo, onde mais gastou e quanto ainda pode gastar no mês. */
 @Component({
   selector: 'app-painel-resumo',
-  imports: [DecimalPipe, ButtonComponent, CardComponent, EvolucaoMesesComponent, RecorrentesComponent],
+  imports: [ReaisPipe, CardComponent, OrcamentoMesComponent],
   templateUrl: './painel-resumo.html',
   styleUrl: './painel-resumo.css',
 })
 export class PainelResumoComponent {
   readonly totalGeral = input.required<number>();
-  readonly maiorCategoria = input.required<[Categoria, number] | null>();
   readonly totalTransacoes = input.required<number>();
-  readonly categoriasOrdenadas = input.required<ItemCategoriaOrdenada[]>();
-  readonly descricaoGraficoCategorias = input.required<string>();
-  readonly itensEvolucaoMeses = input.required<ItemEvolucaoMes[]>();
-  readonly categoriasEvolucaoMeses = input.required<string[]>();
-  readonly categoriaEvolucaoSelecionada = input.required<string | null>();
-  readonly mediaEvolucaoMeses = input.required<number>();
-  readonly mesMaisAltoEvolucaoMeses = input.required<MesValorEvolucao | null>();
-  readonly descricaoEvolucaoMeses = input.required<string>();
-  readonly itensRecorrentes = input.required<ItemRecorrenteView[]>();
-  readonly totalMensalRecorrentes = input.required<number>();
-  readonly total12MesesRecorrentes = input.required<number>();
-  /** Há busca/categoria/valor/mês ativo -- mostra o aviso de que "Exportar CSV" baixa só o recorte filtrado. */
-  readonly filtrosAtivos = input<boolean>(false);
+  readonly maiorGasto = input.required<MaiorGasto | null>();
+  readonly progressoOrcamento = input.required<ProgressoOrcamento>();
+  /** Mês ("aaaa-mm") do orçamento. */
+  readonly mesOrcamento = input.required<string>();
+  readonly temDadosNoMesOrcamento = input.required<boolean>();
+  readonly ultimoMesComDados = input.required<string | null>();
 
-  readonly exportarCsv = output<void>();
-  readonly baixarResumoMensal = output<void>();
-  readonly abrirResumoImpressao = output<void>();
-  readonly mudarCategoriaEvolucaoMeses = output<string>();
-  readonly dispensarRecorrente = output<ItemRecorrenteView>();
+  protected contar(quantidade: number): string {
+    return `${quantidade} ${quantidade === 1 ? 'transação' : 'transações'}`;
+  }
 }

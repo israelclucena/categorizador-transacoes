@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { portaCompartilhada, subindoServidorProprio, matarServidorProprio } from './e2e-shared-server.mjs';
+import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, lerReais } from './e2e-shared-server.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -121,11 +121,6 @@ async function assertContraste(page, nome, selector, minimo) {
   );
 }
 
-// `1,234.56` (locale padrão do pipe `number` do Angular, en-US) -> 1234.56
-function parseNumeroExibido(texto) {
-  return Number(texto.replace(/,/g, ''));
-}
-
 const servidor = subindoServidorProprio()
   ? spawn('npx', ['ng', 'serve', '--port', String(port), '--no-live-reload', '--no-hmr'], {
       cwd: root,
@@ -182,7 +177,7 @@ async function main() {
     );
 
     const textoTotal = await page.locator('[data-testid="resumo-numero-total"]').textContent();
-    const totalExibido = parseNumeroExibido((textoTotal ?? '').trim());
+    const totalExibido = lerReais((textoTotal ?? '').trim());
     assert(
       'resumo mostra o total geral correto das transações de exemplo',
       Math.abs(totalExibido - totalEsperado) < 0.01,
@@ -190,8 +185,9 @@ async function main() {
     );
 
     assert(
-      'resumo mostra a frase da maior categoria',
-      await page.locator('.cartao-frase .resumo-frase').isVisible(),
+      'resumo destaca o maior gasto (Moradia), não a maior receita',
+      (await page.locator('.cartao-frase .resumo-frase').innerText()).includes('Moradia') &&
+        lerReais(await page.locator('[data-testid="resumo-maior-gasto"]').innerText()) === 1410.6,
     );
 
     const barras = page.locator('[data-testid="grafico-barras"] .barra-linha');

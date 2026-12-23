@@ -1,0 +1,23 @@
+<div
+  class="aviso-parecidas"
+  role="status"
+  [attr.data-testid]="'aviso-transacoes-parecidas' + sufixo()"
+>
+  <p>
+    <strong>{{ total() }}</strong>
+    parecida(s) com transações da lista, mas com identificador, nome, valor ou sinal diferente.
+  </p>
+  <label class="opcao-parecidas">
+    <input
+      type="checkbox"
+      [attr.data-testid]="'opcao-pular-parecidas' + sufixo()"
+      [attr.aria-describedby]="'explicacao-pular-parecidas' + sufixo()"
+      [checked]="pular()"
+      (change)="pularMudou.emit($any($event.target).checked)"
+    />
+    Pular as parecidas
+  </label>
+  <p [id]="'explicacao-pular-parecidas' + sufixo()" class="explicacao-parecidas">
+    {{ explicacao() }}
+  </p>
+</div>

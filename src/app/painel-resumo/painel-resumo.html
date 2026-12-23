@@ -1,109 +1,40 @@
-<section class="painel-resumo" aria-label="Resumo por categoria" data-testid="painel-resumo">
-  <iu-card variant="elevated" kind="stat" class="cartao-total">
-    <div class="resumo-hero">
-      <span
-        class="resumo-numero"
-        [class.negativo]="totalGeral() < 0"
-        data-testid="resumo-numero-total"
-        >{{ totalGeral() | number: '1.2-2' }}</span
-      >
-      <span class="resumo-rotulo">saldo total (entradas − saídas)</span>
+<section class="painel-resumo" aria-label="Resumo do que foi importado" data-testid="painel-resumo">
+  <iu-card variant="outlined" kind="plain" class="cartao-total">
+    <h2 class="resumo-rotulo">Saldo total</h2>
+    <p class="resumo-numero" [class.negativo]="totalGeral() < 0" data-testid="resumo-numero-total">
+      {{ totalGeral() | reais }}
+    </p>
+    <p class="resumo-frase">Entradas menos saídas de {{ contar(totalTransacoes()) }}.</p>
+  </iu-card>
+
+  <iu-card variant="outlined" kind="plain" class="cartao-frase">
+    <div class="maior-gasto">
+      <div>
+        <h2 class="resumo-rotulo">Maior gasto</h2>
+        @if (maiorGasto(); as maior) {
+          <p class="resumo-frase">
+            <strong>{{ maior.categoria }}</strong>, em {{ contar(maior.quantidade) }}
+          </p>
+        } @else {
+          <p class="resumo-frase" data-testid="resumo-sem-gasto">
+            Nenhum gasto no que foi importado.
+          </p>
+        }
+      </div>
+      @if (maiorGasto(); as maior) {
+        <p class="resumo-numero secundario" data-testid="resumo-maior-gasto">
+          {{ maior.valor | reais }}
+        </p>
+      }
     </div>
   </iu-card>
 
-  @if (maiorCategoria()) {
-    <iu-card variant="outlined" kind="plain" density="compact" class="cartao-frase">
-      <p class="resumo-frase">
-        A maior categoria é <strong>{{ maiorCategoria()![0] }}</strong>, com
-        <strong [class.negativo]="maiorCategoria()![1] < 0">{{ maiorCategoria()![1] | number: '1.2-2' }}</strong>
-        em {{ totalTransacoes() }} transações.
-      </p>
-    </iu-card>
-  }
-
-  <section class="painel-grafico" aria-label="Gráfico de gastos por categoria" data-testid="painel-grafico-categorias">
-    <h2 class="grafico-titulo">Por categoria</h2>
-    <div class="grafico-barras" role="img" [attr.aria-label]="descricaoGraficoCategorias()" data-testid="grafico-barras">
-      @for (item of categoriasOrdenadas(); track item.categoria) {
-        <div class="barra-linha" [attr.data-testid]="'barra-' + item.categoria">
-          <span class="barra-rotulo">{{ item.categoria }}</span>
-          <span class="barra-trilha">
-            <span class="barra-fill" [class.negativo]="item.valor < 0" [style.width.%]="item.largura"></span>
-          </span>
-          <span class="barra-valor">
-            {{ item.valor | number: '1.2-2' }}
-            <span class="barra-percentual">({{ item.percentual | number: '1.0-1' }}%)</span>
-          </span>
-        </div>
-      }
-    </div>
-
-    <details class="grafico-tabela-detalhes">
-      <summary>Ver como tabela</summary>
-      <table class="grafico-tabela" data-testid="grafico-tabela">
-        <caption class="apenas-leitor-de-tela">Valor e percentual do total por categoria</caption>
-        <thead>
-          <tr>
-            <th scope="col">Categoria</th>
-            <th scope="col">Valor</th>
-            <th scope="col">Percentual</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of categoriasOrdenadas(); track item.categoria) {
-            <tr>
-              <td>{{ item.categoria }}</td>
-              <td [class.negativo]="item.valor < 0">{{ item.valor | number: '1.2-2' }}</td>
-              <td>{{ item.percentual | number: '1.0-1' }}%</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </details>
-  </section>
-
-  <app-evolucao-meses
-    [itens]="itensEvolucaoMeses()"
-    [categorias]="categoriasEvolucaoMeses()"
-    [categoriaSelecionada]="categoriaEvolucaoSelecionada()"
-    [media]="mediaEvolucaoMeses()"
-    [mesMaisAlto]="mesMaisAltoEvolucaoMeses()"
-    [descricaoAcessivel]="descricaoEvolucaoMeses()"
-    (mudarCategoria)="mudarCategoriaEvolucaoMeses.emit($event)"
-  ></app-evolucao-meses>
-
-  <app-recorrentes
-    [itens]="itensRecorrentes()"
-    [totalMensal]="totalMensalRecorrentes()"
-    [total12Meses]="total12MesesRecorrentes()"
-    (dispensar)="dispensarRecorrente.emit($event)"
-  ></app-recorrentes>
-
-  <div class="acoes-resumo">
-    <span class="acoes-resumo-coluna">
-      <iu-button
-        variant="outlined"
-        label="Exportar CSV"
-        data-testid="botao-exportar-csv"
-        (clicked)="exportarCsv.emit()"
-      ></iu-button>
-      @if (filtrosAtivos()) {
-        <small class="aviso-exportacao-filtrada" data-testid="aviso-exportacao-filtrada">
-          Exporta só as transações filtradas, não a lista inteira.
-        </small>
-      }
-    </span>
-    <iu-button
-      variant="outlined"
-      label="Baixar resumo"
-      data-testid="botao-baixar-resumo-mensal"
-      (clicked)="baixarResumoMensal.emit()"
-    ></iu-button>
-    <iu-button
-      variant="outlined"
-      label="Resumo do mês para impressão"
-      data-testid="botao-abrir-resumo-impressao"
-      (clicked)="abrirResumoImpressao.emit()"
-    ></iu-button>
-  </div>
+  <app-orcamento-mes
+    class="cartao"
+    [progresso]="progressoOrcamento()"
+    [mes]="mesOrcamento()"
+    [temDadosNoMes]="temDadosNoMesOrcamento()"
+    [ultimoMesComDados]="ultimoMesComDados()"
+    [editavel]="true"
+  ></app-orcamento-mes>
 </section>

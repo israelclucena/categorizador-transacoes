@@ -70,7 +70,7 @@ function assert(nome, condicao, detalhe = '') {
 }
 
 // Pressiona Tab repetidamente até o foco chegar no elemento que bate com `testid` (ou um descendente).
-async function tabAte(page, testid, max = 60) {
+async function tabAte(page, testid, max = 200) {
   for (let i = 0; i < max; i++) {
     const chegou = await page.evaluate(
       (id) => document.activeElement?.closest(`[data-testid="${id}"]`) != null,
@@ -178,10 +178,10 @@ async function main() {
     await pageMeses.fill('[data-testid="meta-input-Transporte"]', '100');
     await pageMeses.locator('[data-testid="meta-input-Transporte"]').dispatchEvent('change');
     await pageMeses.waitForFunction(
-      () => document.querySelector('[data-testid="meta-estado-Transporte"]')?.textContent?.includes('50.0'),
+      () => document.querySelector('[data-testid="meta-estado-Transporte"]')?.textContent?.includes('(50%)'),
     );
     const estadoJaneiro = (await pageMeses.locator('[data-testid="meta-estado-Transporte"]').textContent()) ?? '';
-    assert('mês 2026-01: gasto de 50.00 contra meta de 100 dá 50% ("dentro")', estadoJaneiro.includes('50.0'), estadoJaneiro);
+    assert('mês 2026-01: gasto de 50.00 contra meta de 100 dá 50% ("dentro")', estadoJaneiro.includes('(50%)'), estadoJaneiro);
 
     await definirValorSelect(pageMeses, 'filtro-mes', '2026-02');
     await pageMeses.waitForFunction(
@@ -196,7 +196,7 @@ async function main() {
     await pageMeses.waitForSelector('[data-testid="meta-linha-Transporte"] .meta-trilha');
     assert(
       'voltando pro mês 2026-01, a meta de Transporte (guardada por categoria) reaparece',
-      (await pageMeses.locator('[data-testid="meta-input-Transporte"]').inputValue()) === '100',
+      (await pageMeses.locator('[data-testid="meta-input-Transporte"]').inputValue()) === '100,00',
     );
 
     await pageMeses.close();
@@ -205,11 +205,11 @@ async function main() {
     await page.reload();
     await page.waitForSelector('[data-testid="metas-categoria"]');
     await page.waitForFunction(
-      () => document.querySelector('[data-testid="meta-input-Transporte"]')?.value === '200',
+      () => document.querySelector('[data-testid="meta-input-Transporte"]')?.value === '200,00',
     );
     assert(
       'recarregar a página mantém a meta definida (persistência local)',
-      (await page.locator('[data-testid="meta-input-Transporte"]').inputValue()) === '200',
+      (await page.locator('[data-testid="meta-input-Transporte"]').inputValue()) === '200,00',
     );
     assert(
       'o estado "dentro" também sobrevive ao reload',

@@ -68,7 +68,7 @@ function assert(nome, condicao, detalhe = '') {
   console.log(`[${status}] ${nome}${detalhe && !condicao ? ` — ${detalhe}` : ''}`);
 }
 
-async function tabAte(page, testid, max = 60) {
+async function tabAte(page, testid, max = 200) {
   for (let i = 0; i < max; i++) {
     const chegou = await page.evaluate(
       (id) => document.activeElement?.closest(`[data-testid="${id}"]`) != null,
@@ -128,6 +128,10 @@ async function main() {
 
     assert('painel "Seus dados" está na tela', await page1.locator('[data-testid="painel-backup-dados"]').count() === 1);
 
+    // Com transações na tela, o painel começa recolhido: abre pelo teclado, no próprio título.
+    const chegouNoTitulo = await tabAte(page1, 'painel-backup-dados');
+    assert('Tab (sem mouse) chega no título de "Seus dados"', chegouNoTitulo);
+    await page1.keyboard.press('Enter');
     const chegouNoBaixar = await tabAte(page1, 'botao-backup-baixar');
     assert('Tab chega no botão "Baixar cópia"', chegouNoBaixar);
     const [download] = await Promise.all([page1.waitForEvent('download'), page1.keyboard.press('Enter')]);
@@ -184,6 +188,8 @@ async function main() {
       (await contarLinhas(page2)) === 0,
     );
 
+    // Quem escolhe o arquivo fica com o foco no próprio campo; `setInputFiles` não faz isso.
+    await page2.locator('[data-testid=\"input-backup-restaurar\"]').focus();
     const chegouConfirmar1 = await tabAte(page2, 'botao-backup-confirmar', 20);
     assert('Tab chega no botão "Confirmar restauração"', chegouConfirmar1);
     await page2.keyboard.press('Enter');
@@ -204,6 +210,8 @@ async function main() {
       textoPreviaJuntar.includes(`0 transaç`),
       textoPreviaJuntar,
     );
+    // Quem escolhe o arquivo fica com o foco no próprio campo; `setInputFiles` não faz isso.
+    await page2.locator('[data-testid=\"input-backup-restaurar\"]').focus();
     const chegouConfirmar2 = await tabAte(page2, 'botao-backup-confirmar', 20);
     assert('Tab chega de novo no botão "Confirmar restauração"', chegouConfirmar2);
     await page2.keyboard.press('Enter');

@@ -30,18 +30,24 @@ MIN_AA_NORMAL = 4.5
 
 # (nome do par, seletor/uso real em app.css, var do texto, var do fundo)
 PARES = [
-    ("subtitulo / surface", ".subtitulo (app.css:62-65)", "--md-sys-color-on-surface-variant", "--md-sys-color-surface"),
-    ("link-exemplo / surface", ".link-exemplo (app.css:94-98)", "--md-sys-color-primary", "--md-sys-color-surface"),
-    ("botao-apagar-tudo texto / surface", ".botao-apagar-tudo (app.css:105-113)", "--md-sys-color-error", "--md-sys-color-surface"),
-    ("botao-arquivo texto / primary", ".botao-arquivo (app.css:75-85)", "--md-sys-color-on-primary", "--md-sys-color-primary"),
+    ("subtitulo / surface", ".subtitulo", "--md-sys-color-on-surface-variant", "--md-sys-color-surface"),
+    ("link-exemplo / surface", ".link-exemplo", "--md-sys-color-primary", "--md-sys-color-surface"),
+    ("botao-apagar-tudo texto / surface", ".botao-apagar-tudo", "--md-sys-color-error", "--md-sys-color-surface"),
+    ("botao-arquivo texto / primary", ".botao-arquivo", "--md-sys-color-on-primary", "--md-sys-color-primary"),
     ("confirmar-apagar-tudo texto / error", ".confirmacao-apagar-tudo button", "--md-sys-color-on-error", "--md-sys-color-error"),
-    ("barra-rotulo / surface-container", ".barra-rotulo dentro de .barra-trilha (app.css:264-276)", "--md-sys-color-on-surface-variant", "--md-sys-color-surface-container"),
-    ("texto principal / surface", "corpo da página (:host, app.css:1-18)", "--md-sys-color-on-surface", "--md-sys-color-surface"),
-    ("th tabela / surface-container", "th (app.css:378-381)", "--md-sys-color-on-surface", "--md-sys-color-surface-container"),
+    ("barra-rotulo / surface-container", ".barra-rotulo dentro de .barra-trilha", "--md-sys-color-on-surface-variant", "--md-sys-color-surface-container"),
+    ("texto principal / surface", "corpo da página (:host)", "--md-sys-color-on-surface", "--md-sys-color-surface"),
+    ("th tabela / surface-container", "th", "--md-sys-color-on-surface", "--md-sys-color-surface-container"),
     ("meta-estado perto / surface", ".meta-estado.perto (metas por categoria)", "--md-sys-color-tertiary", "--md-sys-color-surface"),
     ("comparativo 'subiu' / surface", ".comparativo-subiu (comparativo do resumo mensal com o mês anterior)", "--md-sys-color-sucesso", "--md-sys-color-surface"),
     ("comparativo 'caiu' / surface", ".comparativo-caiu (comparativo do resumo mensal com o mês anterior)", "--md-sys-color-error", "--md-sys-color-surface"),
     ("recorrentes-aviso / surface-container", ".recorrentes-aviso dentro de .recorrentes-item (bloco \"Todo mês\")", "--md-sys-color-error", "--md-sys-color-surface-container"),
+    ("texto secundário / cartão", ".legenda-cartao, .resumo-frase", "--md-sys-color-on-surface-variant", "--md-sys-color-surface-container-lowest"),
+    ("link e botão contornado / cartão", ".link-exemplo, .botao-arquivo.contornado", "--md-sys-color-primary", "--md-sys-color-surface-container-lowest"),
+    ("entrada / cartão", "td.numero.entrada", "--md-sys-color-sucesso", "--md-sys-color-surface-container-lowest"),
+    ("orçamento apertado / cartão", ".orcamento-estado.apertado", "--md-sys-color-tertiary", "--md-sys-color-surface-container-lowest"),
+    ("erro / cartão", ".faixa-aviso, .meta-estado.acima", "--md-sys-color-error", "--md-sys-color-surface-container-lowest"),
+    ("erro do lote / fundo do item", ".item-fila-status-erro", "--md-sys-color-error", "--md-sys-color-surface-container-high"),
 ]
 
 resultados: list[tuple[str, bool, str]] = []

@@ -22,7 +22,7 @@ describe('ExportService', () => {
   const service = new ExportService();
 
   it('gera o cabeçalho correto (separador ;) mesmo sem transações', () => {
-    expect(semBom(service.gerarCsv([]))).toBe('data;descricao;valor;categoria');
+    expect(semBom(service.gerarCsv([]))).toBe('data;descricao;valor;categoria;etiquetas;nota;identificador');
   });
 
   it('inclui o BOM UTF-8 no início do CSV (Excel em pt-BR reconhece acentuação sem assistente)', () => {
@@ -32,7 +32,23 @@ describe('ExportService', () => {
 
   it('gera uma linha simples sem caracteres especiais', () => {
     const csv = service.gerarCsv([transacao({ descricao: 'Uber Trip', valor: -18.4, categoria: 'Transporte' })]);
-    expect(semBom(csv)).toBe('data;descricao;valor;categoria\r\n2026-01-05;Uber Trip;-18.40;Transporte');
+    expect(semBom(csv)).toBe(
+      'data;descricao;valor;categoria;etiquetas;nota;identificador\r\n2026-01-05;Uber Trip;-18,40;Transporte;;;id:1',
+    );
+  });
+
+  it('exporta etiquetas (unidas por vírgula) e nota em colunas próprias', () => {
+    const csv = service.gerarCsv([
+      transacao({ descricao: 'Uber Trip', etiquetas: ['viagem', 'reembolsável'], nota: 'cliente X' }),
+    ]);
+    const linhaDados = semBom(csv).split('\r\n')[1];
+    expect(linhaDados).toBe('2026-01-05;Uber Trip;-10,00;Alimentação;viagem,reembolsável;cliente X;id:1');
+  });
+
+  it('transação sem etiquetas nem nota exporta os dois campos em branco', () => {
+    const csv = service.gerarCsv([transacao({})]);
+    const linhaDados = semBom(csv).split('\r\n')[1];
+    expect(linhaDados.endsWith(';;;id:1')).toBe(true);
   });
 
   it('preserva acentuação sem escapar (UTF-8 puro)', () => {
@@ -65,24 +81,24 @@ describe('ExportService', () => {
     const t = transacao({ categoria: '' as Transacao['categoria'] });
     const csv = service.gerarCsv([t]);
     const linhaDados = semBom(csv).split('\r\n')[1];
-    expect(linhaDados).toBe('2026-01-05;Mercado;-10.00;');
+    expect(linhaDados).toBe('2026-01-05;Mercado;-10,00;;;;id:1');
   });
 
   it('trata descrição vazia sem quebrar a linha', () => {
     const t = transacao({ descricao: '' });
     const csv = service.gerarCsv([t]);
     const linhaDados = semBom(csv).split('\r\n')[1];
-    expect(linhaDados).toBe('2026-01-05;;-10.00;Alimentação');
+    expect(linhaDados).toBe('2026-01-05;;-10,00;Alimentação;;;id:1');
   });
 
   it('formata valor negativo com duas casas decimais', () => {
     const csv = service.gerarCsv([transacao({ valor: -152.3 })]);
-    expect(csv).toContain(';-152.30;');
+    expect(csv).toContain(';-152,30;');
   });
 
   it('formata valor positivo com duas casas decimais', () => {
     const csv = service.gerarCsv([transacao({ valor: 4500 })]);
-    expect(csv).toContain(';4500.00;');
+    expect(csv).toContain(';4500,00;');
   });
 
   it('gera uma linha por transação, na mesma ordem recebida', () => {
@@ -107,15 +123,33 @@ describe('ExportService', () => {
   it('não escapa um campo que só tem acento, sem ponto-e-vírgula/aspas', () => {
     const csv = service.gerarCsv([transacao({ categoria: 'Saúde' })]);
     const linhaDados = semBom(csv).split('\r\n')[1];
-    expect(linhaDados.endsWith(';Saúde')).toBe(true);
+    expect(linhaDados.endsWith(';Saúde;;;id:1')).toBe(true);
   });
 
-  it('round-trip: cada linha de dados tem exatamente 4 campos lógicos', () => {
+  it('round-trip: cada linha de dados tem exatamente 7 campos lógicos', () => {
     const csv = service.gerarCsv([transacao({ descricao: 'Mercado; com ponto-e-vírgula e "aspas"' })]);
     const linhaDados = semBom(csv).split('\r\n')[1];
     // campo com ; ou aspas fica entre aspas externas -> ainda é 1 campo lógico
     expect(linhaDados.startsWith('2026-01-05;"Mercado; com ponto-e-vírgula e ""aspas"""')).toBe(true);
-    expect(linhaDados.endsWith(';Alimentação')).toBe(true);
+    expect(linhaDados.endsWith(';Alimentação;;;id:1')).toBe(true);
+  });
+
+  it.each(['=1+1', '+351', '-desconto', '@loja', '\tTab', '\rCR'])(
+    'texto que uma planilha leria como fórmula (%j) ganha apóstrofo em todas as colunas de texto',
+    (texto) => {
+      const csv = service.gerarCsv([transacao({ descricao: texto, categoria: texto, etiquetas: [texto], nota: texto })]);
+      expect(csv.split(`'${texto}`).length - 1).toBe(4);
+    },
+  );
+
+  it('o valor negativo nunca ganha apóstrofo', () => {
+    expect(service.gerarCsv([transacao({ valor: -10 })])).toContain(';-10,00;');
+  });
+
+  it('usa o identificador do extrato quando existe, senão o id da transação', () => {
+    const linhas = service.gerarCsv([transacao({ id: 'a', identificador: 'FIT-1' }), transacao({ id: 'b' })]).split('\r\n');
+    expect(linhas[1].endsWith(';id:FIT-1')).toBe(true);
+    expect(linhas[2].endsWith(';id:b')).toBe(true);
   });
 
   it('baixarCsv cria um link temporário, aciona o clique e revoga a URL do blob', () => {
@@ -164,12 +198,17 @@ describe('ExportService', () => {
       const csv = service.gerarCsvResumoMensal([
         { mes: '2026-01', categoria: 'Alimentação', total: -200.5, quantidade: 3 },
       ]);
-      expect(semBom(csv)).toBe('mes;categoria;total;quantidade\r\n2026-01;Alimentação;-200.50;3');
+      expect(semBom(csv)).toBe('mes;categoria;total;quantidade\r\n2026-01;Alimentação;-200,50;3');
     });
 
     it('preserva valor positivo com duas casas decimais', () => {
       const csv = service.gerarCsvResumoMensal([{ mes: '2026-01', categoria: 'Salário', total: 4500, quantidade: 1 }]);
-      expect(semBom(csv)).toContain(';4500.00;1');
+      expect(semBom(csv)).toContain(';4500,00;1');
+    });
+
+    it('protege categoria que uma planilha leria como fórmula', () => {
+      const csv = service.gerarCsvResumoMensal([{ mes: '2026-01', categoria: '=1+1', total: -10, quantidade: 1 }]);
+      expect(semBom(csv)).toContain("2026-01;'=1+1;-10,00;1");
     });
 
     it('coloca entre aspas uma categoria com ponto e vírgula', () => {

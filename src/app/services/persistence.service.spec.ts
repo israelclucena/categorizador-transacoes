@@ -61,11 +61,71 @@ describe('PersistenceService', () => {
     expect(novaInstancia.carregarTransacoes()).toEqual([TRANSACAO_FALSA]);
   });
 
+  it('salva e recarrega transação com etiquetas e nota', () => {
+    const comEtiquetas: Transacao = { ...TRANSACAO_FALSA, etiquetas: ['viagem', 'reembolsável'], nota: 'cliente X' };
+    service.salvarTransacoes([comEtiquetas]);
+
+    const novaInstancia = new PersistenceService();
+    expect(novaInstancia.carregarTransacoes()).toEqual([comEtiquetas]);
+  });
+
+  it('transação salva sem etiquetas/nota (formato antigo) continua válida -- campo novo é opcional', () => {
+    service.salvarTransacoes([TRANSACAO_FALSA]);
+
+    const novaInstancia = new PersistenceService();
+    const [carregada] = novaInstancia.carregarTransacoes();
+    expect(carregada.etiquetas).toBeUndefined();
+    expect(carregada.nota).toBeUndefined();
+  });
+
+  it('descarta transação com "etiquetas" em formato inválido (não é array de string)', () => {
+    localStorage.setItem(
+      'categorizador-transacoes:transacoes',
+      JSON.stringify({ versao: 1, dados: [{ ...TRANSACAO_FALSA, etiquetas: 'viagem' }] }),
+    );
+
+    expect(service.carregarTransacoes()).toEqual([]);
+  });
+
+  it('descarta transação com "nota" em formato inválido (não é string)', () => {
+    localStorage.setItem(
+      'categorizador-transacoes:transacoes',
+      JSON.stringify({ versao: 1, dados: [{ ...TRANSACAO_FALSA, nota: 123 }] }),
+    );
+
+    expect(service.carregarTransacoes()).toEqual([]);
+  });
+
   it('salva e recarrega regras (simula reload da página mantendo os dados)', () => {
     service.salvarRegras([REGRA_FALSA]);
 
     const novaInstancia = new PersistenceService();
     expect(novaInstancia.carregarRegras()).toEqual([REGRA_FALSA]);
+  });
+
+  it('salva e recarrega uma transação dividida, preservando as partes', () => {
+    const dividida: Transacao = {
+      ...TRANSACAO_FALSA,
+      id: '2',
+      partes: [
+        { id: 'p1', categoria: 'Alimentação', valor: -10 },
+        { id: 'p2', categoria: 'Saúde', valor: -8.4 },
+      ],
+    };
+    service.salvarTransacoes([dividida]);
+
+    const novaInstancia = new PersistenceService();
+    expect(novaInstancia.carregarTransacoes()).toEqual([dividida]);
+  });
+
+  it('descarta uma transação com partes malformadas (só 1 parte) e avisa', () => {
+    localStorage.setItem(
+      'categorizador-transacoes:transacoes',
+      JSON.stringify({ versao: 1, dados: [{ ...TRANSACAO_FALSA, partes: [{ id: 'p1', categoria: 'Alimentação', valor: -18.4 }] }] }),
+    );
+
+    expect(service.carregarTransacoes()).toEqual([]);
+    expect(service.aviso()).toContain('formato inválido');
   });
 
   it('salva e recarrega categorias (simula reload da página mantendo os dados)', () => {
@@ -92,6 +152,31 @@ describe('PersistenceService', () => {
     expect(service.aviso()).toContain('formato inválido');
   });
 
+  it('retorna null de orçamento mensal quando não há nada salvo', () => {
+    expect(service.carregarOrcamentoMensal()).toBeNull();
+  });
+
+  it('salva e recarrega o orçamento mensal (simula reload da página mantendo os dados)', () => {
+    service.salvarOrcamentoMensal(3000);
+
+    const novaInstancia = new PersistenceService();
+    expect(novaInstancia.carregarOrcamentoMensal()).toBe(3000);
+  });
+
+  it('carregarOrcamentoMensal descarta valor inválido (<=0, não numérico) e volta null', () => {
+    localStorage.setItem('categorizador-transacoes:orcamento-mensal', JSON.stringify({ versao: 1, dados: -10 }));
+
+    expect(service.carregarOrcamentoMensal()).toBeNull();
+  });
+
+  it('salvarOrcamentoMensal(null) remove o orçamento salvo', () => {
+    service.salvarOrcamentoMensal(3000);
+    service.salvarOrcamentoMensal(null);
+
+    const novaInstancia = new PersistenceService();
+    expect(novaInstancia.carregarOrcamentoMensal()).toBeNull();
+  });
+
   it('retorna lista vazia de recorrentes dispensadas quando não há nada salvo', () => {
     expect(service.carregarRecorrentesDispensadas()).toEqual([]);
   });
@@ -112,11 +197,12 @@ describe('PersistenceService', () => {
     expect(service.carregarRecorrentesDispensadas()).toEqual(['netflix']);
   });
 
-  it('apagarTudo limpa transações, regras, categorias, metas e recorrentes dispensadas persistidas', () => {
+  it('apagarTudo limpa transações, regras, categorias, metas, orçamento e recorrentes dispensadas persistidas', () => {
     service.salvarTransacoes([TRANSACAO_FALSA]);
     service.salvarRegras([REGRA_FALSA]);
     service.salvarCategorias([CATEGORIA_FALSA]);
     service.salvarMetas({ Transporte: 300 });
+    service.salvarOrcamentoMensal(3000);
     service.salvarRecorrentesDispensadas(['netflix']);
 
     service.apagarTudo();
@@ -126,6 +212,7 @@ describe('PersistenceService', () => {
     expect(novaInstancia.carregarRegras()).toEqual([]);
     expect(novaInstancia.carregarCategorias()).toEqual([]);
     expect(novaInstancia.carregarMetas()).toEqual({});
+    expect(novaInstancia.carregarOrcamentoMensal()).toBeNull();
     expect(novaInstancia.carregarRecorrentesDispensadas()).toEqual([]);
   });
 

@@ -63,8 +63,8 @@ npm run screenshots:fluxo   # starts a temporary ng serve, runs the real flow, b
 
 Flow shown: import `public/dados-exemplo.csv` → automatic keyword-based
 categorization → a **summary by category** with the grand total front and
-center (one big number, the top category in a sentence, per-category
-detail hidden behind "Ver totais por categoria") → correct one category
+center (one big number, the biggest expense right below it, per-category
+detail after the transaction list) → correct one category
 via the `iu-select` (ng-m3) → the correction becomes a learned rule,
 visible in the rules panel, taking priority over the default rule the
 next time a transaction with the same description appears. Each learned
@@ -72,7 +72,8 @@ rule can be **edited** (change its match pattern or its category) or
 **deleted**/removed (with a confirmation step before removing) right in
 that panel — see the rules panel screenshot above. The **Exportar CSV** button downloads the transactions
 currently visible on screen (respects active search/filters) as a CSV with
-columns `data;descricao;valor;categoria`, `;` separator and a UTF-8 BOM
+columns `data;descricao;valor;categoria;etiquetas;nota;identificador`, `;`
+separator, decimal comma and a UTF-8 BOM
 (opens correctly in pt-BR Excel), filename stamped with today's date. Categories themselves are
 editable in the **Categorias** panel: create a new one, rename it (the
 change propagates to transactions and rules that already used the old
@@ -80,7 +81,10 @@ name), or archive it (it disappears from new selection options but never
 erases history). All of this persists in the browser: reloading the page
 keeps transactions, rules, categories and the month chosen in the filter;
 if the browser's storage is unavailable (private tab) or full, a discreet
-warning tells you instead of the app breaking. The **Apagar tudo** button
+warning tells you instead of the app breaking, with a **Baixar cópia**
+(download a copy) button to keep what is on screen but did not fit. You can use
+the app in two tabs: a change in one shows up in the other, and neither erases
+the other's work. The **Apagar tudo** button
 (with a confirmation step) clears everything at once, including custom
 categories. The **Resumo do mês para impressão** button opens a sheet with
 the month's total, total per category and the biggest expenses, with its
@@ -126,18 +130,39 @@ Beyond the basic flow above, the app has grown in these directions:
   import handles a header with preamble lines before the table and
   Latin-1-encoded files (not just UTF-8), and names exactly which column was
   missing when a file doesn't match what's expected — no need to manually
-  reformat the statement before importing.
+  reformat the statement before importing. It reads quoted fields, currency
+  symbols and any thousands style, picking the decimal separator from the
+  whole column. A "Tipo" column with D/C gives an unsigned amount its sign,
+  and a line without that mark is rejected instead of becoming income.
+  What is still in doubt (a lone `1.234`) is not guessed: the preview shows how
+  many lines were ignored, which ones and why. Statement balance lines are left
+  out too, with the reason.
 - **OFX statement import.** The same import button accepts `.ofx` files in
   both formats banks export — 1.x (SGML) and 2.x (XML) — reading date,
   description, amount and the transaction identifier (FITID); the identifier
   also feeds the duplicate-transaction detection, so reimporting the same
   statement doesn't double the list even if the description changes slightly
-  between exports. An invalid file or one with no transactions shows a clear
+  between exports. The decimal separator follows the CSV rule, and an amount
+  in doubt shows up in the preview, as does a file cut short. An invalid file or one with no transactions shows a clear
   error, same as CSV.
+- **Import several files at once.** Pick or drag up to 12 files (CSV and OFX
+  mixed) at once: a queue shows the progress and the result for each file
+  (how many new transactions, how many duplicates were skipped, or the
+  reason for an error — one invalid file doesn't block the others), with a
+  single confirmation at the end summing the total. A duplicate between two
+  files in the same batch is also discarded, not just against what already
+  existed. Canceling at any point (including mid-processing) never applies a
+  partial import.
 - **Duplicate transaction warning.** If a transaction that was already
   imported shows up again (same date, description and amount), a warning
   appears on the review screen before confirming the import, with the option
-  to skip the duplicates (default) or import all of them anyway.
+  to skip the duplicates (default) or import all of them anyway. Two equal
+  purchases on the same day are not mixed up: the bank identifier counts, along
+  with date and amount, or else the number of occurrences. When in doubt,
+  the preview says so and offers "Pular as parecidas" (skip the similar ones):
+  already on when everything new in the file matches the list except for the
+  identifier (banks that change identifiers on every download). The same option
+  shows up when importing several files and when merging a backup copy.
 - **Offer to create a rule when correcting.** Correcting a transaction's
   category offers to apply the same correction at once to every other
   transaction with the same description, not just the one that was
@@ -153,9 +178,25 @@ Beyond the basic flow above, the app has grown in these directions:
 - **Goals per category.** Each category can get an optional monthly goal
   amount; a progress bar shows how much of it has already been spent this
   month and changes state (within the goal, close to the limit, over
-  budget):
+  budget). Spending is the same figure used by the budget and the biggest
+  expense: income is left out. With all months on screen, the most recent one is used, and the
+  panel says which:
 
   ![Goals per category with a progress bar, mobile 360px](docs/screenshots/mobile-360-metas-categoria.png)
+
+- **Total monthly budget ("how much can I still spend").** Besides the
+  per-category goals, an optional total budget for the whole month: the top
+  of the summary shows how much has been spent so far (income is left out; a
+  refund lowers the spending of its category), how much is left and
+  how much that allows per day until the end of the month, with a bar whose
+  state (within budget, tight or over budget) always shows as text and an
+  icon, never color alone. With no budget set, the block invites you to set
+  one instead of making up a number, and with no transactions in the current
+  month it says how far the data goes and what to import; a month that has already ended never
+  shows "per day" (there is no rest of the month left in it). It's included
+  in the printable summary and in the backup file:
+
+  ![Total monthly budget, mobile 360px](docs/screenshots/mobile-360-orcamento-mes.png)
 
 - **Comparison with the previous month.** The monthly summary shows which
   categories rose and fell the most compared to the previous month, side by
@@ -168,7 +209,9 @@ Beyond the basic flow above, the app has grown in these directions:
   similar amount, consecutive calendar months) and shows the average amount,
   last month, how many months in a row, the monthly total and a 12-month
   projection — with a warning when the amount rose more than 10% compared to
-  the previous month. "Not recurring" removes the item from the list and the
+  the previous month. Charges with the same description within a month are
+  added up, and a subscription with no charge in the last imported month or the
+  one before it leaves the list. "Not recurring" removes the item from the list and the
   choice is remembered.
 - **Pick up where you left off.** Reloading the page or coming back another
   day keeps transactions, rules, categories, goals and the month chosen in
@@ -176,8 +219,20 @@ Beyond the basic flow above, the app has grown in these directions:
   the top).
 - **Two CSV exports**, not just one: the transactions visible on screen
   (respecting active search/filters) and, separately, the monthly summary by
-  category — both with a `;` separator and a UTF-8 BOM so they open correctly
-  in pt-BR Excel.
+  category — both with a `;` separator, decimal comma and a UTF-8 BOM so they
+  open correctly in pt-BR Excel. Text a spreadsheet would read as a formula
+  gets a leading apostrophe, removed when the file is imported back. The
+  `identificador` column keeps a reimported split transaction from being
+  counted twice. The CSV does not bring back splits, tags, notes or corrected
+  categories; when there are any, the screen points to the backup copy, which
+  keeps everything.
+- **Tags and a note per transaction.** Besides the category, each transaction
+  can get free-form tags (e.g. "travel", "reimbursable", "home") and a short
+  note, edited right on the row, with suggestions from tags already used as
+  you type. The filter bar gets a filter by tag and the summary gets a
+  collapsed "By tag" block with the total for each one and the option to
+  rename or remove a tag across every transaction at once. Both columns are
+  included in the CSV export and in the full backup copy.
 
 ### Light and dark themes
 
@@ -221,12 +276,13 @@ npm run demo:smoke    # same, but automated: opens the home page, imports
                       # the sample CSV with real Playwright, and closes everything itself
 ```
 
-Production bundle size (`npm run build`, measured 2026-12-23): **766.10 kB**
-raw / **134.41 kB** estimated transfer (initial chunk, already including the
-service worker from the "Install as an app" section below — before it was
-754.27 kB / 131.46 kB, a +11.83 kB increase); `leaflet` sits in a separate
-lazy chunk (only loads if the map is used). Within `angular.json`'s budget
-(`maximumError: 1MB`).
+Production bundle size (`npm run build`, measured 2026-12-23): **891.51 kB**
+raw / **167.37 kB** estimated transfer (initial load, already including the
+service worker from the "Install as an app" section below); the printable
+summary and the split-transaction panel are left out of it and only download
+when opened; `leaflet` sits in a separate
+lazy chunk (only loads if the map is used). Above the 700 kB warning in
+`angular.json` and within its limit (`maximumError: 1MB`).
 
 ### Presentation page
 
@@ -341,7 +397,8 @@ that open a browser stay out of CI because they need an ng-m3 checkout with
 Chromium installed; they run locally with `npm run verificar`.
 
 Coverage:
-- `CsvParserService` — parsing valid CSV, malformed lines, decimal values.
+- `CsvParserService` — parsing valid CSV, quotes, decimal and thousands values,
+  dates, and the reason for each ignored line.
 - `CategorizerService` — keyword-based categorization rules.
 - `RulesService` — rules learned from manual corrections, priority,
   reordering, and persistence (reload keeps rules, `limpar()` also clears
@@ -353,6 +410,20 @@ Coverage:
   transactions and rules, corrupted JSON or malformed items not breaking
   anything (filtered out instead), and unavailable storage (blocked or over
   quota) never throwing — the app just falls back to memory-only.
+- `duas-abas.spec.ts` — two tabs editing at once, **Apagar tudo** and undo across
+  tabs, data from a future version preserved, and full storage.
+- `desfazer-renomear-lote.spec.ts` — undo after renaming a category (also from
+  another tab), nothing pointing to a missing category, batch rechecked on
+  confirm, and budget spending.
+- `sequencias-aleatorias.spec.ts` — hundreds of random action sequences (fixed
+  seed) in one and two tabs: undoing everything returns to the start.
+- `trocas-entre-navegadores.spec.ts` — hundreds of random sequences of
+  statements, exported CSV and backup copies between two browsers: the balance is
+  always that of the transactions each one received.
+- `importar-de-novo.spec.ts` — what is a duplicate, what is only similar and what
+  has to keep coming in, including data from the first version.
+- `contas-que-batem.spec.ts` — balance, summary, goals, budget, exports and
+  printout all agree, to the cent.
 - `App` — the full import → categorize → correct flow, including an
   assertion against the real DOM (each row's `<select>` must reflect the
   transaction's actual category, not just internal state), the summary's
@@ -391,9 +462,10 @@ Coverage:
   instead of an implicit "most recent wins" heuristic.
 - **One hero number in the summary, detail behind a disclosure.** Instead of
   a grid of equal-weight cards for every category, the grand total becomes
-  one big headline number, with the top category spelled out right below it
-  and the per-category breakdown hidden behind a `<details>` — the user sees
-  the answer before asking for the detail.
+  one big headline number, with the biggest expense right below it and the
+  per-category breakdown after the transaction list — the user sees the
+  answer before asking for the detail. What is seldom used (importing several
+  files, the data backup, category and amount filters) stays collapsed.
 - **Server-less export.** `ExportService.gerarCsv` builds the CSV in memory
   (no backend) and `baixarCsv` triggers the download via `Blob` + a
   temporary link; the app stays 100% client-side.
@@ -406,7 +478,10 @@ Coverage:
   warn discreetly instead of silently doing nothing. Saved data uses a
   `{ versao, dados }` envelope, but data saved by an earlier app version
   (no envelope) still loads normally — only an unknown future version gets
-  ignored (with a warning). `RulesService` and `App` call it right after
+  ignored (with a warning), and its original content is moved to another key
+  before anything is written. With two tabs open, each write merges what the tab
+  changed with what is on disk (`juntar.ts`: the last change per field wins, and
+  deleting beats editing), and the `storage` event updates the other tab. `RulesService` and `App` call it right after
   each mutation (no `effect()`, so the moment data gets saved stays
   deterministic and easy to test).
 - **Regression test against the real DOM.** A real bug showed up during
@@ -438,16 +513,19 @@ it (see the "Tests" section above); none of them is a promise without a test.
 | Undo | `scripts/eval_desfazer_correcao.py` |
 | Edit/delete rules | `scripts/eval_regras_editar_apagar_desfazer.py` |
 | Chart by category | `scripts/eval_dados_exemplo.py` |
-| Several statement formats | `scripts/eval_importar_csv_formatos.py`, `scripts/eval_importar_formatos_extrato.py` |
+| Several statement formats | `scripts/eval_importar_csv_formatos.py`, `scripts/eval_importar_formatos_extrato.py`, `scripts/eval_linhas_ignoradas.py` |
 | OFX statement import | `scripts/eval_importar_ofx.py` |
+| Import several files at once | `scripts/eval_importar_lote.py` |
 | Duplicate transaction warning | `scripts/eval_avisar_transacao_repetida.py` |
 | Offer to create a rule when correcting | `scripts/eval_oferta_regra.py` |
 | Save/load rules as a file | `scripts/eval_regras_salvar_carregar_arquivo.py` |
 | Goals per category | `scripts/eval_meta_categoria.py` |
+| Total monthly budget ("how much can I still spend") | `scripts/eval_orcamento_mes.py` |
 | Comparison with the previous month | `scripts/eval_comparativo_mes_anterior.py` |
 | Recurring charges ("Every month") | `scripts/eval_recorrentes.py` |
-| Pick up where you left off | `scripts/eval_persistencia_local.py` |
+| Pick up where you left off | `scripts/eval_persistencia_local.py`, `scripts/eval_duas_abas.py` |
 | CSV export (transactions and monthly summary) | `scripts/eval_export_resumo.py` |
+| Tags and a note per transaction | `scripts/eval_etiquetas_nota.py` |
 
 ## License
 

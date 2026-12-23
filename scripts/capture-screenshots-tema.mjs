@@ -86,6 +86,8 @@ async function main() {
     // sobreposição dele intercepta os cliques deste fluxo -- marca como já
     // visto antes de navegar, igual a um usuário que já passou por ele. A
     // primeira visita em si é coberta por scripts/e2e-ajuda-atalhos.mjs.
+    // Data fixa no mês do CSV de exemplo: o orçamento é do mês atual, e o print não muda com o dia.
+    await paginaClara.clock.setFixedTime(new Date('2026-01-28T12:00:00'));
     await paginaClara.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });
@@ -107,6 +109,8 @@ async function main() {
       viewport: { width: 360, height: 760 },
       colorScheme: 'light',
     });
+    // Data fixa no mês do CSV de exemplo: o orçamento é do mês atual, e o print não muda com o dia.
+    await paginaEscura.clock.setFixedTime(new Date('2026-01-28T12:00:00'));
     await paginaEscura.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });

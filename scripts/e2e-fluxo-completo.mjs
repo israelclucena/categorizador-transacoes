@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { portaCompartilhada, subindoServidorProprio, matarServidorProprio } from './e2e-shared-server.mjs';
+import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, lerReais } from './e2e-shared-server.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -67,11 +67,6 @@ function assert(nome, condicao, detalhe = '') {
   resultados.push({ nome, ok: !!condicao, detalhe });
   const status = condicao ? 'OK' : 'FALHOU';
   console.log(`[${status}] ${nome}${detalhe && !condicao ? ` — ${detalhe}` : ''}`);
-}
-
-// `1,234.56` (locale padrão do pipe `number` do Angular, en-US) -> 1234.56
-function parseNumeroExibido(texto) {
-  return Number(texto.replace(/,/g, ''));
 }
 
 function parseRgb(corTexto) {
@@ -314,7 +309,10 @@ async function main() {
     );
     const csvExportado = bufferBaixado.toString('utf8').replace(/^﻿/, '');
     const linhasCsv = csvExportado.trim().split(/\r?\n/);
-    assert('CSV exportado começa com o cabeçalho correto (separador ;)', linhasCsv[0] === 'data;descricao;valor;categoria');
+    assert(
+      'CSV exportado começa com o cabeçalho correto (separador ;)',
+      linhasCsv[0] === 'data;descricao;valor;categoria;etiquetas;nota;identificador',
+    );
     assert(
       'CSV exportado tem cabeçalho + uma linha por transação',
       linhasCsv.length === linhasAmostra.length + 1,
@@ -323,8 +321,8 @@ async function main() {
 
     const linhaUber = linhasCsv.find((l) => l.includes('Uber Trip Centro'));
     assert(
-      'linha exportada da transação corrigida termina com a categoria corrigida (Lazer)',
-      !!linhaUber && linhaUber.endsWith(';Lazer'),
+      'linha exportada da transação corrigida termina com a categoria corrigida (Lazer), etiquetas/nota em branco e o identificador',
+      !!linhaUber && /;Lazer;;;id:[^;]+$/.test(linhaUber),
       `linha="${linhaUber}"`,
     );
 
@@ -360,7 +358,7 @@ async function main() {
     assert('botão "Baixar resumo" aparece após importar', await botaoResumoMensal.isVisible());
 
     const totalTelaTexto = await page.locator('[data-testid="resumo-numero-total"]').textContent();
-    const totalTela = parseNumeroExibido(totalTelaTexto ?? '');
+    const totalTela = lerReais(totalTelaTexto ?? '');
 
     const [downloadResumo] = await Promise.all([page.waitForEvent('download'), botaoResumoMensal.click()]);
     const caminhoResumo = await downloadResumo.path();
@@ -385,7 +383,7 @@ async function main() {
       `linhas=${JSON.stringify(linhasDadosResumo)}`,
     );
 
-    const somaResumo = linhasDadosResumo.reduce((soma, l) => soma + Number(l[2]), 0);
+    const somaResumo = linhasDadosResumo.reduce((soma, l) => soma + Number(l[2].replace(',', '.')), 0);
     assert(
       'a soma dos totais do resumo baixado confere com o número mostrado na tela',
       Math.abs(somaResumo - totalTela) < 0.01,
@@ -401,7 +399,7 @@ async function main() {
 
     assert(
       'existe ao menos uma linha com valor negativo (gasto) no resumo',
-      linhasDadosResumo.some((l) => Number(l[2]) < 0),
+      linhasDadosResumo.some((l) => Number(l[2].replace(',', '.')) < 0),
       `linhas=${JSON.stringify(linhasDadosResumo)}`,
     );
 
@@ -419,7 +417,7 @@ async function main() {
 
     // --- Contraste AA nos textos principais (fundo real da tela, não hardcoded)
     await assertContraste(page, 'contraste AA: título principal (h1)', 'h1', 4.5);
-    await assertContraste(page, 'contraste AA: subtítulo', '.subtitulo', 4.5);
+    await assertContraste(page, 'contraste AA: aviso sob o título', '.aviso-privacidade', 4.5);
     await assertContraste(page, 'contraste AA: célula de dados da tabela', '.painel-tabela tbody td', 4.5);
     await assertContraste(page, 'contraste AA: botão "Importar CSV" (texto sobre cor primária)', '.botao-arquivo', 4.5);
     await assertContraste(

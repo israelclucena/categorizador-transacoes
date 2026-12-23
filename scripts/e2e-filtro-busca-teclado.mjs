@@ -101,7 +101,7 @@ async function contarLinhas(page) {
 // Pressiona Tab (ou Shift+Tab) repetidamente até o foco chegar no elemento que bate
 // com `testid` (ou um descendente/host do shadow DOM) -- robusto a quanto o caminho
 // até lá tiver, ao contrário de contar um número fixo de Tabs.
-async function tabAte(page, testid, { reverso = false, max = 60 } = {}) {
+async function tabAte(page, testid, { reverso = false, max = 200 } = {}) {
   for (let i = 0; i < max; i++) {
     const chegou = await page.evaluate(
       (id) => document.activeElement?.closest(`[data-testid="${id}"]`) != null,
@@ -190,6 +190,10 @@ async function main() {
     // ================= 2. Tab (sem mouse) até o GRUPO de categoria, setas até "Transporte" =================
     // O grupo inteiro (todas as categorias + "Só sem categoria") é 1 parada só de Tab -- dentro
     // dele, ArrowDown/ArrowUp movem o foco sem precisar de mais Tabs.
+    // Os filtros de categoria e valor ficam recolhidos: abre pelo teclado, uma vez.
+    const chegouNoMaisFiltros = await tabAte(page, 'mais-filtros');
+    assert('Tab (sem mouse) a partir da busca chega em "Filtrar por categoria e valor"', chegouNoMaisFiltros);
+    await page.keyboard.press('Enter');
     const chegouNoGrupo = await tabAte(page, 'filtro-categorias');
     assert('Tab (sem mouse) a partir da busca chega no grupo de categorias (1 parada só)', chegouNoGrupo);
     const chegouNaCategoria = await moverNoGrupoCategoria(page, 'Transporte');
@@ -280,7 +284,7 @@ async function main() {
       textoVazio,
     );
     const resumoVazio = await page.locator('[data-testid="filtros-resumo"]').innerText();
-    assert('região aria-live anuncia "0 transação" no estado vazio', resumoVazio.includes('0 transação'), resumoVazio);
+    assert('região aria-live anuncia "0 transações" no estado vazio', resumoVazio.includes('0 transações'), resumoVazio);
 
     // ================= 7. "Limpar filtros" de novo volta para as 15 transações =================
     const chegouNoLimpar2 = await tabAte(page, 'botao-limpar-filtros');
@@ -318,6 +322,12 @@ async function main() {
       linhasCsvBaixado.length === 2 && linhasCsvBaixado[1].includes('Uber Trip Centro'),
       `linhas=${JSON.stringify(linhasCsvBaixado)}`,
     );
+    // O anúncio entra na tela no ciclo seguinte ao download; espera por ele antes de conferir o texto.
+    await page
+      .waitForFunction(() => /Exportando/.test(document.querySelector('[data-testid="anuncio-correcao"]')?.textContent ?? ''), null, {
+        timeout: 5000,
+      })
+      .catch(() => {});
     const anuncioExportacao = await page.locator('[data-testid="anuncio-correcao"]').innerText();
     assert(
       'o anúncio de leitor de tela avisa que a exportação foi só do recorte filtrado (1 de 15)',

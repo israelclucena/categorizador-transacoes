@@ -140,6 +140,7 @@ async function main() {
     // order no estado vazio (UX-CATEG-4: oculto enquanto não há
     // transação/regra pra apagar).
     await page.keyboard.press('Tab'); // input-csv
+    await page.keyboard.press('Tab'); // botao-carregar-exemplo
     await page.keyboard.press('Tab'); // link-exemplo
     const estiloFoco = await page.evaluate(() => {
       const el = document.activeElement;
@@ -168,7 +169,7 @@ async function main() {
     // Confirma a importação SÓ com teclado: Tab até o foco entrar no botão
     // "Confirmar importação" e Enter (nenhum page.mouse / .click()).
     let chegouNoConfirmar = false;
-    for (let i = 0; i < 20 && !chegouNoConfirmar; i++) {
+    for (let i = 0; i < 200 && !chegouNoConfirmar; i++) {
       await page.keyboard.press('Tab');
       chegouNoConfirmar = await page.evaluate(
         () => document.activeElement?.closest('[data-testid="botao-confirmar-importacao"]') != null,
@@ -203,7 +204,7 @@ async function main() {
     // 1a transação -- contar Tabs é frágil (depende de onde o foco estava
     // antes), o alvo real é esse elemento específico.
     let chegou = false;
-    for (let i = 0; i < 20 && !chegou; i++) {
+    for (let i = 0; i < 200 && !chegou; i++) {
       await page.keyboard.press('Tab');
       chegou = await page.evaluate(
         (testid) => document.activeElement?.closest(`[data-testid="${testid}"]`) != null,

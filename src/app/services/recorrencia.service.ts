@@ -47,7 +47,7 @@ export interface ItemRecorrente {
   /** Descrição normalizada -- identifica o grupo e é a chave usada para "Não é recorrente". */
   chave: string;
   nome: string;
-  /** Média dos valores (com sinal) dos meses da cadeia atual. */
+  /** Média, entre os meses da cadeia atual, do total cobrado em cada mês (com sinal). */
   valorMedio: number;
   ultimoMes: string;
   /** Quantos meses de calendário consecutivos, terminando em `ultimoMes`, têm essa cobrança. */
@@ -62,11 +62,13 @@ export interface ItemRecorrente {
  * Detecta cobranças recorrentes (assinaturas) entre as despesas (`valor < 0`): mesma descrição
  * normalizada, em meses de calendário consecutivos terminando no mês mais recente dessa descrição,
  * com valores parecidos entre si (tolerância de 10% por transição, com no máximo uma transição fora
- * da tolerância -- permite um reajuste de preço sem deixar de ser a mesma assinatura). Itens cuja
+ * da tolerância -- permite um reajuste de preço sem deixar de ser a mesma assinatura). Cobranças de
+ * mesma descrição dentro do mês são somadas. Só conta o que teve cobrança no mês mais recente de
+ * `transacoes` ou no anterior a ele: antes disso, a assinatura já foi encerrada. Itens cuja
  * chave está em `dispensados` nunca aparecem, mesmo que o padrão continue batendo.
  */
 export function detectarRecorrentes(transacoes: Transacao[], dispensados: ReadonlySet<string>): ItemRecorrente[] {
-  const porChave = new Map<string, Map<string, number[]>>();
+  const porChave = new Map<string, Map<string, number>>();
   for (const transacao of transacoes) {
     if (transacao.valor >= 0) continue;
     const chave = normalizarDescricaoRecorrente(transacao.descricao);
@@ -76,27 +78,20 @@ export function detectarRecorrentes(transacoes: Transacao[], dispensados: Readon
       porChave.set(chave, new Map());
     }
     const porMes = porChave.get(chave)!;
-    if (!porMes.has(mes)) {
-      porMes.set(mes, []);
-    }
-    porMes.get(mes)!.push(transacao.valor);
+    porMes.set(mes, (porMes.get(mes) ?? 0) + transacao.valor);
   }
 
+  const ultimoMesImportado = transacoes.reduce((ultimo, { data }) => (data > ultimo ? data : ultimo), '').slice(0, 7);
   const resultado: ItemRecorrente[] = [];
-  for (const [chave, porMes] of porChave) {
-    const meses = [...porMes.keys()].sort();
+  for (const [chave, totalPorMes] of porChave) {
+    const meses = [...totalPorMes.keys()].sort();
     if (meses.length < 2) continue;
-
-    const mediaPorMes = new Map(
-      meses.map((mes) => {
-        const valores = porMes.get(mes)!;
-        return [mes, valores.reduce((soma, valor) => soma + valor, 0) / valores.length] as const;
-      }),
-    );
+    const ultimoMes = meses[meses.length - 1];
+    if (ultimoMes !== ultimoMesImportado && proximoMes(ultimoMes) !== ultimoMesImportado) continue;
 
     // Cadeia de meses consecutivos terminando no mais recente -- um mês faltando no meio
     // interrompe a cadeia (os meses mais antigos, antes da lacuna, ficam de fora da contagem).
-    const cadeia: string[] = [meses[meses.length - 1]];
+    const cadeia: string[] = [ultimoMes];
     for (let i = meses.length - 2; i >= 0; i--) {
       const anterior = meses[i];
       if (proximoMes(anterior) !== cadeia[0]) break;
@@ -106,24 +101,24 @@ export function detectarRecorrentes(transacoes: Transacao[], dispensados: Readon
 
     let transicoesForaDaTolerancia = 0;
     for (let i = 1; i < cadeia.length; i++) {
-      const valorAnterior = Math.abs(mediaPorMes.get(cadeia[i - 1])!);
-      const valorAtual = Math.abs(mediaPorMes.get(cadeia[i])!);
+      const valorAnterior = Math.abs(totalPorMes.get(cadeia[i - 1])!);
+      const valorAtual = Math.abs(totalPorMes.get(cadeia[i])!);
       const base = valorAnterior === 0 ? valorAtual : valorAnterior;
       const diferenca = base === 0 ? 0 : Math.abs(valorAtual - valorAnterior) / base;
       if (diferenca > TOLERANCIA_VALOR) transicoesForaDaTolerancia++;
     }
     if (transicoesForaDaTolerancia > TRANSICOES_FORA_DA_TOLERANCIA_MAX) continue;
 
-    const valorMedio = cadeia.reduce((soma, mes) => soma + mediaPorMes.get(mes)!, 0) / cadeia.length;
-    const valorUltimo = Math.abs(mediaPorMes.get(cadeia[cadeia.length - 1])!);
-    const valorPenultimo = Math.abs(mediaPorMes.get(cadeia[cadeia.length - 2])!);
+    const valorMedio = cadeia.reduce((soma, mes) => soma + totalPorMes.get(mes)!, 0) / cadeia.length;
+    const valorUltimo = Math.abs(totalPorMes.get(cadeia[cadeia.length - 1])!);
+    const valorPenultimo = Math.abs(totalPorMes.get(cadeia[cadeia.length - 2])!);
     const percentualVariacao = valorPenultimo === 0 ? null : ((valorUltimo - valorPenultimo) / valorPenultimo) * 100;
 
     resultado.push({
       chave,
       nome: capitalizar(chave),
       valorMedio,
-      ultimoMes: cadeia[cadeia.length - 1],
+      ultimoMes,
       mesesSeguidos: cadeia.length,
       subiuMaisDe10: percentualVariacao !== null && percentualVariacao > 10,
       percentualVariacao,
@@ -143,9 +138,19 @@ export class RecorrenciaService {
   private readonly _dispensados = signal<ReadonlySet<string>>(new Set(this.persistence.carregarRecorrentesDispensadas()));
   readonly dispensados = this._dispensados.asReadonly();
 
+  constructor() {
+    this.persistence.acompanhar('recorrentes-dispensadas', (chaves) => this._dispensados.set(new Set(chaves)));
+  }
+
   dispensar(chave: string): void {
     if (this._dispensados().has(chave)) return;
     this._dispensados.update((atual) => new Set(atual).add(chave));
+    this.persistir();
+  }
+
+  /** Substitui a lista pela de uma cópia restaurada. */
+  restaurar(chaves: string[]): void {
+    this._dispensados.set(new Set(chaves));
     this.persistir();
   }
 

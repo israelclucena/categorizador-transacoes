@@ -72,7 +72,7 @@ function assert(nome, condicao, detalhe = '') {
 
 // Pressiona Tab repetidamente até o foco chegar no elemento que bate com `testid`
 // (ou um descendente dele), ou esgotar `max` tentativas.
-async function tabAte(page, testid, max = 60) {
+async function tabAte(page, testid, max = 200) {
   for (let i = 0; i < max; i++) {
     const chegou = await page.evaluate(
       (id) => document.activeElement?.closest(`[data-testid="${id}"]`) != null,

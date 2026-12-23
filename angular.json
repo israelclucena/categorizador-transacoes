@@ -67,7 +67,8 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "setupFiles": ["src/test-setup-element-internals.ts"]
+            "setupFiles": ["src/test-setup-element-internals.ts",
+              "src/test-setup-tempo.ts"]
           }
         }
       }

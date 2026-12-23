@@ -116,6 +116,8 @@ async function main() {
     // Um único viewport pro fluxo inteiro -- quadros do mesmo tamanho
     // simplificam o GIF final (sem precisar reescalar entre quadros).
     const pagina = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    // Data fixa no mês do CSV de exemplo: o orçamento é do mês atual, e o print não muda com o dia.
+    await pagina.clock.setFixedTime(new Date('2026-01-28T12:00:00'));
     await pagina.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });

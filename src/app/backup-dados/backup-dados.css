@@ -1,55 +1,12 @@
 :host {
   display: block;
-  margin-bottom: 1.5rem;
-}
-
-.backup-dados {
-  border: 1px solid var(--md-sys-color-outline);
-  border-radius: var(--md-sys-shape-corner-medium);
-  background: var(--md-sys-color-surface-container);
-  padding: 1rem;
-}
-
-.backup-dados h2 {
-  font-size: 1.1rem;
-  margin: 0 0 0.25rem;
-}
-
-.backup-dados-subtitulo {
-  color: var(--md-sys-color-on-surface-variant);
-  margin: 0 0 1rem;
 }
 
 .backup-dados-acoes {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-}
-
-.backup-dados-botao-arquivo {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  padding: 0.6rem 1.25rem;
-  border-radius: var(--md-sys-shape-corner-medium);
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.backup-dados-botao-arquivo input[type='file'] {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.backup-dados-botao-arquivo:has(input:focus-visible) {
-  box-shadow:
-    0 0 0 2px var(--md-sys-color-on-primary),
-    0 0 0 4px var(--md-sys-color-on-surface);
+  gap: 0.5rem;
 }
 
 .backup-dados-erro {
@@ -60,7 +17,7 @@
 .backup-dados-previa {
   margin-top: 1rem;
   padding-top: 1rem;
-  border-top: 1px solid var(--md-sys-color-outline);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .backup-dados-previa h3 {
@@ -104,15 +61,4 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-}
-
-@media (max-width: 420px) {
-  .backup-dados-acoes {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .backup-dados-botao-arquivo {
-    justify-content: center;
-  }
 }

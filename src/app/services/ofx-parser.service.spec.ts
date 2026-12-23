@@ -108,4 +108,29 @@ describe('OfxParserService', () => {
     expect(pareceOfx(OFX_2X_XML)).toBe(true);
     expect(pareceOfx('data,descricao,valor\n2026-01-01,Mercado,-10')).toBe(false);
   });
+
+  const comValores = (...valores: string[]) =>
+    `<OFX>\n${valores
+      .map((valor, i) => `<STMTTRN>\n<DTPOSTED>20260101\n<TRNAMT>${valor}\n<FITID>${i}\n<NAME>Compra\n</STMTTRN>`)
+      .join('\n')}\n</OFX>`;
+
+  it.each([
+    ['-1,234.56', -1234.56],
+    ['-1.234,56', -1234.56],
+    ['1,234,567.89', 1234567.89],
+    ['-1234.56', -1234.56],
+    ['+10,5', 10.5],
+  ])('valor %s é lido como %d', (texto, esperado) => {
+    expect(service.parse(comValores(texto)).map((linha) => linha.valor)).toEqual([esperado]);
+  });
+
+  it('valor que pode ser milhar ou decimal é decidido pelos outros valores do arquivo', () => {
+    expect(service.parse(comValores('-1,234', '-45.90')).map((linha) => linha.valor)).toEqual([-1234, -45.9]);
+  });
+
+  it('valor em dúvida não é adivinhado: vai para as ignoradas com a linha e o motivo', () => {
+    const { linhas, ignoradas } = service.ler(comValores('-1.234', '-50'));
+    expect(linhas.map((linha) => linha.valor)).toEqual([-50]);
+    expect(ignoradas).toEqual([{ linha: 2, motivo: 'valor "-1.234" ambíguo: pode ser 1234 ou 1,234' }]);
+  });
 });

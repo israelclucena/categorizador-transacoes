@@ -123,16 +123,16 @@ def check_sem_lib_grafico_nova() -> None:
 def check_wiring_app() -> None:
     app_ts = (ROOT / "src/app/app.ts").read_text(encoding="utf-8")
     app_html = (ROOT / "src/app/app.html").read_text(encoding="utf-8")
-    painel_html = (ROOT / "src/app/painel-resumo/painel-resumo.html").read_text(encoding="utf-8")
+    painel_html = (ROOT / "src/app/painel-analises/painel-analises.html").read_text(encoding="utf-8")
     checks = {
         "app.ts expõe itensEvolucaoMeses": "itensEvolucaoMeses = computed" in app_ts,
         "app.ts expõe mesesJanelaEvolucao (até 6 meses)": "mesesJanelaEvolucao = computed" in app_ts,
         "app.ts expõe mediaEvolucaoMeses e mesMaisAltoEvolucaoMeses": "mediaEvolucaoMeses = computed" in app_ts and "mesMaisAltoEvolucaoMeses = computed" in app_ts,
-        "app.html passa os inputs para app-painel-resumo": "[itensEvolucaoMeses]=\"itensEvolucaoMeses()\"" in app_html,
-        "painel-resumo.html usa app-evolucao-meses": "<app-evolucao-meses" in painel_html,
+        "app.html passa os inputs para app-painel-analises": "[itensEvolucaoMeses]=\"itensEvolucaoMeses()\"" in app_html,
+        "painel-analises.html usa app-evolucao-meses": "<app-evolucao-meses" in painel_html,
     }
     ok = all(checks.values())
-    record("app.ts/app.html/painel-resumo.html ligam a evolução dos últimos meses de ponta a ponta", ok, str(checks))
+    record("app.ts/app.html/painel-analises.html ligam a evolução dos últimos meses de ponta a ponta", ok, str(checks))
 
 
 def check_spec_coverage() -> None:

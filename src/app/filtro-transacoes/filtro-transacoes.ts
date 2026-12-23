@@ -1,11 +1,17 @@
-import { DecimalPipe } from '@angular/common';
-import { Component, ElementRef, effect, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, input, output, signal, viewChild } from '@angular/core';
 import { ButtonComponent, CheckboxComponent } from 'ng-m3';
 import { Categoria } from '../models/transaction';
+import { ReaisPipe } from '../formato/formato';
 
 /** Evento de um clique numa checkbox de categoria: qual categoria e o novo estado (marcada ou não). */
 export interface AlternarCategoriaEvento {
   categoria: Categoria;
+  selecionada: boolean;
+}
+
+/** Evento de um clique numa checkbox de etiqueta: qual etiqueta e o novo estado (marcada ou não). */
+export interface AlternarEtiquetaEvento {
+  etiqueta: string;
   selecionada: boolean;
 }
 
@@ -18,7 +24,7 @@ export interface AlternarCategoriaEvento {
  */
 @Component({
   selector: 'app-filtro-transacoes',
-  imports: [DecimalPipe, ButtonComponent, CheckboxComponent],
+  imports: [ReaisPipe, ButtonComponent, CheckboxComponent],
   templateUrl: './filtro-transacoes.html',
   styleUrl: './filtro-transacoes.css',
 })
@@ -27,6 +33,9 @@ export class FiltroTransacoesComponent {
   readonly categoriasDisponiveis = input.required<Categoria[]>();
   readonly categoriasSelecionadas = input.required<ReadonlySet<Categoria>>();
   readonly somenteSemCategoria = input.required<boolean>();
+  /** Etiquetas usadas em ao menos uma transação (vem de `app.ts/etiquetasConhecidas`); [] = nenhuma etiqueta criada ainda. */
+  readonly etiquetasDisponiveis = input.required<string[]>();
+  readonly etiquetasSelecionadas = input.required<ReadonlySet<string>>();
   readonly valorMinTexto = input.required<string>();
   readonly valorMaxTexto = input.required<string>();
   readonly contagem = input.required<number>();
@@ -35,10 +44,26 @@ export class FiltroTransacoesComponent {
 
   readonly buscaChange = output<string>();
   readonly categoriaToggle = output<AlternarCategoriaEvento>();
+  readonly etiquetaToggle = output<AlternarEtiquetaEvento>();
   readonly somenteSemCategoriaChange = output<boolean>();
   readonly valorMinChange = output<string>();
   readonly valorMaxChange = output<string>();
   readonly limpar = output<void>();
+
+  /** Os filtros menos usados ficam recolhidos para a lista aparecer logo; abrem sozinhos quando um
+   * deles está valendo, e só a pessoa fecha. */
+  protected readonly maisFiltrosAbertos = signal(false);
+  private readonly abrirQuandoValendo = effect(() => {
+    const valendo =
+      this.categoriasSelecionadas().size > 0 ||
+      this.etiquetasSelecionadas().size > 0 ||
+      this.somenteSemCategoria() ||
+      this.valorMinTexto() !== '' ||
+      this.valorMaxTexto() !== '';
+    if (valendo) {
+      this.maisFiltrosAbertos.set(true);
+    }
+  });
 
   private readonly listaCategoriasEl = viewChild<ElementRef<HTMLElement>>('listaCategorias');
 
@@ -112,5 +137,9 @@ export class FiltroTransacoesComponent {
 
   estaSelecionada(categoria: Categoria): boolean {
     return this.categoriasSelecionadas().has(categoria);
+  }
+
+  estaEtiquetaSelecionada(etiqueta: string): boolean {
+    return this.etiquetasSelecionadas().has(etiqueta);
   }
 }

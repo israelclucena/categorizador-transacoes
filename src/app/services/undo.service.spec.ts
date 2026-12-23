@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { LIMITE_PILHA_DESFAZER, UndoService } from './undo.service';
+import { Transacao } from '../models/transaction';
+import { LIMITE_PILHA_DESFAZER, prepararReversao, UndoService } from './undo.service';
 
 describe('UndoService', () => {
   let service: UndoService;
@@ -70,5 +71,39 @@ describe('UndoService', () => {
 
     expect(service.podeDesfazer()).toBe(false);
     expect(restaurar).not.toHaveBeenCalled();
+  });
+});
+
+describe('prepararReversao', () => {
+  const base: Transacao = {
+    id: 't1',
+    data: '2026-01-02',
+    descricao: 'Mercado Exemplo',
+    valor: -10,
+    categoria: 'Alimentação',
+    categoriaCorrigida: false,
+  };
+  const outra: Transacao = { ...base, id: 't2' };
+
+  it('volta só os campos que a ação mudou e mantém outro campo alterado depois', () => {
+    const reverter = prepararReversao([base, outra], [{ ...base, categoria: 'Lazer' }, outra]);
+
+    const atual = [{ ...base, categoria: 'Lazer', nota: 'escrita depois' }, outra];
+
+    expect(reverter(atual)).toEqual([{ ...base, nota: 'escrita depois' }, outra]);
+  });
+
+  it('campo alterado de novo depois da ação fica com o valor mais recente', () => {
+    const reverter = prepararReversao([base], [{ ...base, categoria: 'Lazer' }]);
+    const atual = [{ ...base, categoria: 'Saúde' }];
+
+    expect(reverter(atual)).toEqual(atual);
+  });
+
+  it('mantém transação que entrou depois e não ressuscita a que saiu', () => {
+    const reverter = prepararReversao([base, outra], [{ ...base, nota: 'a' }, { ...outra, nota: 'a' }]);
+    const nova: Transacao = { ...base, id: 't3', nota: 'a' };
+
+    expect(reverter([{ ...outra, nota: 'a' }, nova])).toEqual([outra, nova]);
   });
 });

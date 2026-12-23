@@ -13,7 +13,7 @@ Critérios (definidos antes de avaliar, Protocolo Gerador-Avaliador):
 5. specs cobrem: desfazer correção (incluindo a regra aprendida por ela),
    desfazer edição de regra e o limite da pilha.
 6. `ng test` roda e passa 100% (suite inteira).
-7. Mutação: remover a chamada a restaurarRegras dentro do
+7. Mutação: remover a chamada a reverterRegras dentro do
    restaurar() da correção faz o spec de mutação (linha com "mutação" no
    nome) falhar — provado ao vivo, não só assumido.
 
@@ -69,7 +69,7 @@ def check_empilhamento_antes_de_mutar() -> None:
             re.search(r"corrigirCategoria[\s\S]{0,900}this\.undoService\.empilhar", texto)
         ),
         "restaurar da correção reverte categoria E regra": bool(
-            re.search(r"restaurar:\s*\(\)\s*=>\s*\{[\s\S]{0,400}this\.rulesService\.restaurarRegras", texto)
+            re.search(r"restaurar:\s*\(\)\s*=>\s*\{\s*this\.reverterTransacoes\(reverter\);\s*reverterRegras\(\);", texto)
         ),
         "edição de regra empilha via empilharEdicaoDeRegra": "empilharEdicaoDeRegra" in texto
         and "this.undoService.empilhar" in texto,
@@ -150,18 +150,18 @@ def run_ng_test() -> None:
 
 
 def check_mutacao_restaurar_regras() -> None:
-    """Remove ao vivo a chamada a restaurarRegras() do restaurar() da correção,
+    """Remove ao vivo a chamada a reverterRegras() do restaurar() da correção,
     roda só o spec de mutação, confirma que fica vermelho, e devolve o arquivo
     ao estado original (sucesso ou falha)."""
     path = ROOT / "src/app/app.ts"
     original = path.read_text(encoding="utf-8")
-    alvo = "        this.persistence.salvarTransacoes(this.transacoes());\n        this.rulesService.restaurarRegras(regrasAntes);\n      },"
+    alvo = "        this.reverterTransacoes(reverter);\n        reverterRegras();\n      },"
     if alvo not in original:
-        record("mutação (remover restaurarRegras) deixa o spec vermelho", False, "trecho alvo não encontrado — código mudou de forma?")
+        record("mutação (remover reverterRegras) deixa o spec vermelho", False, "trecho alvo não encontrado — código mudou de forma?")
         return
     mutado = original.replace(
         alvo,
-        "        this.persistence.salvarTransacoes(this.transacoes());\n        // MUTATION-EVAL\n      },",
+        "        this.reverterTransacoes(reverter);\n        // MUTATION-EVAL\n      },",
         1,
     )
     try:
@@ -175,7 +175,7 @@ def check_mutacao_restaurar_regras() -> None:
         )
         saida = sem_ansi(proc.stdout + proc.stderr)
         ok = proc.returncode != 0 and ("1 failed" in saida or "FAIL" in saida)
-        record("mutação (remover restaurarRegras) deixa o spec de mutação vermelho", ok, saida[-800:] if not ok else "confirmado: falhou como esperado")
+        record("mutação (remover reverterRegras) deixa o spec de mutação vermelho", ok, saida[-800:] if not ok else "confirmado: falhou como esperado")
     finally:
         path.write_text(original, encoding="utf-8")
 

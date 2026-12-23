@@ -1,9 +1,11 @@
-import { DecimalPipe } from '@angular/common';
 import { Component, CUSTOM_ELEMENTS_SCHEMA, input, output } from '@angular/core';
 import { ButtonComponent, SelectComponent } from 'ng-m3';
 import { Categoria, Transacao } from '../models/transaction';
 import type { ComparativoCategoria } from '../app';
 import { EstadoMeta, ROTULOS_ESTADO_META } from '../services/metas.service';
+import { ProgressoOrcamento } from '../services/orcamento.service';
+import { OrcamentoMesComponent } from '../orcamento-mes/orcamento-mes';
+import { DataBrPipe, PercentualPipe, ReaisPipe, formatarPercentual, formatarReais } from '../formato/formato';
 
 export interface ItemCategoriaMesResumo {
   categoria: Categoria;
@@ -15,6 +17,8 @@ export interface ItemCategoriaMesResumo {
 
 export interface ItemMetaMesResumo extends ItemCategoriaMesResumo {
   meta: number | null;
+  /** Quanto a categoria gastou no mês, sempre positivo. */
+  valorMesMeta: number;
   estadoMeta: EstadoMeta;
   percentualMeta: number | null;
   larguraMeta: number;
@@ -22,12 +26,13 @@ export interface ItemMetaMesResumo extends ItemCategoriaMesResumo {
 
 @Component({
   selector: 'app-resumo-impressao',
-  imports: [DecimalPipe, ButtonComponent, SelectComponent],
+  imports: [DataBrPipe, PercentualPipe, ReaisPipe, ButtonComponent, SelectComponent, OrcamentoMesComponent],
   templateUrl: './resumo-impressao.html',
   styleUrl: './resumo-impressao.css',
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class ResumoImpressaoComponent {
+  readonly progressoOrcamentoMesResumo = input.required<ProgressoOrcamento>();
   readonly mesesDisponiveis = input.required<string[]>();
   readonly mesResumoEfetivo = input.required<string | null>();
   readonly totalMesResumo = input.required<number>();
@@ -51,6 +56,8 @@ export class ResumoImpressaoComponent {
     return `${mesNumero}/${ano}`;
   }
 
+  protected readonly abs = Math.abs;
+
   rotuloEstadoMeta(estado: EstadoMeta): string {
     return ROTULOS_ESTADO_META[estado].texto;
   }
@@ -65,8 +72,8 @@ export class ResumoImpressaoComponent {
       return `${item.categoria}: sem meta definida.`;
     }
     return (
-      `${item.categoria}: gastou ${Math.abs(item.valor).toFixed(2)} de uma meta de ${item.meta.toFixed(2)}` +
-      ` (${item.percentualMeta.toFixed(1)} por cento). ${this.rotuloEstadoMeta(item.estadoMeta)}.`
+      `${item.categoria}: gastou ${formatarReais(item.valorMesMeta)} de uma meta de ${formatarReais(item.meta)}` +
+      ` (${formatarPercentual(item.percentualMeta)} por cento). ${this.rotuloEstadoMeta(item.estadoMeta)}.`
     );
   }
 

@@ -1,0 +1,108 @@
+<details
+  class="recolhivel cartao"
+  aria-label="Importar vários arquivos de uma vez"
+  [open]="aberto()"
+  (toggle)="aberto.set($any($event.target).open)"
+  data-testid="painel-importar-lote"
+>
+  <summary><h2 class="titulo-cartao">Importar vários arquivos</h2></summary>
+  <p class="apenas-leitor-de-tela" role="status" aria-live="polite" data-testid="anuncio-lote">
+    {{ anuncio() }}
+  </p>
+
+  @if (fila().length === 0) {
+    <div
+      class="zona-soltar"
+      [class.zona-soltar-ativa]="arrastando()"
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave()"
+      (drop)="onDrop($event)"
+    >
+      <label class="botao-arquivo contornado">
+        Escolher arquivos
+        <input
+          type="file"
+          multiple
+          accept=".csv,text/csv,.ofx,application/x-ofx"
+          (change)="onArquivosSelecionados($event)"
+          data-testid="input-lote"
+        />
+      </label>
+      <p class="dica-soltar">ou arraste até {{ limite }} arquivos CSV ou OFX para cá</p>
+    </div>
+
+    @if (arquivosIgnorados() > 0) {
+      <p class="aviso-limite-lote" role="alert" data-testid="aviso-limite-lote">
+        {{ arquivosIgnorados() }} arquivo(s) além do limite de {{ limite }} foram ignorados nesta
+        seleção.
+      </p>
+    }
+    <ng-content></ng-content>
+  } @else {
+    <h3 class="titulo-lote">Importando {{ fila().length }} arquivo(s)</h3>
+
+    <ul class="fila-lote" data-testid="fila-lote">
+      @for (item of fila(); track item.nomeArquivo) {
+        <li
+          class="item-fila"
+          [class.item-fila-erro]="item.status === 'erro'"
+          data-testid="item-fila-lote"
+        >
+          <span class="item-fila-nome">{{ item.nomeArquivo }}</span>
+          @if (item.status === 'processando') {
+            <span class="item-fila-status">processando…</span>
+          } @else if (item.status === 'erro') {
+            <span class="item-fila-status item-fila-status-erro">erro — {{ item.erro }}</span>
+          } @else {
+            <span class="item-fila-status"
+              >{{ queEntram(item) }} nova(s), {{ item.repetidas }} duplicada(s) ignorada(s){{
+                trechoParecidas(item.parecidas)
+              }}</span
+            >
+            <app-linhas-ignoradas [ignoradas]="item.ignoradas"></app-linhas-ignoradas>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (finalizado()) {
+      <p class="resumo-lote" data-testid="resumo-lote">
+        Total: <strong>{{ totalNovas() }}</strong> nova(s),
+        <strong>{{ totalRepetidas() }}</strong> duplicada(s) ignorada(s),
+        <strong>{{ totalErros() }}</strong> arquivo(s) com erro{{ trechoParecidas(totalParecidas())
+        }}{{ trechoIgnoradas(totalIgnoradas()) }}.
+      </p>
+      @if (totalParecidas() > 0) {
+        <app-aviso-parecidas
+          onde="lote"
+          [total]="totalParecidas()"
+          [pular]="pularParecidas()"
+          (pularMudou)="pularParecidas.set($event)"
+        ></app-aviso-parecidas>
+      }
+      <div class="acoes-lote">
+        <iu-button
+          variant="primary"
+          label="Confirmar importação do lote"
+          data-testid="botao-confirmar-lote"
+          (clicked)="confirmarLote()"
+        ></iu-button>
+        <iu-button
+          variant="outlined"
+          label="Cancelar"
+          data-testid="botao-cancelar-lote"
+          (clicked)="cancelarLote()"
+        ></iu-button>
+      </div>
+    } @else {
+      <div class="acoes-lote">
+        <iu-button
+          variant="outlined"
+          label="Cancelar"
+          data-testid="botao-cancelar-lote"
+          (clicked)="cancelarLote()"
+        ></iu-button>
+      </div>
+    }
+  }
+</details>

@@ -1,8 +1,15 @@
-<section class="backup-dados" aria-label="Seus dados" data-testid="painel-backup-dados">
-  <h2>Seus dados</h2>
-  <p class="backup-dados-subtitulo">
-    Todos os seus dados (transações, regras, metas, categorias e preferências) ficam só neste navegador.
-    Baixe uma cópia pra guardar ou levar a outro aparelho, e restaure a cópia quando precisar.
+<details
+  class="recolhivel cartao"
+  aria-label="Seus dados"
+  [open]="aberto()"
+  (toggle)="aberto.set($any($event.target).open)"
+  data-testid="painel-backup-dados"
+>
+  <summary><h2 class="titulo-cartao">Seus dados</h2></summary>
+  <p class="legenda-cartao">
+    Todos os seus dados (transações, regras, metas, categorias e preferências) ficam só neste
+    navegador. Baixe uma cópia para guardar ou levar a outro aparelho, e restaure a cópia quando
+    precisar.
   </p>
 
   <div class="backup-dados-acoes">
@@ -14,7 +21,7 @@
       (clicked)="baixarCopia()"
     ></iu-button>
 
-    <label class="backup-dados-botao-arquivo">
+    <label class="botao-arquivo contornado">
       Restaurar cópia
       <input
         type="file"
@@ -31,7 +38,11 @@
   }
 
   @if (plano(); as plano) {
-    <section class="backup-dados-previa" aria-label="Confirmar restauração da cópia" data-testid="painel-backup-previa">
+    <section
+      class="backup-dados-previa"
+      aria-label="Confirmar restauração da cópia"
+      data-testid="painel-backup-previa"
+    >
       <h3>Confirme a restauração</h3>
 
       <fieldset class="backup-dados-modo" data-testid="backup-modo">
@@ -63,21 +74,40 @@
       <ul class="backup-dados-resumo" data-testid="backup-resumo">
         @if (plano.modo === 'juntar') {
           <li>
-            {{ plano.resumo.transacoesNovas }} transação(ões) nova(s) de {{ plano.resumo.totalTransacoesArquivo }} no
-            arquivo ({{ plano.resumo.transacoesJaExistiam }} já existia(m) e não serão duplicadas).
+            {{ plano.resumo.transacoesNovas }} transação(ões) nova(s) de
+            {{ plano.resumo.totalTransacoesArquivo }} no arquivo ({{
+              plano.resumo.transacoesJaExistiam
+            }}
+            já existia(m) e não serão duplicadas).
           </li>
           <li>
-            {{ plano.resumo.regrasNovas }} regra(s) nova(s) de {{ plano.resumo.totalRegrasArquivo }} no arquivo
-            ({{ plano.resumo.regrasJaExistiam }} já existia(m)).
+            {{ plano.resumo.regrasNovas }} regra(s) nova(s) de
+            {{ plano.resumo.totalRegrasArquivo }} no arquivo ({{ plano.resumo.regrasJaExistiam }} já
+            existia(m)).
           </li>
           <li>
-            {{ plano.resumo.categoriasNovas }} categoria(s) nova(s) de {{ plano.resumo.totalCategoriasArquivo }} no
-            arquivo ({{ plano.resumo.categoriasJaExistiam }} já existia(m)).
+            {{ plano.resumo.categoriasNovas }} categoria(s) nova(s) de
+            {{ plano.resumo.totalCategoriasArquivo }} no arquivo ({{
+              plano.resumo.categoriasJaExistiam
+            }}
+            já existia(m)).
           </li>
           <li>
-            {{ plano.resumo.metasNovas }} meta(s) nova(s) de {{ plano.resumo.totalMetasArquivo }} no arquivo
-            ({{ plano.resumo.metasJaExistiam }} já tinha(m) meta definida e não serão sobrescritas).
+            {{ plano.resumo.metasNovas }} meta(s) nova(s) de {{ plano.resumo.totalMetasArquivo }} no
+            arquivo ({{ plano.resumo.metasJaExistiam }} já tinha(m) meta definida e não serão
+            sobrescritas).
           </li>
+          @if (plano.resumo.orcamento === 'entra') {
+            <li>O orçamento mensal da cópia será usado, porque não há um definido aqui.</li>
+          } @else if (plano.resumo.orcamento === 'mantem-atual') {
+            <li>O orçamento mensal atual fica como está; o da cópia é diferente e não entra.</li>
+          }
+          @for (categoria of plano.resumo.categoriasRenomeadas; track categoria.naCopia) {
+            <li>
+              O que está em "{{ categoria.naCopia }}" na cópia entra em "{{ categoria.atual }}", o
+              nome atual dessa categoria.
+            </li>
+          }
         } @else {
           <li>
             {{ plano.resumo.totalTransacoesArquivo }} transação(ões) do arquivo vão substituir
@@ -93,11 +123,20 @@
           </li>
           <li>
             {{ plano.resumo.totalMetasArquivo }} meta(s) do arquivo vão substituir
-            {{ plano.resumo.metasJaExistiam }} meta(s) atual(is), e as preferências salvas no arquivo também serão
-            aplicadas.
+            {{ plano.resumo.metasJaExistiam }} meta(s) atual(is), e as preferências salvas no
+            arquivo também serão aplicadas.
           </li>
         }
       </ul>
+
+      @if (plano.resumo.transacoesParecidas > 0) {
+        <app-aviso-parecidas
+          onde="copia"
+          [total]="plano.resumo.transacoesParecidas"
+          [pular]="plano.pularParecidas"
+          (pularMudou)="pularParecidas.set($event)"
+        ></app-aviso-parecidas>
+      }
 
       <div class="backup-dados-confirmacao-acoes">
         <iu-button
@@ -115,4 +154,6 @@
       </div>
     </section>
   }
-</section>
+
+  <ng-content></ng-content>
+</details>

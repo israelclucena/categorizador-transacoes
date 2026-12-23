@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Categoria } from '../models/transaction';
 import { RegraCategorizacao } from '../models/rule';
+import { regraSemAspas } from './aspas';
 
 /** Versão do formato do arquivo de regras exportado. Incrementar quando o
  * formato ganhar um campo novo ou mudar de forma incompatível. Versões entre
@@ -87,12 +88,12 @@ export class RulesFileService {
     }
     // "metas" não existe em arquivos da versão 1 -- ausência não é erro, só não há nada pra carregar.
     if (metas === undefined) {
-      return { ok: true, regras, metas: null, erro: null };
+      return { ok: true, regras: regras.map(regraSemAspas), metas: null, erro: null };
     }
     if (!ehMetasValidas(metas)) {
       return { ok: false, regras: [], metas: null, erro: 'Arquivo contém meta(s) em formato inválido.' };
     }
-    return { ok: true, regras, metas, erro: null };
+    return { ok: true, regras: regras.map(regraSemAspas), metas, erro: null };
   }
 }
 

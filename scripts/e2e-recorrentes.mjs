@@ -118,8 +118,8 @@ async function main() {
     assert('Salario Exemplo (receita) NÃO aparece como recorrente', !textoPainel.includes('Salario') && !textoPainel.includes('Salário'), textoPainel);
 
     const totais = await page.locator('[data-testid="recorrentes-totais"]').innerText();
-    assert('total mensal soma Netflix (39,90) + Internet (99,90) = 139,80', totais.includes('139.80') || totais.includes('139,80'), totais);
-    assert('total em 12 meses é 139,80 x 12 = 1.677,60', totais.includes('1,677.60') || totais.includes('1.677,60'), totais);
+    assert('total mensal soma Netflix (39,90) + Internet (99,90) = 139,80', totais.includes('139,80'), totais);
+    assert('total em 12 meses é 139,80 x 12 = 1.677,60', totais.includes('1.677,60'), totais);
 
     assert(
       'cada recorrente mostra "3 meses seguidos" (out, nov, dez)',

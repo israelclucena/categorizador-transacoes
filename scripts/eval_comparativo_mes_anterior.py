@@ -81,7 +81,7 @@ def check_ui_estrutura() -> None:
         "comparativo-maiores-altas": 'data-testid="comparativo-maiores-altas"' in texto,
         "comparativo-maiores-quedas": 'data-testid="comparativo-maiores-quedas"' in texto,
         "cabeçalhos scope=col na tabela comparativa": (
-            re.search(r'<th scope="col">Categoria</th>\s*<th scope="col">Atual</th>', texto) is not None
+            re.search(r'<th scope="col">Categoria</th>\s*<th scope="col" class="numero">Atual</th>', texto) is not None
         ),
         "tabela-responsiva (legibilidade 360px)": 'table class="tabela-responsiva" data-testid="tabela-comparativo-categorias"' in texto,
         "sinal em texto, não só cor/seta": "rotuloSinalComparativo(item.sinal)" in texto and 'aria-hidden="true"' in texto,

@@ -1,7 +1,17 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Categoria } from '../models/transaction';
 import { RegraCategorizacao } from '../models/rule';
+import { completaNomeCortado } from './aspas';
+import { juntar } from './juntar';
+import { trocarCategorias } from './nomes-categoria';
 import { PersistenceService } from './persistence.service';
+
+/** Diz se a regra vale para a descrição: ela contém o padrão ou, quando a primeira versão do app
+ * guardou o padrão cortado, é o nome inteiro de que ele é o começo. */
+export function regraVale(padrao: string, descricao: string): boolean {
+  const [procurado, texto] = [padrao.toLowerCase(), descricao.toLowerCase()];
+  return texto.includes(procurado) || completaNomeCortado(procurado, texto) === 'certeza';
+}
 
 /**
  * Regras aprendidas a partir de correções do usuário. A ordem da lista é a
@@ -16,10 +26,13 @@ export class RulesService {
   private readonly _regras = signal<RegraCategorizacao[]>(this.persistence.carregarRegras());
   readonly regras = this._regras.asReadonly();
 
+  constructor() {
+    this.persistence.acompanhar('regras', (regras) => this._regras.set(regras));
+  }
+
   sugerir(descricao: string): Categoria | null {
-    const texto = descricao.toLowerCase();
     for (const regra of this._regras()) {
-      if (texto.includes(regra.padrao.toLowerCase())) {
+      if (regraVale(regra.padrao, descricao)) {
         return regra.categoria;
       }
     }
@@ -101,7 +114,16 @@ export class RulesService {
     this.persistir();
   }
 
-  /** Substitui a lista inteira de regras por um snapshot anterior (usado para desfazer). */
+  /** Prepara o desfazer de uma ação que acabou de mudar as regras: reverte só o que ela mudou desde
+   * `antes`. Regra criada ou editada depois (inclusive em outra aba) fica. `nomeAtual` traduz as
+   * categorias renomeadas desde então. */
+  prepararReversao(antes: RegraCategorizacao[], nomeAtual: (nome: Categoria) => Categoria = (nome) => nome): () => void {
+    const depois = this._regras();
+    const hoje = (regras: RegraCategorizacao[]) => trocarCategorias('regras', regras, nomeAtual);
+    return () => this.restaurarRegras(juntar(hoje(depois), hoje(antes), this._regras()));
+  }
+
+  /** Substitui a lista inteira de regras (restaurar cópia, carregar de arquivo). */
   restaurarRegras(regras: RegraCategorizacao[]): void {
     this._regras.set(regras);
     this.persistir();

@@ -91,7 +91,7 @@ def check_app_acumula_e_avisa() -> None:
     texto = path.read_text(encoding="utf-8")
     checks = {
         "importarCsv soma à lista existente (não substitui)": "...existentes" in texto and "...novas" in texto,
-        "detecta repetidas via DuplicatasService": "duplicatasService.detectarRepetidas" in texto,
+        "detecta repetidas via DuplicatasService": "duplicatasService.classificar" in texto,
         "prévia expõe totalRepetidas": "totalRepetidas" in texto,
         "escolha pular (padrão) vs importar todas": "modoImportacaoRepetidas" in texto and "'pular'" in texto and "'todas'" in texto,
     }

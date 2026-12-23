@@ -123,4 +123,34 @@ describe('detectarRecorrentes', () => {
     ];
     expect(detectarRecorrentes(transacoes, new Set())).toEqual([]);
   });
+
+  it('assinatura encerrada há mais de um ano fica de fora', () => {
+    const transacoes = [
+      transacao({ data: '2025-08-10', descricao: 'Academia Exemplo', valor: -100 }),
+      transacao({ data: '2025-09-10', descricao: 'Academia Exemplo', valor: -100 }),
+      transacao({ data: '2026-12-01', descricao: 'Mercado Exemplo', valor: -80 }),
+    ];
+    expect(detectarRecorrentes(transacoes, new Set())).toEqual([]);
+  });
+
+  it('cobrança no mês anterior ao último importado ainda conta; dois meses antes, não', () => {
+    const academia = [
+      transacao({ data: '2026-10-10', descricao: 'Academia Exemplo', valor: -100 }),
+      transacao({ data: '2026-11-10', descricao: 'Academia Exemplo', valor: -100 }),
+    ];
+    const receita = (data: string) => transacao({ data, descricao: 'Salario Exemplo', valor: 4000 });
+    expect(detectarRecorrentes([...academia, receita('2026-12-01')], new Set())).toHaveLength(1);
+    expect(detectarRecorrentes([...academia, receita('2027-01-01')], new Set())).toEqual([]);
+  });
+
+  it('duas cobranças de mesma descrição no mês são somadas: 5 + 10 = 15 por mês', () => {
+    const transacoes = ['2026-11', '2026-12'].flatMap((mes) => [
+      transacao({ data: `${mes}-03`, descricao: 'Google Play', valor: -5 }),
+      transacao({ data: `${mes}-20`, descricao: 'Google Play', valor: -10 }),
+    ]);
+    const itens = detectarRecorrentes(transacoes, new Set());
+    expect(itens).toHaveLength(1);
+    expect(itens[0].valorMedio).toBe(-15);
+    expect(itens[0].subiuMaisDe10).toBe(false);
+  });
 });

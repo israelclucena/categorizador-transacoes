@@ -1,11 +1,19 @@
 import { Injectable } from '@angular/core';
-import { normalizarNumero } from './csv-parser.service';
+import { LinhaIgnorada } from './csv-parser.service';
+import { detectarFormatoNumerico, FormatoNumerico, Lido, lerValor } from './csv-valores';
+import { MOTIVO_LINHA_DE_SALDO, ehLinhaDeSaldo } from './linha-de-saldo';
 
 export interface LinhaOfx {
   data: string;
   descricao: string;
   valor: number;
   identificador: string;
+}
+
+export interface LeituraOfx {
+  linhas: LinhaOfx[];
+  /** Lançamentos do arquivo que não viraram transação, com a linha onde começam e o motivo. */
+  ignoradas: LinhaIgnorada[];
 }
 
 export type VersaoOfx = '1.x' | '2.x';
@@ -36,6 +44,36 @@ function normalizarDataOfx(texto: string): string | null {
   return `${ano}-${mes}-${dia}`;
 }
 
+interface Lancamento {
+  texto: string;
+  inicio: number;
+  /** O arquivo acaba no meio dele: um valor pela metade (-20 de -200) passaria por certo. */
+  cortado: boolean;
+}
+
+/** Um lançamento vai da abertura até o seu fechamento, o fim da lista ou a abertura do seguinte, o que
+ * vier antes. Assim, faltar um `</STMTTRN>` não faz um lançamento engolir o próximo. */
+function separarLancamentos(conteudo: string): Lancamento[] {
+  const inicios = [...conteudo.matchAll(/<STMTTRN>/gi)].map(({ index }) => index);
+  return inicios.map((inicio, indice) => {
+    const seguinte = inicios[indice + 1];
+    const texto = conteudo.slice(inicio, seguinte);
+    const fim = texto.search(/<\/(?:STMTTRN|BANKTRANLIST)>/i);
+    return { texto: fim >= 0 ? texto.slice(0, fim) : texto, inicio, cortado: fim < 0 && seguinte === undefined };
+  });
+}
+
+/** Número da linha de cada posição; as posições precisam ser pedidas em ordem crescente. */
+function contadorDeLinhas(conteudo: string): (posicao: number) => number {
+  let linha = 1;
+  let ate = 0;
+  return (posicao) => {
+    linha += conteudo.slice(ate, posicao).split('\n').length - 1;
+    ate = posicao;
+    return linha;
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class OfxParserService {
   detectarVersao(conteudo: string): VersaoOfx | null {
@@ -43,18 +81,41 @@ export class OfxParserService {
   }
 
   /**
-   * Extrai as transações de dentro de cada bloco `<STMTTRN>...</STMTTRN>`. Lê os campos-folha
-   * (DTPOSTED, TRNAMT, FITID, NAME, MEMO) com uma regex tolerante a tag sem fechamento -- típica
-   * do SGML do OFX 1.x -- que funciona igual no XML bem-formado do OFX 2.x, já que os dois
-   * guardam o valor como texto plano logo depois da tag de abertura. Um arquivo truncado (sem o
-   * `</STMTTRN>` de fechamento do bloco) não entra -- vira "nenhuma transação encontrada" em vez
-   * de quebrar. Linha sem data ou valor reconhecíveis também é descartada.
+   * Extrai as transações de cada lançamento (`<STMTTRN>`). Lê os campos-folha (DTPOSTED, TRNAMT,
+   * FITID, NAME, MEMO) com uma regex tolerante a tag sem fechamento -- típica do SGML do OFX 1.x --
+   * que funciona igual no XML bem-formado do OFX 2.x, já que os dois guardam o valor como texto plano
+   * logo depois da tag de abertura. O que não virou transação vai para `ignoradas`: lançamento sem
+   * data ou valor reconhecíveis, linha de saldo e o último lançamento de um arquivo cortado. O
+   * separador decimal segue a mesma regra do CSV: decidido pelo conjunto dos valores do arquivo.
    */
+  ler(conteudo: string): LeituraOfx {
+    const blocos = separarLancamentos(conteudo);
+    const formato = detectarFormatoNumerico(
+      blocos.filter(({ cortado }) => !cortado).map(({ texto }) => this.campo(texto, 'TRNAMT') ?? ''),
+    );
+    const leitura: LeituraOfx = { linhas: [], ignoradas: [] };
+    const numeroDaLinha = contadorDeLinhas(conteudo);
+    for (const { texto, inicio, cortado } of blocos) {
+      const lido: Lido<LinhaOfx> = cortado
+        ? { motivo: 'lançamento incompleto: o arquivo parece cortado' }
+        : this.lerBloco(texto, formato);
+      if ('valor' in lido) {
+        leitura.linhas.push(lido.valor);
+      } else {
+        leitura.ignoradas.push({ linha: numeroDaLinha(inicio), motivo: lido.motivo });
+      }
+    }
+    if (blocos.length > 0 && !blocos.at(-1)!.cortado && !/<\/OFX>/i.test(conteudo)) {
+      leitura.ignoradas.push({
+        linha: numeroDaLinha(conteudo.trimEnd().length),
+        motivo: 'o arquivo termina antes do fim: podem faltar lançamentos',
+      });
+    }
+    return leitura;
+  }
+
   parse(conteudo: string): LinhaOfx[] {
-    const blocos = conteudo.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) ?? [];
-    return blocos
-      .map((bloco) => this.parseBloco(bloco))
-      .filter((linha): linha is LinhaOfx => linha !== null);
+    return this.ler(conteudo).linhas;
   }
 
   private campo(bloco: string, tag: string): string | null {
@@ -62,21 +123,26 @@ export class OfxParserService {
     return m ? m[1].trim() : null;
   }
 
-  private parseBloco(bloco: string): LinhaOfx | null {
-    const dataTexto = this.campo(bloco, 'DTPOSTED');
-    const valorTexto = this.campo(bloco, 'TRNAMT');
-    if (!dataTexto || !valorTexto) {
-      return null;
+  private lerBloco(bloco: string, formato: FormatoNumerico): Lido<LinhaOfx> {
+    const data = normalizarDataOfx(this.campo(bloco, 'DTPOSTED') ?? '');
+    if (!data) {
+      return { motivo: 'lançamento sem data reconhecida' };
     }
-    const data = normalizarDataOfx(dataTexto);
-    const valor = normalizarNumero(valorTexto);
-    if (!data || Number.isNaN(valor)) {
-      return null;
+    const valorTexto = this.campo(bloco, 'TRNAMT');
+    if (!valorTexto) {
+      return { motivo: 'lançamento sem valor' };
+    }
+    const lido = lerValor(valorTexto, formato);
+    if ('motivo' in lido) {
+      return lido;
     }
     const nome = this.campo(bloco, 'NAME');
     const memo = this.campo(bloco, 'MEMO');
     const descricao = (nome && nome.length > 0 ? nome : memo) ?? '';
+    if (ehLinhaDeSaldo(descricao)) {
+      return { motivo: MOTIVO_LINHA_DE_SALDO };
+    }
     const identificador = this.campo(bloco, 'FITID') ?? '';
-    return { data, descricao, valor, identificador };
+    return { valor: { data, descricao, valor: lido.valor, identificador } };
   }
 }

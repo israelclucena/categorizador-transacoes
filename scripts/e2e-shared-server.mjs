@@ -84,3 +84,18 @@ export async function subirServidorCompartilhado(root) {
     },
   };
 }
+
+// "R$ 2.054,60" (como a tela mostra) -> 2054.6. Texto sem esse formato vira NaN, e a asserção que
+// compara o número falha.
+export function lerReais(texto) {
+  const partes = /(-?)R\$\s*([\d.]+),(\d{2})/.exec(texto);
+  return partes ? Number(`${partes[1]}${partes[2].replace(/\./g, '')}.${partes[3]}`) : NaN;
+}
+
+// Abre um bloco recolhido (<details>) pelo resumo dele, como a pessoa faz; se já estiver aberto, nada muda.
+export async function abrirRecolhido(page, testid) {
+  const bloco = page.locator(`[data-testid="${testid}"]`);
+  if (!(await bloco.evaluate((el) => el.open))) {
+    await bloco.locator('> summary').click();
+  }
+}

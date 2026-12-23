@@ -145,7 +145,7 @@ async function main() {
     const resumoNovembro = await page.locator('[data-testid="filtros-resumo"]').innerText();
     assert(
       'total de novembro continua 2.735,00 (não dobrou com a reimportação sobreposta)',
-      resumoNovembro.includes('4 transa') && resumoNovembro.includes('2,735.00'),
+      resumoNovembro.includes('4 transa') && resumoNovembro.includes('2.735,00'),
       resumoNovembro,
     );
 
@@ -153,7 +153,7 @@ async function main() {
     const resumoDezembro = await page.locator('[data-testid="filtros-resumo"]').innerText();
     assert(
       'total de dezembro é -275,00 (só as 3 transações novas, sem as 2 repetidas de novembro)',
-      resumoDezembro.includes('3 transa') && resumoDezembro.includes('-275.00'),
+      resumoDezembro.includes('3 transa') && resumoDezembro.includes('-R$\u00a0275,00'),
       resumoDezembro,
     );
     await definirValorSelect(page, 'filtro-mes', 'todos');

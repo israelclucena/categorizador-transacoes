@@ -17,7 +17,7 @@ describe('BackupService', () => {
     { id: 'Transporte', nome: 'Transporte', arquivada: false },
   ];
   const metasExemplo = { Alimentação: 500 };
-  const preferenciasExemplo = { filtroMes: '2026-01', tema: 'escuro' as const };
+  const preferenciasExemplo = { filtroMes: '2026-01', tema: 'escuro' as const, orcamentoMensal: null };
 
   function dadosCompletos(): Omit<BackupCompleto, 'versao'> {
     return {
@@ -47,6 +47,64 @@ describe('BackupService', () => {
     expect(resultado.dados?.categorias).toEqual(categoriasExemplo);
     expect(resultado.dados?.metas).toEqual(metasExemplo);
     expect(resultado.dados?.preferencias).toEqual(preferenciasExemplo);
+  });
+
+  it('ida e volta com uma transação dividida: as partes sobrevivem ao JSON', () => {
+    const dividida: Transacao = {
+      id: 't3',
+      data: '2026-01-07',
+      descricao: 'Mercado + Farmacia',
+      valor: -45.9,
+      categoria: 'Alimentação',
+      categoriaCorrigida: true,
+      partes: [
+        { id: 'p1', categoria: 'Alimentação', valor: -30 },
+        { id: 'p2', categoria: 'Saúde', valor: -15.9 },
+      ],
+    };
+    const json = service.gerarJson({ ...dadosCompletos(), transacoes: [...transacoesExemplo, dividida] });
+
+    const resultado = service.validar(json);
+
+    expect(resultado.ok).toBe(true);
+    expect(resultado.dados?.transacoes).toEqual([...transacoesExemplo, dividida]);
+    expect(resultado.dados?.transacoes[2].partes).toHaveLength(2);
+  });
+
+  it('ida e volta com orçamento mensal definido nas preferências', () => {
+    const comOrcamento = { filtroMes: '2026-01', tema: 'escuro' as const, orcamentoMensal: 3000 };
+    const json = service.gerarJson({ ...dadosCompletos(), preferencias: comOrcamento });
+
+    const resultado = service.validar(json);
+
+    expect(resultado.ok).toBe(true);
+    expect(resultado.dados?.preferencias).toEqual(comOrcamento);
+  });
+
+  it('arquivo de backup salvo antes do orçamento mensal existir (sem a chave) continua carregando -- orcamentoMensal vira ausente, não erro', () => {
+    const resultado = service.validar(
+      JSON.stringify({
+        versao: 1,
+        ...dadosCompletos(),
+        preferencias: { filtroMes: '2026-01', tema: 'escuro' }, // formato legado, sem a chave orcamentoMensal
+      }),
+    );
+
+    expect(resultado.ok).toBe(true);
+    expect(resultado.dados?.preferencias.orcamentoMensal).toBeUndefined();
+  });
+
+  it('recusa preferências com orçamento mensal inválido (<=0, não numérico)', () => {
+    const invalido = JSON.stringify({
+      versao: 1,
+      ...dadosCompletos(),
+      preferencias: { filtroMes: '2026-01', tema: 'escuro', orcamentoMensal: -5 },
+    });
+
+    const resultado = service.validar(invalido);
+
+    expect(resultado.ok).toBe(false);
+    expect(resultado.erro).toContain('preferencias');
   });
 
   it('gerarJson grava a versão atual do formato', () => {

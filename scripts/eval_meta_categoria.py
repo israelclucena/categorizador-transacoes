@@ -88,8 +88,8 @@ def check_pure_function() -> None:
     checks = {
         "calcularProgressoMeta exportado (função pura, testável sem DI)": "export function calcularProgressoMeta" in texto,
         "limiar de 80% pra \"perto\"": "LIMIAR_PERTO = 80" in texto,
-        "usa Math.abs do gasto (sinal não importa)": "Math.abs(gasto)" in texto,
-        "meta <= 0 vira sem-meta": "meta <= 0" in texto,
+        "usa Math.abs do gasto (sinal não importa)": "Math.abs(emCentavos(gasto))" in texto,
+        "meta <= 0 vira sem-meta": "metaCentavos <= 0" in texto,
     }
     ok = all(checks.values())
     record("metas.service.ts: função pura calcularProgressoMeta cobre os critérios de estado", ok, str(checks))

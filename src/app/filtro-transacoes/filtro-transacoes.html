@@ -1,5 +1,5 @@
 <div class="filtro-transacoes">
-  <div class="filtros-controles">
+  <div class="filtros-linha">
     <label class="campo-filtro">
       Buscar por descrição
       <input
@@ -12,59 +12,100 @@
       />
     </label>
 
-    <fieldset class="campo-filtro campo-categorias" data-testid="filtro-categorias">
-      <legend>Categoria (selecione uma ou mais — setas andam entre elas)</legend>
-      <div class="lista-categorias" #listaCategorias tabindex="-1" (keydown)="aoTeclaNoGrupo($event)">
-        @for (categoria of categoriasDisponiveis(); track categoria) {
+    <ng-content></ng-content>
+  </div>
+
+  <details
+    class="recolhivel mais-filtros"
+    [open]="maisFiltrosAbertos()"
+    (toggle)="maisFiltrosAbertos.set($any($event.target).open)"
+    data-testid="mais-filtros"
+  >
+    <summary>
+      Filtrar por categoria{{ etiquetasDisponiveis().length > 0 ? ', etiqueta' : '' }} e valor
+    </summary>
+    <div class="filtros-campos">
+      <fieldset class="campo-filtro campo-categorias" data-testid="filtro-categorias">
+        <legend>Categoria (uma ou mais; as setas andam entre elas)</legend>
+        <div
+          class="lista-categorias"
+          #listaCategorias
+          tabindex="-1"
+          (keydown)="aoTeclaNoGrupo($event)"
+        >
+          @for (categoria of categoriasDisponiveis(); track categoria) {
+            <iu-checkbox
+              [label]="categoria"
+              [checked]="estaSelecionada(categoria)"
+              [disabled]="somenteSemCategoria()"
+              [attr.data-testid]="'filtro-categoria-' + categoria"
+              (change)="categoriaToggle.emit({ categoria, selecionada: $event })"
+            ></iu-checkbox>
+          }
           <iu-checkbox
-            [label]="categoria"
-            [checked]="estaSelecionada(categoria)"
-            [disabled]="somenteSemCategoria()"
-            [attr.data-testid]="'filtro-categoria-' + categoria"
-            (change)="categoriaToggle.emit({ categoria, selecionada: $event })"
+            class="opcao-sem-categoria"
+            label="Só sem categoria"
+            ariaLabel="Só sem categoria — mostra só as transações sem categoria (Outros)"
+            [checked]="somenteSemCategoria()"
+            data-testid="filtro-sem-categoria"
+            (change)="somenteSemCategoriaChange.emit($event)"
           ></iu-checkbox>
-        }
-        <iu-checkbox
-          class="opcao-sem-categoria"
-          label="Só sem categoria"
-          ariaLabel="Só sem categoria — mostra só as transações sem categoria (Outros)"
-          [checked]="somenteSemCategoria()"
-          data-testid="filtro-sem-categoria"
-          (change)="somenteSemCategoriaChange.emit($event)"
-        ></iu-checkbox>
-      </div>
-    </fieldset>
+        </div>
+      </fieldset>
 
-    <fieldset class="campo-filtro campo-faixa-valor">
-      <legend>Faixa de valor</legend>
-      <div class="par-valor">
-        <label>
-          Mínimo
-          <input
-            type="number"
-            step="0.01"
-            class="input-padrao"
-            placeholder="Sem mínimo"
-            [value]="valorMinTexto()"
-            data-testid="filtro-valor-min"
-            (input)="valorMinChange.emit($any($event.target).value)"
-          />
-        </label>
-        <label>
-          Máximo
-          <input
-            type="number"
-            step="0.01"
-            class="input-padrao"
-            placeholder="Sem máximo"
-            [value]="valorMaxTexto()"
-            data-testid="filtro-valor-max"
-            (input)="valorMaxChange.emit($any($event.target).value)"
-          />
-        </label>
-      </div>
-    </fieldset>
+      @if (etiquetasDisponiveis().length > 0) {
+        <fieldset class="campo-filtro campo-etiquetas" data-testid="filtro-etiquetas">
+          <legend>Etiqueta (uma ou mais)</legend>
+          <div class="lista-etiquetas-filtro">
+            @for (etiqueta of etiquetasDisponiveis(); track etiqueta) {
+              <iu-checkbox
+                [label]="etiqueta"
+                [checked]="estaEtiquetaSelecionada(etiqueta)"
+                [attr.data-testid]="'filtro-etiqueta-' + etiqueta"
+                (change)="etiquetaToggle.emit({ etiqueta, selecionada: $event })"
+              ></iu-checkbox>
+            }
+          </div>
+        </fieldset>
+      }
 
+      <fieldset class="campo-filtro campo-faixa-valor">
+        <legend>Valor (saídas são negativas)</legend>
+        <div class="par-valor">
+          <label>
+            Mínimo
+            <input
+              type="text"
+              autocomplete="off"
+              class="input-padrao"
+              placeholder="Sem mínimo"
+              [value]="valorMinTexto()"
+              data-testid="filtro-valor-min"
+              (input)="valorMinChange.emit($any($event.target).value)"
+            />
+          </label>
+          <label>
+            Máximo
+            <input
+              type="text"
+              autocomplete="off"
+              class="input-padrao"
+              placeholder="Sem máximo"
+              [value]="valorMaxTexto()"
+              data-testid="filtro-valor-max"
+              (input)="valorMaxChange.emit($any($event.target).value)"
+            />
+          </label>
+        </div>
+      </fieldset>
+    </div>
+  </details>
+
+  <div class="filtros-rodape">
+    <p class="filtros-resumo" role="status" aria-live="polite" data-testid="filtros-resumo">
+      {{ contagem() }} {{ contagem() === 1 ? 'transação' : 'transações' }}, saldo de
+      <span>{{ total() | reais }}</span>.
+    </p>
     <iu-button
       variant="text"
       size="sm"
@@ -75,9 +116,4 @@
       (clicked)="limpar.emit()"
     ></iu-button>
   </div>
-
-  <p class="filtros-resumo" role="status" aria-live="polite" data-testid="filtros-resumo">
-    {{ contagem() }} transação(ões) no recorte, total
-    <span [class.negativo]="total() < 0">{{ total() | number: '1.2-2' }}</span>.
-  </p>
 </div>

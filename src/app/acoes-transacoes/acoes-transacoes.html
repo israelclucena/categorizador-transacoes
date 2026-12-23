@@ -1,0 +1,28 @@
+<div class="acoes-transacoes">
+  <iu-button
+    variant="outlined"
+    size="sm"
+    label="Exportar CSV"
+    data-testid="botao-exportar-csv"
+    (clicked)="exportarCsv.emit()"
+  ></iu-button>
+  <iu-button
+    variant="outlined"
+    size="sm"
+    label="Baixar resumo"
+    data-testid="botao-baixar-resumo-mensal"
+    (clicked)="baixarResumoMensal.emit()"
+  ></iu-button>
+  <iu-button
+    variant="outlined"
+    size="sm"
+    label="Resumo do mês para impressão"
+    data-testid="botao-abrir-resumo-impressao"
+    (clicked)="abrirResumoImpressao.emit()"
+  ></iu-button>
+</div>
+@if (filtrosAtivos()) {
+  <small class="aviso-exportacao-filtrada" data-testid="aviso-exportacao-filtrada">
+    Exporta só as transações filtradas, não a lista inteira.
+  </small>
+}

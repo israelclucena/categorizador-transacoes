@@ -114,10 +114,13 @@ async function main() {
     // O painel "Como usar" abre sozinho na primeira visita e
     // intercepta os clicks destes fluxos de captura -- marca como já visto
     // antes de cada navegação, igual um usuário que já passou por ele.
-    const semAjuda = (pagina) =>
-      pagina.addInitScript(() => {
+    const semAjuda = async (pagina) => {
+      // Data fixa no mês do CSV de exemplo: o orçamento é do mês atual, e o print não muda com o dia.
+      await pagina.clock.setFixedTime(new Date('2026-01-28T12:00:00'));
+      await pagina.addInitScript(() => {
         localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
       });
+    };
 
     // Mobile — 360px
     const paginaMobile = await browser.newPage({ viewport: { width: 360, height: 760 } });
@@ -150,6 +153,12 @@ async function main() {
     await paginaMobile.waitForTimeout(300);
     await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-importado.png') });
 
+    // Mobile — 360px, a tabela de transações em forma de lista
+    await paginaMobile.evaluate(() => {
+      window.scrollBy(0, document.querySelector('.painel-tabela').getBoundingClientRect().top);
+    });
+    await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-tabela-transacoes-lista.png') });
+
     // Mobile — 360px, busca por descrição filtrando a tabela
     await paginaMobile.locator('[data-testid="painel-filtros"]').scrollIntoViewIfNeeded();
     await paginaMobile.fill('[data-testid="filtro-busca"]', 'uber');
@@ -180,6 +189,21 @@ async function main() {
     await paginaMobile.evaluate(() => document.activeElement?.blur?.());
     await paginaMobile.waitForTimeout(300);
     await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-grafico-categoria.png') });
+
+    // Mobile — 360px, orçamento do mês definido
+    await paginaMobile.fill('[data-testid="orcamento-input"]', '3000');
+    await paginaMobile.locator('[data-testid="orcamento-input"]').dispatchEvent('change');
+    await paginaMobile.waitForSelector('[data-testid="orcamento-estado"]');
+    await paginaMobile.evaluate(() => {
+      const bloco = document.querySelector('[data-testid="orcamento-mes"]');
+      window.scrollBy(0, bloco.getBoundingClientRect().top - 36);
+    });
+    await paginaMobile.evaluate(() => document.activeElement?.blur?.());
+    await paginaMobile.waitForTimeout(300);
+    await paginaMobile.screenshot({ path: path.join(outDir, 'mobile-360-orcamento-mes.png') });
+    await paginaMobile.fill('[data-testid="orcamento-input"]', '');
+    await paginaMobile.locator('[data-testid="orcamento-input"]').dispatchEvent('change');
+    await paginaMobile.waitForSelector('[data-testid="orcamento-convite"]');
 
     // Mobile — 360px, painel de regras após uma correção manual
     // (iu-select não é um <select> nativo; Playwright selectOption() não
@@ -249,6 +273,9 @@ async function main() {
     await paginaDesktop.click('[data-testid="botao-confirmar-importacao"]');
     await paginaDesktop.waitForSelector('.painel-tabela table');
 
+    await paginaDesktop.fill('[data-testid="orcamento-input"]', '3000');
+    await paginaDesktop.locator('[data-testid="orcamento-input"]').dispatchEvent('change');
+    await paginaDesktop.waitForSelector('[data-testid="orcamento-estado"]');
     await corrigirPrimeiraCategoria(paginaDesktop, 'Lazer');
     await paginaDesktop.waitForSelector('.selo-corrigida');
 

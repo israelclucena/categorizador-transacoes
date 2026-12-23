@@ -1,0 +1,39 @@
+:host {
+  display: block;
+}
+
+.analises {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espaco-grade);
+}
+
+app-evolucao-meses,
+app-recorrentes,
+app-total-por-etiqueta {
+  min-width: 0;
+}
+
+/* Cobrança recorrente e etiqueta só existem com dados para isso: a que estiver sozinha ocupa a
+   linha inteira, sem buraco ao lado. */
+app-recorrentes:empty,
+app-total-por-etiqueta:empty {
+  display: none;
+}
+
+app-recorrentes:has(+ app-total-por-etiqueta:empty),
+app-recorrentes:empty + app-total-por-etiqueta {
+  grid-column: 1 / -1;
+}
+
+.grafico-barras {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+@media (max-width: 860px) {
+  .analises {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

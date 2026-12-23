@@ -1,5 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Categoria } from '../models/transaction';
+import { avisoValorInvalido, lerDecimal } from '../formato/formato';
+import { emCentavos } from './centavos';
+import { juntar } from './juntar';
+import { trocarCategorias } from './nomes-categoria';
 import { PersistenceService } from './persistence.service';
 
 export type MetasPorCategoria = Record<string, number>;
@@ -28,14 +32,15 @@ export const ROTULOS_ESTADO_META: Record<EstadoMeta, { texto: string; icone: str
 
 /** Calcula o progresso de uma categoria contra a meta definida pra ela. Pura (sem DI), pra ser
  * testada direto. Gasto negativo (despesa) e positivo (receita) usam o valor absoluto -- a meta é
- * "quanto posso gastar", não importa o sinal guardado na transação. Meta zero, negativa, ou ausente
+ * "quanto posso gastar", e quem chama já deixou a receita de fora (ver `gastoPorCategoria`). Compara em
+ * centavos: 0,1 + 0,2 não estoura uma meta de 0,30. Meta zero, negativa, ou ausente
  * (null) viram o estado "sem-meta": meta não configurada não é o mesmo que "gastou 0% dela". */
 export function calcularProgressoMeta(gasto: number, meta: number | null): ProgressoMeta {
-  if (meta === null || !Number.isFinite(meta) || meta <= 0) {
+  const metaCentavos = meta === null || !Number.isFinite(meta) ? 0 : emCentavos(meta);
+  if (metaCentavos <= 0) {
     return { estado: 'sem-meta', percentual: null, largura: 0 };
   }
-  const gastoAbsoluto = Math.abs(gasto);
-  const percentual = (gastoAbsoluto / meta) * 100;
+  const percentual = (Math.abs(emCentavos(gasto)) / metaCentavos) * 100;
   const largura = Math.min(percentual, 100);
   const estado: EstadoMeta = percentual > 100 ? 'acima' : percentual >= LIMIAR_PERTO ? 'perto' : 'dentro';
   return { estado, percentual, largura };
@@ -52,6 +57,10 @@ export class MetasService {
   private readonly _metas = signal<MetasPorCategoria>(this.persistence.carregarMetas());
   readonly metas = this._metas.asReadonly();
 
+  constructor() {
+    this.persistence.acompanhar('metas', (metas) => this._metas.set(metas));
+  }
+
   /** Meta da categoria, ou null se não houver uma definida (ou o valor salvo não for válido). */
   obter(categoria: Categoria): number | null {
     const valor = this._metas()[categoria];
@@ -67,6 +76,17 @@ export class MetasService {
     }
     this._metas.update((atual) => ({ ...atual, [categoria]: valor }));
     this.persistir();
+  }
+
+  /** Define a meta pelo que foi digitado no campo; vazio ou zero a remove. Texto que não é um valor não
+   * muda nada: devolve o porquê, para a tela dizer. */
+  definirPeloTexto(categoria: Categoria, texto: string): string | null {
+    const valor = lerDecimal(texto);
+    if (valor === null && texto.trim() !== '') {
+      return avisoValorInvalido(texto, `a meta de ${categoria}`, this.obter(categoria));
+    }
+    this.definir(categoria, valor ?? 0);
+    return null;
   }
 
   remover(categoria: Categoria): void {
@@ -95,7 +115,14 @@ export class MetasService {
     this.persistir();
   }
 
-  /** Substitui todas as metas por um snapshot anterior (usado para desfazer e para carregar de um arquivo de regras). */
+  /** Mesmo papel de `RulesService.prepararReversao`: desfaz só o que a ação mudou desde `antes`. */
+  prepararReversao(antes: MetasPorCategoria, nomeAtual: (nome: Categoria) => Categoria = (nome) => nome): () => void {
+    const depois = this._metas();
+    const hoje = (metas: MetasPorCategoria) => trocarCategorias('metas', metas, nomeAtual);
+    return () => this.restaurar(juntar(hoje(depois), hoje(antes), this._metas()));
+  }
+
+  /** Substitui todas as metas (restaurar cópia, carregar de um arquivo de regras). */
   restaurar(metas: MetasPorCategoria): void {
     this._metas.set(metas);
     this.persistir();

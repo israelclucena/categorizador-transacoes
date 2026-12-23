@@ -1,0 +1,108 @@
+<div
+  class="dividir-transacao"
+  role="group"
+  [attr.aria-label]="'Dividir transação: ' + transacao().descricao"
+  data-testid="painel-dividir-transacao"
+  (keydown.escape)="aoCancelar()"
+>
+  <h3 class="dividir-transacao-titulo">Dividir "{{ transacao().descricao }}"</h3>
+  <p class="dividir-transacao-total">
+    Valor total:
+    <strong data-testid="dividir-transacao-valor-total">{{
+      transacao().valor | reais
+    }}</strong>
+  </p>
+
+  @if (erro()) {
+    <p class="dividir-transacao-erro" role="alert" data-testid="dividir-transacao-erro">{{ erro() }}</p>
+  }
+
+  <div class="dividir-transacao-linhas">
+    @for (linha of editaveis(); track $index; let i = $index) {
+      <div class="dividir-transacao-linha" data-testid="dividir-transacao-linha-editavel">
+        <label>
+          Valor da parte {{ i + 1 }}
+          <input
+            type="text"
+            inputmode="text"
+            autocomplete="off"
+            class="input-padrao"
+            [value]="linha.valorTexto"
+            [attr.aria-label]="'Valor da parte ' + (i + 1)"
+            [attr.data-testid]="'dividir-transacao-valor-' + i"
+            (input)="atualizarValor(i, $any($event.target).value)"
+          />
+        </label>
+        <iu-select
+          variant="outlined"
+          label="Categoria"
+          [attr.data-testid]="'dividir-transacao-categoria-' + i"
+          (change)="atualizarCategoria(i, $any($event.target).value)"
+        >
+          @for (categoria of categorias(); track categoria) {
+            <md-select-option [value]="categoria" [selected]="categoria === linha.categoria">
+              <div slot="headline">{{ categoria }}</div>
+            </md-select-option>
+          }
+        </iu-select>
+      </div>
+    }
+
+    <div class="dividir-transacao-linha dividir-transacao-resto" data-testid="dividir-transacao-linha-resto">
+      <p>
+        Parte {{ quantidadePartes() }} (resto calculado):
+        <strong data-testid="dividir-transacao-valor-resto">{{ resto() | reais }}</strong>
+      </p>
+      <iu-select
+        variant="outlined"
+        label="Categoria"
+        data-testid="dividir-transacao-categoria-resto"
+        (change)="atualizarCategoriaResto($any($event.target).value)"
+      >
+        @for (categoria of categorias(); track categoria) {
+          <md-select-option [value]="categoria" [selected]="categoria === categoriaResto()">
+            <div slot="headline">{{ categoria }}</div>
+          </md-select-option>
+        }
+      </iu-select>
+    </div>
+  </div>
+
+  <div class="dividir-transacao-acoes-partes">
+    <iu-button
+      variant="text"
+      size="sm"
+      label="+ Adicionar parte"
+      [disabled]="!podeAdicionar()"
+      ariaLabel="Adicionar parte à divisão"
+      data-testid="dividir-transacao-adicionar"
+      (clicked)="adicionarParte()"
+    ></iu-button>
+    <iu-button
+      variant="text"
+      size="sm"
+      label="- Remover parte"
+      [disabled]="!podeRemover()"
+      ariaLabel="Remover parte da divisão (a última)"
+      data-testid="dividir-transacao-remover"
+      (clicked)="removerParte()"
+    ></iu-button>
+  </div>
+
+  <div class="dividir-transacao-acoes">
+    <iu-button
+      variant="primary"
+      size="sm"
+      label="Confirmar divisão"
+      data-testid="dividir-transacao-confirmar"
+      (clicked)="aoConfirmar()"
+    ></iu-button>
+    <iu-button
+      variant="text"
+      size="sm"
+      label="Cancelar"
+      data-testid="dividir-transacao-cancelar"
+      (clicked)="aoCancelar()"
+    ></iu-button>
+  </div>
+</div>
