@@ -18,8 +18,12 @@ Critérios (Protocolo Gerador-Avaliador, definidos antes de medir):
    colateral de outros evals, com jitter mínimo de poucos pixels a cada
    captura, o que já causou falso vermelho aqui) -- "captura real da demo",
    não uma imagem fabricada/placeholder.
-4. package.json não ganhou dependência nem devDependency nova (mesmo
-   conjunto de chaves de antes desta mudança).
+4. package.json não ganhou dependência nem devDependency nova SÓ PRA
+   LANDING (a landing continua composição própria sem lib nova); a lista
+   abaixo é a allowlist do app inteiro, atualizada quando uma dependência
+   nova é mesmo necessária pro app (ex.: `@angular/service-worker`, o
+   mecanismo oficial do Angular pra funcionar offline) -- não trava
+   dependência legítima do app, só a landing puxando algo por conta própria.
 5. `node scripts/smoke-apresentacao.mjs` roda de verdade (porta efêmera,
    Chromium real, 2 páginas) e termina com exit 0 -- 3 passos, screenshot
    carregando, link relativo pra demo, contraste AA e sem overflow em
@@ -111,7 +115,7 @@ check("screenshot-demo.png é captura real (equivalente por conteúdo a um scree
 pkg = json.loads((PROJ / "package.json").read_text(encoding="utf-8"))
 deps_esperadas = {
     "@angular/common", "@angular/compiler", "@angular/core", "@angular/forms",
-    "@angular/platform-browser", "@angular/router", "ng-m3",
+    "@angular/platform-browser", "@angular/router", "@angular/service-worker", "ng-m3",
     "@material/web", "leaflet", "rxjs", "tslib",
 }
 devdeps_esperadas = {

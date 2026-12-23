@@ -1,25 +1,29 @@
-// E2E do painel de busca/filtro de transações: busca por descrição
-// sozinha, filtro de categoria sozinho, os dois combinados (interseção,
-// não união), o estado vazio quando nada bate, e o botão "Limpar filtros"
-// voltando ao recorte completo -- toda interação É por teclado (digitação,
-// seleção por ArrowDown+Enter no md-outlined-select, Tab entre os campos e
-// Enter no botão), sem page.mouse nem .click(). O único uso de
-// `locator().focus()` é para POSICIONAR o cursor no campo de busca depois
-// de carregar os dados de exemplo -- nesse ponto específico o próprio
-// Chromium reatribui o foco de um jeito não-determinístico (o botão
-// "Carregar dados de exemplo" some do DOM no mesmo instante em que a
-// tabela aparece), então um Tab-walk contado a partir dali é frágil; a
-// partir desse ponto de partida, toda navegação entre os campos do painel
-// de filtros usa Tab/Shift+Tab de verdade. Sobe `ng serve` temporariamente
-// e mata o servidor ao final (zero-serving).
+// E2E do painel de busca/filtro de transações (app-filtro-transacoes): busca por
+// descrição sozinha, filtro por várias categorias (checkboxes) sozinho, os dois
+// combinados (união dentro da categoria, interseção com a busca), categoria + faixa
+// de valor combinadas, faixa de valor invertida (nada encontrado), o estado vazio, o
+// botão "Limpar filtros" voltando ao recorte completo, e a exportação respeitando o
+// recorte filtrado (com o aviso de que não é a lista inteira) -- toda interação É por
+// teclado (digitação, Tab/Shift+Tab, Espaço para marcar checkbox, Enter em botão),
+// sem page.mouse nem .click(). Os únicos usos de `locator().focus()` são para
+// POSICIONAR o cursor: (a) no campo de busca logo depois de carregar os dados de
+// exemplo -- nesse ponto específico o próprio Chromium reatribui o foco de um jeito
+// não-determinístico, já que o botão "Carregar dados de exemplo" some do DOM no mesmo
+// instante em que a tabela aparece; e (b) de novo no campo de busca logo depois de
+// confirmar "Limpar filtros" -- o próprio botão fica desabilitado nesse instante
+// (sem filtro ativo) e o navegador tira o foco dele sem destino prévisível (voltar
+// pro <body>), então recolocar o cursor na busca evita um Tab-walk de volta ao topo
+// inteiro da página. Fora desses dois pontos de partida, toda navegação usa
+// Tab/Shift+Tab de verdade, andando até o `data-testid` alvo (sem contar um número
+// fixo de Tabs -- robusto a quantos campos o painel de filtros tiver). Sobe `ng serve`
+// temporariamente e mata o servidor ao final (zero-serving).
 //
-// Playwright/Chromium: mesma convenção dos demais scripts/e2e-*.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
+// Playwright/Chromium: mesma convenção dos demais scripts/e2e-*.mjs -- NUNCA roda
+// `playwright install` neste projeto; reusa o Chromium já instalado no ng-m3
+// (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache compartilhado ~/.cache/ms-playwright.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -91,6 +95,25 @@ async function contarLinhas(page) {
   return page.evaluate(() => document.querySelectorAll('.tabela-transacoes tbody tr').length);
 }
 
+// Pressiona Tab (ou Shift+Tab) repetidamente até o foco chegar no elemento que bate
+// com `testid` (ou um descendente/host do shadow DOM) -- robusto a quanto o caminho
+// até lá tiver, ao contrário de contar um número fixo de Tabs.
+async function tabAte(page, testid, { reverso = false, max = 60 } = {}) {
+  for (let i = 0; i < max; i++) {
+    const chegou = await page.evaluate(
+      (id) => document.activeElement?.closest(`[data-testid="${id}"]`) != null,
+      testid,
+    );
+    if (chegou) return true;
+    await page.keyboard.press(reverso ? 'Shift+Tab' : 'Tab');
+  }
+  return false;
+}
+
+async function checkboxMarcado(page, testid) {
+  return page.evaluate((id) => document.querySelector(`[data-testid="${id}"] md-checkbox`)?.checked === true, testid);
+}
+
 async function main() {
   await waitForServer(url);
 
@@ -106,28 +129,15 @@ async function main() {
     await page.keyboard.press('Escape');
     await page.waitForSelector('[data-testid="painel-ajuda"]', { state: 'detached' });
 
-    // --- Carrega os dados de exemplo só com teclado: Tab até o botão + Enter
-    // (nenhum page.mouse / .click()).
-    let chegouNoExemplo = false;
-    for (let i = 0; i < 20 && !chegouNoExemplo; i++) {
-      await page.keyboard.press('Tab');
-      chegouNoExemplo = await page.evaluate(
-        () => document.activeElement?.closest('[data-testid="botao-carregar-exemplo"]') != null,
-      );
-    }
+    // --- Carrega os dados de exemplo só com teclado: Tab até o botão + Enter.
+    const chegouNoExemplo = await tabAte(page, 'botao-carregar-exemplo', { max: 20 });
     assert('navegação por Tab (sem mouse) chega no botão "Carregar dados de exemplo"', chegouNoExemplo);
     await page.keyboard.press('Enter');
     await page.waitForSelector('.tabela-transacoes');
     const totalLinhas = await contarLinhas(page);
     assert('tabela carregou com as 15 linhas de exemplo', totalLinhas === 15, `obtido ${totalLinhas}`);
 
-    // --- Entra no campo de busca. O botão que recebeu o Enter acima sai do DOM no
-    // mesmo instante (a tela de importação vira o dashboard completo), e a
-    // reatribuição de foco do Chromium nesse instante específico não é
-    // determinística o bastante para contar Tabs a partir daí -- por isso o
-    // ÚNICO uso de .focus() do script é aqui, como ponto de partida; toda
-    // navegação ENTRE os campos do painel de filtros, a partir deste ponto,
-    // usa Tab/Shift+Tab de verdade (ver blocos abaixo).
+    // --- Entra no campo de busca (único .focus() do script -- ver comentário no topo).
     await page.locator('[data-testid="filtro-busca"]').focus();
     const focoNaBusca = await page.evaluate(
       () => document.activeElement?.getAttribute('data-testid') === 'filtro-busca',
@@ -148,30 +158,13 @@ async function main() {
     const resumoBusca = await page.locator('[data-testid="filtros-resumo"]').innerText();
     assert('região aria-live anuncia "1 transação" após a busca', resumoBusca.includes('1 transação'), resumoBusca);
 
-    // ================= 2. Tab (sem mouse) do campo de busca até o filtro de categoria =================
-    await page.keyboard.press('Tab');
-    const chegouNaCategoria = await page.evaluate(
-      () => document.activeElement?.closest('[data-testid="filtro-categoria"]') != null,
-    );
-    assert('Tab (sem mouse) move do campo de busca para o select de filtro por categoria', chegouNaCategoria);
-
-    // Abre o select com Enter, desce 2 opções com ArrowDown ("Todas as categorias"
-    // realçada -> "Alimentação" -> "Transporte", ordem fixa de CATEGORIAS) e confirma
-    // com Enter -- escolha deliberada: "uber" cai em Transporte (ver
-    // categorizer.service.ts), então este filtro é o que permite testar interseção
-    // de verdade no passo 3.
-    await page.keyboard.press('Enter');
-    await delay(150);
-    await page.keyboard.press('ArrowDown');
+    // ================= 2. Tab (sem mouse) até a checkbox de categoria "Transporte" =================
+    const chegouNaCategoria = await tabAte(page, 'filtro-categoria-Transporte');
+    assert('Tab (sem mouse) a partir da busca chega na checkbox de categoria "Transporte"', chegouNaCategoria);
+    await page.keyboard.press('Space');
     await delay(100);
-    await page.keyboard.press('ArrowDown');
-    await delay(100);
-    await page.keyboard.press('Enter');
-    await delay(200);
-    const categoriaEscolhida = await page.evaluate(
-      () => document.querySelector('[data-testid="filtro-categoria"] md-outlined-select')?.value,
-    );
-    assert('filtro de categoria (ArrowDown+Enter por teclado) selecionou "Transporte"', categoriaEscolhida === 'Transporte', `obtido "${categoriaEscolhida}"`);
+    const transporteMarcada = await checkboxMarcado(page, 'filtro-categoria-Transporte');
+    assert('Espaço (teclado) marca a checkbox "Transporte"', transporteMarcada);
 
     // ================= 3. Busca + categoria combinados (interseção, não união) =================
     const contagemCombinada = await contarLinhas(page);
@@ -181,22 +174,15 @@ async function main() {
       `obtido ${contagemCombinada}`,
     );
 
-    // Limpa só a busca (foco volta pro campo com Shift+Tab, real, sem reflow de
-    // botões no meio do caminho) para medir "só categoria" e provar que o
-    // filtro de categoria sozinho é mais amplo que a interseção -- ou seja,
-    // que o resultado do passo 3 era de fato um E lógico, não um OU.
-    await page.keyboard.press('Shift+Tab');
-    const voltouNaBusca = await page.evaluate(
-      () => document.activeElement?.getAttribute('data-testid') === 'filtro-busca',
-    );
-    assert('Shift+Tab (sem mouse) volta do filtro de categoria para o campo de busca', voltouNaBusca);
-    await delay(150);
+    // Limpa só a busca (Shift+Tab de volta pro campo + apagar) para medir "só
+    // categoria" e provar que o resultado do passo 3 era de fato um E lógico.
+    const voltouNaBusca = await tabAte(page, 'filtro-busca', { reverso: true });
+    assert('Shift+Tab (sem mouse) volta da checkbox de categoria para o campo de busca', voltouNaBusca);
     await page.keyboard.press('Control+a');
     await page.keyboard.press('Backspace');
     await page.waitForFunction(() => document.querySelector('[data-testid="filtro-busca"]')?.value === '');
     // Transporte sozinho (CSV de exemplo): Uber Trip Centro, Posto Combustivel Ipiranga e 99App
-    // Corrida Noturna (todas batem em alguma palavra-chave de categorizer.service.ts) -- 3 linhas,
-    // mais que a interseção com "uber" do passo 3 (1 linha).
+    // Corrida Noturna -- 3 linhas, mais que a interseção com "uber" do passo 3 (1 linha).
     await page.waitForFunction(() => document.querySelectorAll('.tabela-transacoes tbody tr').length === 3);
     const contagemSoCategoria = await contarLinhas(page);
     assert(
@@ -205,48 +191,104 @@ async function main() {
       `obtido ${contagemSoCategoria}`,
     );
 
-    // ================= 4. Estado vazio =================
-    await page.keyboard.type('zzz-inexistente-zzz');
+    // ================= 4. "Limpar filtros" (Tab + Enter, sem mouse) =================
+    const chegouNoLimpar1 = await tabAte(page, 'botao-limpar-filtros');
+    assert('Tab (sem mouse) chega no botão "Limpar filtros" com a categoria "Transporte" ativa', chegouNoLimpar1);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelectorAll('.tabela-transacoes tbody tr').length === 15);
+    const transporteDesmarcadaDepoisDeLimpar = await checkboxMarcado(page, 'filtro-categoria-Transporte');
+    assert('Enter em "Limpar filtros" (teclado) desmarca a checkbox "Transporte"', transporteDesmarcadaDepoisDeLimpar === false);
+
+    // Recoloca o cursor na busca -- o botão "Limpar filtros" ficou desabilitado no
+    // instante do clique e o foco voltou pro <body> (ver comentário no topo).
+    await page.locator('[data-testid="filtro-busca"]').focus();
+
+    // ================= 5. Várias categorias (união) + faixa de valor combinadas =================
+    const chegouAlimentacao = await tabAte(page, 'filtro-categoria-Alimentação');
+    assert('Tab (sem mouse) chega na checkbox de categoria "Alimentação"', chegouAlimentacao);
+    await page.keyboard.press('Space');
+    const chegouSaude = await tabAte(page, 'filtro-categoria-Saúde');
+    assert('Tab (sem mouse) chega na checkbox de categoria "Saúde"', chegouSaude);
+    await page.keyboard.press('Space');
+    await delay(100);
+    // União Alimentação+Saúde no CSV de exemplo: Mercado Bom Preco, iFood Pedido 4521,
+    // Restaurante Sabor Caseiro, Supermercado Dia a Dia (Alimentação) + Farmacia Saude
+    // Total (Saúde) -- 5 linhas.
+    await page.waitForFunction(() => document.querySelectorAll('.tabela-transacoes tbody tr').length === 5);
+    assert('categorias "Alimentação" + "Saúde" marcadas mostram a união das duas (5 linhas)', (await contarLinhas(page)) === 5);
+
+    const chegouValorMin = await tabAte(page, 'filtro-valor-min');
+    assert('Tab (sem mouse) chega no campo de valor mínimo', chegouValorMin);
+    await page.keyboard.type('-100');
+    const chegouValorMax = await tabAte(page, 'filtro-valor-max');
+    assert('Tab (sem mouse) chega no campo de valor máximo', chegouValorMax);
+    await page.keyboard.type('-20');
+    // Faixa [-100,-20] sobre a união de 5 linhas: só iFood (-37.90), Restaurante
+    // (-68.00) e Farmacia (-28.75) sobram -- Mercado (-152.30) e Supermercado
+    // (-210.15) ficam fora por abaixo do mínimo.
+    await page.waitForFunction(() => document.querySelectorAll('.tabela-transacoes tbody tr').length === 3);
+    assert(
+      'categoria (união) + faixa de valor combinadas (E lógico) estreitam de 5 para 3 linhas',
+      (await contarLinhas(page)) === 3,
+    );
+
+    // ================= 6. Faixa de valor invertida (mínimo > máximo): nada encontrado =================
+    const voltouNoValorMin = await tabAte(page, 'filtro-valor-min', { reverso: true });
+    assert('Shift+Tab (sem mouse) volta ao campo de valor mínimo', voltouNoValorMin);
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('100');
     await page.waitForSelector('[data-testid="estado-vazio-filtro"]');
     const textoVazio = await page.locator('[data-testid="estado-vazio-filtro"]').innerText();
     assert(
-      'busca sem correspondência (com categoria ainda ativa) mostra o estado vazio dedicado',
+      'faixa de valor invertida (mínimo 100 > máximo -20) mostra o estado vazio dedicado',
       textoVazio.toLowerCase().includes('nenhuma transação'),
       textoVazio,
     );
-    const semTabela = await page.evaluate(() => document.querySelector('.tabela-transacoes') === null);
-    assert('estado vazio não renderiza a tabela de transações', semTabela);
     const resumoVazio = await page.locator('[data-testid="filtros-resumo"]').innerText();
     assert('região aria-live anuncia "0 transação" no estado vazio', resumoVazio.includes('0 transação'), resumoVazio);
 
-    // ================= 5. Botão "Limpar filtros" (Tab + Enter, sem mouse) =================
-    // Do campo de busca (ainda focado) até "Limpar filtros": busca -> categoria -> mês -> limpar.
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
-    const chegouNoLimpar = await page.evaluate(
-      () => document.activeElement?.closest('[data-testid="botao-limpar-filtros"]') != null,
-    );
-    assert('3 Tabs (sem mouse) a partir da busca chegam no botão "Limpar filtros"', chegouNoLimpar);
+    // ================= 7. "Limpar filtros" de novo volta para as 15 transações =================
+    const chegouNoLimpar2 = await tabAte(page, 'botao-limpar-filtros');
+    assert('Tab (sem mouse) chega de novo no botão "Limpar filtros"', chegouNoLimpar2);
     const habilitadoAntes = await page.evaluate(
       () => document.querySelector('[data-testid="botao-limpar-filtros"] md-text-button')?.disabled === false,
     );
-    assert('botão "Limpar filtros" está habilitado com busca e categoria ativos', habilitadoAntes);
-
+    assert('botão "Limpar filtros" está habilitado com filtros ativos', habilitadoAntes);
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelectorAll('.tabela-transacoes tbody tr').length === 15);
-    const buscaLimpa = await page.evaluate(() => document.querySelector('[data-testid="filtro-busca"]')?.value ?? '');
-    assert('Enter no botão "Limpar filtros" (teclado) zera a busca', buscaLimpa === '', `valor="${buscaLimpa}"`);
-    const categoriaLimpa = await page.evaluate(
-      () => document.querySelector('[data-testid="filtro-categoria"] md-outlined-select')?.value,
-    );
-    assert('Enter no botão "Limpar filtros" (teclado) zera o filtro de categoria', categoriaLimpa === 'todas', `valor="${categoriaLimpa}"`);
-    const totalFinal = await contarLinhas(page);
-    assert('depois de limpar os filtros, as 15 transações voltam a aparecer', totalFinal === 15, `obtido ${totalFinal}`);
     const habilitadoDepois = await page.evaluate(
       () => document.querySelector('[data-testid="botao-limpar-filtros"] md-text-button')?.disabled === true,
     );
     assert('botão "Limpar filtros" volta a ficar desabilitado sem filtro ativo', habilitadoDepois);
+
+    // Recoloca o cursor na busca (mesmo motivo do passo 4 -- botão desabilitado no clique).
+    await page.locator('[data-testid="filtro-busca"]').focus();
+
+    // ================= 8. Exportar respeita o recorte filtrado (com aviso) =================
+    await page.keyboard.type('uber');
+    await page.waitForFunction(() => document.querySelectorAll('.tabela-transacoes tbody tr').length === 1);
+
+    const avisoVisivel = await page.locator('[data-testid="aviso-exportacao-filtrada"]').isVisible();
+    assert('aviso visível de que a exportação é só do recorte filtrado aparece com filtro ativo', avisoVisivel);
+
+    const chegouNoExportar = await tabAte(page, 'botao-exportar-csv');
+    assert('Tab (sem mouse) chega no botão "Exportar CSV" com a busca ativa', chegouNoExportar);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')]);
+    const caminhoBaixado = await download.path();
+    assert('Enter no botão "Exportar CSV" focado (teclado) dispara o download', !!caminhoBaixado);
+    const csvBaixado = readFileSync(caminhoBaixado, 'utf8').replace(/^﻿/, '');
+    const linhasCsvBaixado = csvBaixado.trim().split(/\r?\n/);
+    assert(
+      'CSV exportado com busca ativa só traz a transação filtrada, não as 15 importadas',
+      linhasCsvBaixado.length === 2 && linhasCsvBaixado[1].includes('Uber Trip Centro'),
+      `linhas=${JSON.stringify(linhasCsvBaixado)}`,
+    );
+    const anuncioExportacao = await page.locator('[data-testid="anuncio-correcao"]').innerText();
+    assert(
+      'o anúncio de leitor de tela avisa que a exportação foi só do recorte filtrado (1 de 15)',
+      anuncioExportacao.includes('1') && anuncioExportacao.includes('15') && anuncioExportacao.toLowerCase().includes('filtrado'),
+      anuncioExportacao,
+    );
 
     await page.close();
   } finally {

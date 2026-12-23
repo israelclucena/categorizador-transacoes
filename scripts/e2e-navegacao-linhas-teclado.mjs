@@ -120,9 +120,13 @@ async function main() {
 
     // --- Tab (a partir do botão "Carregar dados de exemplo") até a 1a linha da
     // tabela — ela é a única com tabindex="0" (tabindex roving), o resto do
-    // caminho (filtros, busca) também é tabbable, por isso o loop generoso.
+    // caminho (categorias, regras, busca, checkboxes de categoria do filtro,
+    // faixa de valor, mês) também é tabbable, por isso o loop generoso. O
+    // filtro de busca/categoria/valor (app-filtro-transacoes) by si só soma
+    // ~10 paradas novas ao caminho -- medido em 48 tabs reais com os dados de
+    // exemplo, daí a margem.
     let chegouNaLinha0 = false;
-    for (let i = 0; i < 40 && !chegouNaLinha0; i++) {
+    for (let i = 0; i < 90 && !chegouNaLinha0; i++) {
       await page.keyboard.press('Tab');
       chegouNaLinha0 = await page.evaluate(
         (testid) => document.activeElement?.getAttribute('data-testid') === testid,

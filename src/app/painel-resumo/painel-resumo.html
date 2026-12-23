@@ -62,13 +62,30 @@
     </details>
   </section>
 
+  <app-evolucao-meses
+    [itens]="itensEvolucaoMeses()"
+    [categorias]="categoriasEvolucaoMeses()"
+    [categoriaSelecionada]="categoriaEvolucaoSelecionada()"
+    [media]="mediaEvolucaoMeses()"
+    [mesMaisAlto]="mesMaisAltoEvolucaoMeses()"
+    [descricaoAcessivel]="descricaoEvolucaoMeses()"
+    (mudarCategoria)="mudarCategoriaEvolucaoMeses.emit($event)"
+  ></app-evolucao-meses>
+
   <div class="acoes-resumo">
-    <iu-button
-      variant="outlined"
-      label="Exportar CSV"
-      data-testid="botao-exportar-csv"
-      (clicked)="exportarCsv.emit()"
-    ></iu-button>
+    <span class="acoes-resumo-coluna">
+      <iu-button
+        variant="outlined"
+        label="Exportar CSV"
+        data-testid="botao-exportar-csv"
+        (clicked)="exportarCsv.emit()"
+      ></iu-button>
+      @if (filtrosAtivos()) {
+        <small class="aviso-exportacao-filtrada" data-testid="aviso-exportacao-filtrada">
+          Exporta só as transações filtradas, não a lista inteira.
+        </small>
+      }
+    </span>
     <iu-button
       variant="outlined"
       label="Baixar resumo"

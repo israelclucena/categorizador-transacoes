@@ -127,6 +127,13 @@ Beyond the basic flow above, the app has grown in these directions:
   Latin-1-encoded files (not just UTF-8), and names exactly which column was
   missing when a file doesn't match what's expected — no need to manually
   reformat the statement before importing.
+- **OFX statement import.** The same import button accepts `.ofx` files in
+  both formats banks export — 1.x (SGML) and 2.x (XML) — reading date,
+  description, amount and the transaction identifier (FITID); the identifier
+  also feeds the duplicate-transaction detection, so reimporting the same
+  statement doesn't double the list even if the description changes slightly
+  between exports. An invalid file or one with no transactions shows a clear
+  error, same as CSV.
 - **Duplicate transaction warning.** If a transaction that was already
   imported shows up again (same date, description and amount), a warning
   appears on the review screen before confirming the import, with the option
@@ -189,7 +196,7 @@ npm install
 npm start           # ng serve — http://localhost:4200
 ```
 
-In the app, click **Importar CSV** and select `public/dados-exemplo.csv`
+In the app, click **Importar CSV ou OFX** and select `public/dados-exemplo.csv`
 (or download it via the "Baixar CSV de exemplo" link on the page itself).
 
 ## Static build / local demo
@@ -207,10 +214,12 @@ npm run demo:smoke    # same, but automated: opens the home page, imports
                       # the sample CSV with real Playwright, and closes everything itself
 ```
 
-Production bundle size (`npm run build`, measured 2026-12-12): **646.89 kB**
-raw / **110.45 kB** estimated transfer (initial chunk); `leaflet` sits in a
-separate 149.55 kB / 37.63 kB lazy chunk (only loads if the map is used).
-Within `angular.json`'s budget (`maximumError: 1MB`).
+Production bundle size (`npm run build`, measured 2026-12-23): **766.10 kB**
+raw / **134.41 kB** estimated transfer (initial chunk, already including the
+service worker from the "Install as an app" section below — before it was
+754.27 kB / 131.46 kB, a +11.83 kB increase); `leaflet` sits in a separate
+lazy chunk (only loads if the map is used). Within `angular.json`'s budget
+(`maximumError: 1MB`).
 
 ### Presentation page
 
@@ -256,6 +265,31 @@ final deploy path); set to an absolute path (e.g.
 — meant for a GitHub Pages project site, which is served under that fixed
 subpath. **This command only produces the local build — it does not
 publish or push anything.**
+
+## Install as an app
+
+The production build (`npm run build` or `npm run build:pages`) generates an
+installable PWA: `public/manifest.webmanifest` (name, 192/512px icons plus
+"maskable" variants for Android, light/dark theme colors) + Angular's
+official service worker (`@angular/service-worker`, configured in
+`ngsw-config.json`). Chrome/Edge desktop shows an install icon in the
+address bar; Android offers "Add to Home screen"; iOS Safari offers "Add to
+Home Screen" from the share menu.
+
+After the first visit (online), the whole app shell — HTML, CSS, JS, and the
+embedded sample CSV — gets cached locally and **the app opens and works
+without internet**, including importing the sample and seeing the summary.
+Data you import stays only in the browser's `localStorage` (it never goes
+through the service worker's network cache — only the app's own static
+files are cached). When a new version is published, a discreet "New version
+available: reload" banner appears — the service worker already downloaded
+the update in the background, reloading the page is all it takes. Works the
+same way when published under a subpath (`npm run build:pages`).
+
+```bash
+npm run build                           # generates the manifest + service worker in dist/
+node scripts/e2e-instalar-offline.mjs   # proof: loads, cuts the network, reloads and uses the app offline
+```
 
 ## Tests
 
@@ -398,6 +432,7 @@ it (see the "Tests" section above); none of them is a promise without a test.
 | Edit/delete rules | `scripts/eval_regras_editar_apagar_desfazer.py` |
 | Chart by category | `scripts/eval_dados_exemplo.py` |
 | Several statement formats | `scripts/eval_importar_csv_formatos.py`, `scripts/eval_importar_formatos_extrato.py` |
+| OFX statement import | `scripts/eval_importar_ofx.py` |
 | Duplicate transaction warning | `scripts/eval_avisar_transacao_repetida.py` |
 | Offer to create a rule when correcting | `scripts/eval_oferta_regra.py` |
 | Save/load rules as a file | `scripts/eval_regras_salvar_carregar_arquivo.py` |

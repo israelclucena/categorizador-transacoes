@@ -135,8 +135,13 @@
 
   <section class="painel-importacao" aria-label="Importar arquivo">
     <label class="botao-arquivo">
-      Importar CSV
-      <input type="file" accept=".csv,text/csv" (change)="onArquivoSelecionado($event)" data-testid="input-csv" />
+      Importar CSV ou OFX
+      <input
+        type="file"
+        accept=".csv,text/csv,.ofx,application/x-ofx"
+        (change)="onArquivoSelecionado($event)"
+        data-testid="input-csv"
+      />
     </label>
     <a class="link-exemplo" href="dados-exemplo.csv" download>Baixar CSV de exemplo</a>
 
@@ -175,26 +180,34 @@
     <section class="painel-conferencia" aria-label="Conferência de colunas antes de importar" data-testid="painel-conferencia">
       <h2>Confira o formato detectado</h2>
       <p class="subtitulo">
-        Separador <strong>{{ previaImportacao()!.formato.separador === ';' ? "ponto e vírgula (;)" : "vírgula (,)" }}</strong>
-        — {{ previaImportacao()!.totalLinhas }} linha(s) de dados encontrada(s).
+        @if (previaImportacao()!.formato; as formato) {
+          Separador <strong>{{ formato.separador === ';' ? "ponto e vírgula (;)" : "vírgula (,)" }}</strong>
+          —
+        } @else if (previaImportacao()!.versaoOfx; as versaoOfx) {
+          Arquivo OFX versão <strong>{{ versaoOfx }}</strong>
+          —
+        }
+        {{ previaImportacao()!.totalLinhas }} linha(s) de dados encontrada(s).
       </p>
 
-      <table class="tabela-mapeamento" data-testid="tabela-mapeamento-colunas">
-        <thead>
-          <tr>
-            <th scope="col">Coluna do arquivo</th>
-            <th scope="col">Campo identificado</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (coluna of previaImportacao()!.formato.colunas; track coluna.indice) {
+      @if (previaImportacao()!.formato; as formato) {
+        <table class="tabela-mapeamento" data-testid="tabela-mapeamento-colunas">
+          <thead>
             <tr>
-              <td>{{ coluna.nome }}</td>
-              <td>{{ rotuloCampo(coluna.campo) }}</td>
+              <th scope="col">Coluna do arquivo</th>
+              <th scope="col">Campo identificado</th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (coluna of formato.colunas; track coluna.indice) {
+              <tr>
+                <td>{{ coluna.nome }}</td>
+                <td>{{ rotuloCampo(coluna.campo) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
 
       <h3>Pré-visualização</h3>
       <table class="tabela-previa" data-testid="tabela-previa-importacao">
@@ -220,7 +233,7 @@
         <div class="aviso-repetidas" role="status" data-testid="aviso-transacoes-repetidas">
           <p>
             <strong>{{ previaImportacao()!.totalRepetidas }}</strong>
-            já estava(m) na lista (mesma data, valor e descrição de uma transação já importada).
+            já estava(m) na lista (mesmo identificador ou mesma data, valor e descrição de uma transação já importada).
           </p>
           <fieldset class="opcoes-repetidas">
             <legend>O que fazer com as repetidas?</legend>
@@ -279,72 +292,53 @@
       [totalTransacoes]="transacoes().length"
       [categoriasOrdenadas]="categoriasOrdenadas()"
       [descricaoGraficoCategorias]="descricaoGraficoCategorias()"
+      [itensEvolucaoMeses]="itensEvolucaoMeses()"
+      [categoriasEvolucaoMeses]="categoriasEvolucaoMeses()"
+      [categoriaEvolucaoSelecionada]="categoriaEvolucaoSelecionada()"
+      [mediaEvolucaoMeses]="mediaEvolucaoMeses()"
+      [mesMaisAltoEvolucaoMeses]="mesMaisAltoEvolucaoMeses()"
+      [descricaoEvolucaoMeses]="descricaoEvolucaoMeses()"
+      [filtrosAtivos]="existemFiltrosAtivos()"
       (exportarCsv)="exportarCsv()"
       (baixarResumoMensal)="baixarResumoMensal()"
       (abrirResumoImpressao)="abrirResumoImpressao()"
+      (mudarCategoriaEvolucaoMeses)="atualizarCategoriaEvolucaoMeses($event)"
     ></app-painel-resumo>
 
     <section class="painel-filtros" aria-label="Buscar e filtrar transações" data-testid="painel-filtros">
-      <div class="filtros-controles">
-        <label class="campo-filtro">
-          Buscar por descrição
-          <input
-            type="search"
-            class="input-padrao"
-            placeholder="Ex.: uber, mercado..."
-            [value]="buscaDescricao()"
-            data-testid="filtro-busca"
-            (input)="atualizarBusca($any($event.target).value)"
-          />
-        </label>
+      <app-filtro-transacoes
+        [busca]="buscaDescricao()"
+        [categoriasDisponiveis]="categoriasParaFiltro()"
+        [categoriasSelecionadas]="filtroCategorias()"
+        [somenteSemCategoria]="filtroSemCategoria()"
+        [valorMinTexto]="filtroValorMinTexto()"
+        [valorMaxTexto]="filtroValorMaxTexto()"
+        [contagem]="transacoesFiltradas().length"
+        [total]="totalFiltrado()"
+        [temFiltrosAtivos]="existemFiltrosAtivos()"
+        (buscaChange)="atualizarBusca($event)"
+        (categoriaToggle)="atualizarFiltroCategoria($event)"
+        (somenteSemCategoriaChange)="atualizarFiltroSemCategoria($event)"
+        (valorMinChange)="atualizarFiltroValorMin($event)"
+        (valorMaxChange)="atualizarFiltroValorMax($event)"
+        (limpar)="limparFiltros()"
+      ></app-filtro-transacoes>
 
-        <iu-select
-          variant="outlined"
-          label="Categoria"
-          data-testid="filtro-categoria"
-          (change)="atualizarFiltroCategoria($any($event.target).value)"
-        >
-          <md-select-option value="todas" [selected]="filtroCategoria() === 'todas'">
-            <div slot="headline">Todas as categorias</div>
+      <iu-select
+        variant="outlined"
+        label="Mês"
+        data-testid="filtro-mes"
+        (change)="atualizarFiltroMes($any($event.target).value)"
+      >
+        <md-select-option value="todos" [selected]="filtroMes() === 'todos'">
+          <div slot="headline">Todos os meses</div>
+        </md-select-option>
+        @for (mes of mesesDisponiveis(); track mes) {
+          <md-select-option [value]="mes" [selected]="mes === filtroMes()">
+            <div slot="headline">{{ rotuloMes(mes) }}</div>
           </md-select-option>
-          @for (categoria of categorias(); track categoria.id) {
-            <md-select-option [value]="categoria.nome" [selected]="categoria.nome === filtroCategoria()">
-              <div slot="headline">{{ categoria.nome === 'Outros' ? 'Sem categoria' : categoria.nome }}</div>
-            </md-select-option>
-          }
-        </iu-select>
-
-        <iu-select
-          variant="outlined"
-          label="Mês"
-          data-testid="filtro-mes"
-          (change)="atualizarFiltroMes($any($event.target).value)"
-        >
-          <md-select-option value="todos" [selected]="filtroMes() === 'todos'">
-            <div slot="headline">Todos os meses</div>
-          </md-select-option>
-          @for (mes of mesesDisponiveis(); track mes) {
-            <md-select-option [value]="mes" [selected]="mes === filtroMes()">
-              <div slot="headline">{{ rotuloMes(mes) }}</div>
-            </md-select-option>
-          }
-        </iu-select>
-
-        <iu-button
-          variant="text"
-          size="sm"
-          label="Limpar filtros"
-          ariaLabel="Limpar filtros de busca, categoria e mês"
-          [disabled]="!existemFiltrosAtivos()"
-          data-testid="botao-limpar-filtros"
-          (clicked)="limparFiltros()"
-        ></iu-button>
-      </div>
-
-      <p class="filtros-resumo" role="status" aria-live="polite" data-testid="filtros-resumo">
-        {{ transacoesFiltradas().length }} transação(ões) no recorte, total
-        <span [class.negativo]="totalFiltrado() < 0">{{ totalFiltrado() | number: '1.2-2' }}</span>.
-      </p>
+        }
+      </iu-select>
     </section>
 
     <section class="painel-tabela" aria-label="Transações importadas">
@@ -680,5 +674,11 @@
       </table>
     }
   </section>
+  }
+  @if (atualizacaoDisponivel()) {
+    <div class="aviso-atualizacao" role="status" data-testid="aviso-atualizacao-disponivel">
+      <p>Nova versão disponível: recarregar</p>
+      <button type="button" data-testid="botao-recarregar-atualizacao" (click)="recarregarParaAtualizar()">Recarregar</button>
+    </div>
   }
 </main>

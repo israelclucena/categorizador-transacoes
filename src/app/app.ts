@@ -15,22 +15,36 @@ import {
 import { ButtonComponent, ChipComponent, ListComponent, ListItemComponent, SelectComponent } from 'ng-m3';
 import { CATEGORIAS, Categoria, Transacao } from './models/transaction';
 import { RegraCategorizacao } from './models/rule';
+import { AlternarCategoriaEvento, FiltroTransacoesComponent } from './filtro-transacoes/filtro-transacoes';
 import { PainelResumoComponent } from './painel-resumo/painel-resumo';
 import { ResumoImpressaoComponent } from './resumo-impressao/resumo-impressao';
 import { ResumoMesCategoriaComponent } from './resumo-mes-categoria/resumo-mes-categoria';
 import { AjudaService } from './services/ajuda.service';
 import { CategorizerService } from './services/categorizer.service';
 import { CategoriesService } from './services/categories.service';
-import { CampoCsv, CsvParserService, FormatoDetectado, LinhaCsv } from './services/csv-parser.service';
-import { DuplicatasService } from './services/duplicatas.service';
+import { CampoCsv, CsvParserService, FormatoDetectado } from './services/csv-parser.service';
+import { DuplicatasService, LinhaImportavel } from './services/duplicatas.service';
 import { ExportService } from './services/export.service';
+import { OfxParserService, pareceOfx, VersaoOfx } from './services/ofx-parser.service';
 import { PersistenceService } from './services/persistence.service';
 import { calcularProgressoMeta, EstadoMeta, MetasService, ROTULOS_ESTADO_META } from './services/metas.service';
 import { RulesFileService } from './services/rules-file.service';
 import { RulesService } from './services/rules.service';
 import { SugestaoRegraService } from './services/sugestao-regra.service';
 import { TemaService } from './services/tema.service';
+import { AtualizacaoService } from './services/atualizacao.service';
 import { UndoService } from './services/undo.service';
+
+/** Normaliza texto para a busca por descrição: minúsculas, espaços nas pontas removidos e
+ * acentos retirados (NFD separa a letra do diacrítico; o regex remove só o diacrítico) -- assim
+ * "mercado" acha "Mercadão" e "cafe" acha "Café". */
+function normalizarTextoBusca(texto: string): string {
+  return texto
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+}
 
 const ROTULOS_CAMPO: Record<CampoCsv, string> = {
   data: 'Data',
@@ -42,10 +56,13 @@ const ROTULOS_CAMPO: Record<CampoCsv, string> = {
 
 export interface PreviaImportacao {
   conteudo: string;
-  formato: FormatoDetectado;
-  amostra: LinhaCsv[];
+  /** Mapeamento de colunas do CSV detectado; null quando a prévia é de um arquivo OFX (que não tem colunas). */
+  formato: FormatoDetectado | null;
+  /** Versão do OFX detectada (1.x SGML ou 2.x XML); null quando a prévia é de um CSV. */
+  versaoOfx: VersaoOfx | null;
+  amostra: LinhaImportavel[];
   totalLinhas: number;
-  /** Quantas das `totalLinhas` já estão na lista atual (mesma data, valor e descrição normalizada). */
+  /** Quantas das `totalLinhas` já estão na lista atual (mesmo identificador, ou mesma data, valor e descrição normalizada). */
   totalRepetidas: number;
 }
 
@@ -64,6 +81,23 @@ export interface ComparativoCategoria {
   sinal: SinalComparativo;
 }
 
+/** Um mês na janela da evolução dos últimos meses. `valor` null = mês sem NENHUMA transação
+ * importada (lacuna real, não um total zerado) -- distinto de um total ou categoria que soma
+ * zero num mês que tem outras transações, isso é um zero de verdade. */
+export interface ItemEvolucaoMes {
+  mes: string;
+  rotuloMes: string;
+  valor: number | null;
+  /** 0-100, relativo ao maior valor absoluto (não-lacuna) da janela; 0 quando `valor` é null. */
+  altura: number;
+}
+
+export interface MesValorEvolucao {
+  mes: string;
+  rotuloMes: string;
+  valor: number;
+}
+
 @Component({
   selector: 'app-root',
   imports: [
@@ -73,6 +107,7 @@ export interface ComparativoCategoria {
     ListComponent,
     ListItemComponent,
     SelectComponent,
+    FiltroTransacoesComponent,
     PainelResumoComponent,
     ResumoImpressaoComponent,
     ResumoMesCategoriaComponent,
@@ -83,6 +118,7 @@ export interface ComparativoCategoria {
 })
 export class App {
   private readonly csvParser = inject(CsvParserService);
+  private readonly ofxParser = inject(OfxParserService);
   private readonly categorizer = inject(CategorizerService);
   private readonly duplicatasService = inject(DuplicatasService);
   private readonly rulesService = inject(RulesService);
@@ -95,11 +131,14 @@ export class App {
   private readonly undoService = inject(UndoService);
   private readonly temaService = inject(TemaService);
   private readonly ajudaService = inject(AjudaService);
+  private readonly atualizacaoService = inject(AtualizacaoService);
 
   protected readonly regras = this.rulesService.regras;
   protected readonly categorias = this.categoriesService.categorias;
   protected readonly podeDesfazer = this.undoService.podeDesfazer;
   protected readonly tema = this.temaService.tema;
+  /** Service worker baixou uma versão nova em segundo plano: avisa e deixa recarregar quando o usuário quiser. */
+  protected readonly atualizacaoDisponivel = this.atualizacaoService.disponivel;
   /** Painel "Como usar": abre sozinho na primeira visita (sem chave salva) e fica disponível pelo botão de ajuda ou pelo atalho "?". */
   protected readonly ajudaAberta = signal(this.ajudaService.deveAbrirNaPrimeiraVisita);
   private readonly painelAjudaEl = viewChild<ElementRef<HTMLElement>>('painelAjuda');
@@ -160,7 +199,17 @@ export class App {
   protected readonly modoImportacaoRepetidas = signal<'pular' | 'todas'>('pular');
 
   protected readonly buscaDescricao = signal('');
-  protected readonly filtroCategoria = signal<Categoria | 'todas'>('todas');
+  /** Categorias marcadas no filtro (checkboxes, várias ao mesmo tempo); vazio = nenhum filtro de categoria (mostra todas). */
+  protected readonly filtroCategorias = signal<ReadonlySet<Categoria>>(new Set());
+  /** Atalho "só sem categoria": quando ligado, ignora `filtroCategorias` e mostra só a categoria "Outros"
+   * (mesma convenção já usada no rótulo do filtro antigo -- "Outros" é exibido como "Sem categoria"). */
+  protected readonly filtroSemCategoria = signal(false);
+  /** Texto bruto dos campos de valor mínimo/máximo (controlados), para o número inválido não travar
+   * a digitação -- o valor numérico efetivo usado no filtro vem de `filtroValorMin`/`filtroValorMax`. */
+  protected readonly filtroValorMinTexto = signal('');
+  protected readonly filtroValorMaxTexto = signal('');
+  protected readonly filtroValorMin = signal<number | null>(null);
+  protected readonly filtroValorMax = signal<number | null>(null);
   /** Mês escolhido no filtro, persistido localmente para voltar ao reabrir a página. */
   protected readonly filtroMes = signal<string>(this.persistence.carregarFiltroMes());
   /** Armazenamento do navegador disponível para persistir dados (false em aba privada, por exemplo). */
@@ -214,16 +263,39 @@ export class App {
     return [...meses].sort();
   });
 
-  /** Transações após busca por descrição + filtro de categoria + filtro de mês (o "recorte" da busca). */
+  /** Nomes de categoria oferecidos nas checkboxes do filtro: ativas, exceto "Outros" -- "só sem
+   * categoria" é o atalho dedicado para ela (ver `filtroSemCategoria`), não faz sentido escolhê-la
+   * das duas formas ao mesmo tempo. */
+  protected readonly categoriasParaFiltro = computed(() =>
+    this.categorias()
+      .filter((categoria) => !categoria.arquivada && categoria.nome !== 'Outros')
+      .map((categoria) => categoria.nome),
+  );
+
+  /** Transações após busca por descrição (ignora acentos e maiúsculas/minúsculas) + filtro de
+   * categoria (várias, ou "só sem categoria") + faixa de valor + filtro de mês (o "recorte" da busca). */
   protected readonly transacoesFiltradas = computed(() => {
-    const busca = this.buscaDescricao().trim().toLowerCase();
-    const categoria = this.filtroCategoria();
+    const busca = normalizarTextoBusca(this.buscaDescricao());
+    const categoriasSelecionadas = this.filtroCategorias();
+    const semCategoria = this.filtroSemCategoria();
+    const valorMin = this.filtroValorMin();
+    const valorMax = this.filtroValorMax();
     const mes = this.filtroMes();
     return this.transacoes().filter((transacao) => {
-      if (busca && !transacao.descricao.toLowerCase().includes(busca)) {
+      if (busca && !normalizarTextoBusca(transacao.descricao).includes(busca)) {
         return false;
       }
-      if (categoria !== 'todas' && transacao.categoria !== categoria) {
+      if (semCategoria) {
+        if (transacao.categoria !== 'Outros') {
+          return false;
+        }
+      } else if (categoriasSelecionadas.size > 0 && !categoriasSelecionadas.has(transacao.categoria)) {
+        return false;
+      }
+      if (valorMin !== null && transacao.valor < valorMin) {
+        return false;
+      }
+      if (valorMax !== null && transacao.valor > valorMax) {
         return false;
       }
       if (mes !== 'todos' && transacao.data.slice(0, 7) !== mes) {
@@ -238,9 +310,16 @@ export class App {
     this.transacoesFiltradas().reduce((soma, transacao) => soma + transacao.valor, 0),
   );
 
-  /** Há algum filtro (busca, categoria ou mês) diferente do padrão — controla se o botão "Limpar filtros" aparece. */
+  /** Há algum filtro (busca, categoria, sem categoria, valor ou mês) diferente do padrão — controla
+   * se o botão "Limpar filtros" aparece. */
   protected readonly existemFiltrosAtivos = computed(
-    () => this.buscaDescricao().trim() !== '' || this.filtroCategoria() !== 'todas' || this.filtroMes() !== 'todos',
+    () =>
+      this.buscaDescricao().trim() !== '' ||
+      this.filtroCategorias().size > 0 ||
+      this.filtroSemCategoria() ||
+      this.filtroValorMin() !== null ||
+      this.filtroValorMax() !== null ||
+      this.filtroMes() !== 'todos',
   );
 
   /** Índice da linha com foco (tabindex roving) na tabela de transações; clampado ao recorte
@@ -455,6 +534,130 @@ export class App {
       .slice(0, 8),
   );
 
+  /** Categoria escolhida na seção "Últimos meses" (null = série do total geral, todas as categorias). */
+  protected readonly categoriaEvolucaoSelecionada = signal<Categoria | null>(null);
+
+  /** Nomes a oferecer no seletor da seção "Últimos meses" -- só categorias ativas (mesmo padrão do filtro principal). */
+  protected readonly categoriasEvolucaoMeses = computed(() =>
+    this.categoriesService.categoriasAtivas().map((categoria) => categoria.nome),
+  );
+
+  /** `quantidade` meses (aaaa-mm) consecutivos por calendário terminando em `mesFinal`, do mais antigo pro mais recente. */
+  private mesesConsecutivosAte(mesFinal: string, quantidade: number): string[] {
+    const [ano, mesNumero] = mesFinal.split('-').map(Number);
+    const meses: string[] = [];
+    for (let i = quantidade - 1; i >= 0; i--) {
+      const data = new Date(Date.UTC(ano, mesNumero - 1 - i, 1));
+      meses.push(`${data.getUTCFullYear()}-${String(data.getUTCMonth() + 1).padStart(2, '0')}`);
+    }
+    return meses;
+  }
+
+  /** Quantos meses de calendário existem entre `mesA` e `mesB` (inclusive), B depois de A. */
+  private diferencaEmMeses(mesA: string, mesB: string): number {
+    const [anoA, mesNumeroA] = mesA.split('-').map(Number);
+    const [anoB, mesNumeroB] = mesB.split('-').map(Number);
+    return (anoB - anoA) * 12 + (mesNumeroB - mesNumeroA) + 1;
+  }
+
+  /** Janela de até 6 meses (calendário, consecutivos) terminando no mês mais recente com transação
+   * importada -- [] quando não há nenhuma transação. "Até 6" (card: "para até 6 meses com dados"):
+   * nunca volta antes do primeiro mês com transação importada, só preenche lacunas DENTRO do
+   * intervalo que já tem histórico (ex.: jan e mar com dado, fev sem nenhuma transação vira
+   * lacuna) -- não around 5 meses de lacuna antes do começo do histórico, quando só há 1 mês. */
+  protected readonly mesesJanelaEvolucao = computed(() => {
+    const meses = this.mesesDisponiveis();
+    if (meses.length === 0) {
+      return [];
+    }
+    const primeiro = meses[0];
+    const ultimo = meses[meses.length - 1];
+    const quantidade = Math.min(6, this.diferencaEmMeses(primeiro, ultimo));
+    return this.mesesConsecutivosAte(ultimo, quantidade);
+  });
+
+  /** Transações agrupadas por mês (aaaa-mm) -- base para a série do total e da categoria escolhida
+   * na evolução dos últimos meses. */
+  private readonly transacoesPorMesEvolucao = computed(() => {
+    const mapa = new Map<string, Transacao[]>();
+    for (const transacao of this.transacoes()) {
+      const mes = transacao.data.slice(0, 7);
+      const lista = mapa.get(mes);
+      if (lista) {
+        lista.push(transacao);
+      } else {
+        mapa.set(mes, [transacao]);
+      }
+    }
+    return mapa;
+  });
+
+  /** Série (total geral ou, se escolhida, de uma categoria) para os meses de `mesesJanelaEvolucao`,
+   * com a altura da barra (0-100, relativa ao maior valor absoluto não-lacuna da janela). Mês sem
+   * NENHUMA transação importada vira lacuna (`valor: null`); mês com transação mas zero na série
+   * escolhida é um zero de verdade, não lacuna. */
+  protected readonly itensEvolucaoMeses = computed((): ItemEvolucaoMes[] => {
+    const categoria = this.categoriaEvolucaoSelecionada();
+    const mapa = this.transacoesPorMesEvolucao();
+    const brutos = this.mesesJanelaEvolucao().map((mes) => {
+      const transacoesDoMes = mapa.get(mes);
+      if (!transacoesDoMes || transacoesDoMes.length === 0) {
+        return { mes, valor: null as number | null };
+      }
+      const valor = categoria
+        ? transacoesDoMes.filter((transacao) => transacao.categoria === categoria).reduce((soma, transacao) => soma + transacao.valor, 0)
+        : transacoesDoMes.reduce((soma, transacao) => soma + transacao.valor, 0);
+      return { mes, valor };
+    });
+    const maiorAbsoluto = brutos.reduce(
+      (maior, item) => (item.valor === null ? maior : Math.max(maior, Math.abs(item.valor))),
+      0,
+    );
+    return brutos.map((item) => ({
+      mes: item.mes,
+      rotuloMes: this.rotuloMes(item.mes),
+      valor: item.valor,
+      altura: item.valor === null || maiorAbsoluto === 0 ? 0 : (Math.abs(item.valor) / maiorAbsoluto) * 100,
+    }));
+  });
+
+  /** Média dos meses com dado da série exibida (ignora lacunas) -- 0 quando a janela não tem nenhum mês com dado. */
+  protected readonly mediaEvolucaoMeses = computed(() => {
+    const comDado = this.itensEvolucaoMeses().filter((item): item is ItemEvolucaoMes & { valor: number } => item.valor !== null);
+    if (comDado.length === 0) {
+      return 0;
+    }
+    return comDado.reduce((soma, item) => soma + item.valor, 0) / comDado.length;
+  });
+
+  /** Mês de maior valor (não o de maior magnitude) da série exibida, ignorando lacunas -- null se a janela não tem nenhum mês com dado. */
+  protected readonly mesMaisAltoEvolucaoMeses = computed((): MesValorEvolucao | null => {
+    const comDado = this.itensEvolucaoMeses().filter((item): item is ItemEvolucaoMes & { valor: number } => item.valor !== null);
+    if (comDado.length === 0) {
+      return null;
+    }
+    const maior = comDado.reduce((maior, atual) => (atual.valor > maior.valor ? atual : maior));
+    return { mes: maior.mes, rotuloMes: maior.rotuloMes, valor: maior.valor };
+  });
+
+  /** Texto alternativo do gráfico da evolução dos últimos meses, para leitores de tela (role="img" + aria-label). */
+  protected readonly descricaoEvolucaoMeses = computed(() => {
+    const rotuloSerie = this.categoriaEvolucaoSelecionada() ?? 'total (todas as categorias)';
+    const itens = this.itensEvolucaoMeses();
+    if (itens.length === 0) {
+      return `Evolução dos últimos meses (${rotuloSerie}): nenhuma transação importada.`;
+    }
+    const partes = itens.map((item) =>
+      item.valor === null ? `${item.rotuloMes}: sem dados` : `${item.rotuloMes}: ${item.valor.toFixed(2)}`,
+    );
+    return `Evolução dos últimos meses (${rotuloSerie}), do mais antigo pro mais recente. ${partes.join('. ')}.`;
+  });
+
+  /** Troca a categoria da seção "Últimos meses" -- 'total' (valor do item "Total" no seletor) volta pra série do total geral. */
+  atualizarCategoriaEvolucaoMeses(valor: string): void {
+    this.categoriaEvolucaoSelecionada.set(valor === 'total' ? null : valor);
+  }
+
   /** Texto alternativo do gráfico de barras, para leitores de tela (role="img" + aria-label). */
   protected readonly descricaoGraficoCategorias = computed(() => {
     const itens = this.categoriasOrdenadas();
@@ -477,7 +680,11 @@ export class App {
     try {
       const buffer = await arquivo.arrayBuffer();
       const conteudo = this.csvParser.decodificarConteudo(buffer);
-      this.prepararImportacao(conteudo);
+      if (pareceOfx(conteudo)) {
+        this.prepararImportacaoOfx(conteudo);
+      } else {
+        this.prepararImportacao(conteudo);
+      }
     } catch {
       this.erro.set(
         'Não foi possível ler o arquivo selecionado. Verifique se é um arquivo de texto (.csv) e tente novamente.',
@@ -532,8 +739,34 @@ export class App {
     this.previaImportacao.set({
       conteudo,
       formato,
+      versaoOfx: null,
       amostra: amostra.slice(0, 5),
       totalLinhas: amostra.length,
+      totalRepetidas,
+    });
+  }
+
+  /** Mesmo papel de `prepararImportacao`, mas para um arquivo OFX (1.x SGML ou 2.x XML) em vez de
+   * CSV: detecta a versão, extrai as transações e monta a mesma prévia de conferência. */
+  prepararImportacaoOfx(conteudo: string): void {
+    const linhas = this.ofxParser.parse(conteudo);
+    if (linhas.length === 0) {
+      this.erro.set(
+        'Não foi possível encontrar transações no arquivo OFX. Verifique se é um extrato OFX válido ' +
+          '(versão 1.x ou 2.x) e se não está truncado.',
+      );
+      this.previaImportacao.set(null);
+      return;
+    }
+    this.erro.set(null);
+    const totalRepetidas = this.duplicatasService.detectarRepetidas(this.transacoes(), linhas).filter(Boolean).length;
+    this.modoImportacaoRepetidas.set('pular');
+    this.previaImportacao.set({
+      conteudo,
+      formato: null,
+      versaoOfx: this.ofxParser.detectarVersao(conteudo),
+      amostra: linhas.slice(0, 5),
+      totalLinhas: linhas.length,
       totalRepetidas,
     });
   }
@@ -545,7 +778,12 @@ export class App {
     if (!previa) {
       return;
     }
-    this.importarCsv(previa.conteudo, this.modoImportacaoRepetidas() === 'pular');
+    const pularRepetidas = this.modoImportacaoRepetidas() === 'pular';
+    if (previa.formato) {
+      this.importarCsv(previa.conteudo, pularRepetidas);
+    } else {
+      this.importarOfx(previa.conteudo, pularRepetidas);
+    }
     this.previaImportacao.set(null);
   }
 
@@ -594,12 +832,76 @@ export class App {
     this.limparFiltros();
   }
 
+  /** Mesmo papel de `importarCsv` (acumula sem substituir, mesma escolha de pular/importar
+   * repetidas), mas pra um arquivo OFX. Guarda o identificador (FITID) em cada transação nova --
+   * é ele que detecta a repetição numa reimportação mesmo que a descrição mude levemente. */
+  importarOfx(conteudo: string, pularRepetidas = true): void {
+    const linhas = this.ofxParser.parse(conteudo);
+    if (linhas.length === 0) {
+      this.erro.set('Arquivo OFX sem transações válidas para importar.');
+      return;
+    }
+    this.erro.set(null);
+    const existentes = this.transacoes();
+    const repetidas = pularRepetidas
+      ? this.duplicatasService.detectarRepetidas(existentes, linhas)
+      : linhas.map(() => false);
+    const linhasAImportar = linhas.filter((_, indice) => !repetidas[indice]);
+    const novas: Transacao[] = linhasAImportar.map((linha, indice) => ({
+      id: `${Date.now()}-${indice}-${Math.random().toString(36).slice(2, 8)}`,
+      data: linha.data,
+      descricao: linha.descricao,
+      valor: linha.valor,
+      identificador: linha.identificador || undefined,
+      categoria: this.rulesService.sugerir(linha.descricao) ?? this.categorizer.sugerir(linha.descricao),
+      categoriaCorrigida: false,
+    }));
+    const lista = [...existentes, ...novas];
+    this.transacoes.set(lista);
+    this.persistence.salvarTransacoes(lista);
+    this.limparFiltros();
+  }
+
   atualizarBusca(valor: string): void {
     this.buscaDescricao.set(valor);
   }
 
-  atualizarFiltroCategoria(valor: Categoria | 'todas'): void {
-    this.filtroCategoria.set(valor);
+  /** Marca ou desmarca uma categoria no filtro (checkbox) -- várias podem ficar marcadas ao mesmo tempo. */
+  atualizarFiltroCategoria(evento: AlternarCategoriaEvento): void {
+    this.filtroCategorias.update((atual) => {
+      const novo = new Set(atual);
+      if (evento.selecionada) {
+        novo.add(evento.categoria);
+      } else {
+        novo.delete(evento.categoria);
+      }
+      return novo;
+    });
+  }
+
+  atualizarFiltroSemCategoria(valor: boolean): void {
+    this.filtroSemCategoria.set(valor);
+  }
+
+  /** Converte o texto digitado no campo de valor mínimo/máximo em número -- campo vazio ou não
+   * numérico vira null (sem limite), nunca bloqueia o filtro com NaN. */
+  atualizarFiltroValorMin(texto: string): void {
+    this.filtroValorMinTexto.set(texto);
+    this.filtroValorMin.set(this.converterTextoValor(texto));
+  }
+
+  atualizarFiltroValorMax(texto: string): void {
+    this.filtroValorMaxTexto.set(texto);
+    this.filtroValorMax.set(this.converterTextoValor(texto));
+  }
+
+  private converterTextoValor(texto: string): number | null {
+    const limpo = texto.trim();
+    if (!limpo) {
+      return null;
+    }
+    const valor = Number(limpo);
+    return Number.isFinite(valor) ? valor : null;
   }
 
   atualizarFiltroMes(valor: string): void {
@@ -610,7 +912,12 @@ export class App {
   /** Volta busca e filtros ao estado inicial (chamado após importar um CSV novo, que substitui a lista). */
   limparFiltros(): void {
     this.buscaDescricao.set('');
-    this.filtroCategoria.set('todas');
+    this.filtroCategorias.set(new Set());
+    this.filtroSemCategoria.set(false);
+    this.filtroValorMinTexto.set('');
+    this.filtroValorMaxTexto.set('');
+    this.filtroValorMin.set(null);
+    this.filtroValorMax.set(null);
     this.filtroMes.set('todos');
     this.persistence.salvarFiltroMes('todos');
   }
@@ -831,6 +1138,11 @@ export class App {
   /** Alterna entre tema claro e escuro; a escolha fica fixa e persiste (deixa de seguir o sistema). */
   alternarTema(): void {
     this.temaService.alternar();
+  }
+
+  /** Recarrega a página pra servir a versão nova que o service worker já baixou em segundo plano. */
+  recarregarParaAtualizar(): void {
+    this.atualizacaoService.recarregar();
   }
 
   @HostListener('document:keydown', ['$event'])
@@ -1191,10 +1503,18 @@ export class App {
     this.previaCarregarMetas = null;
   }
 
-  /** Exporta as transações visíveis na tela (respeita busca + filtro de categoria + filtro de mês). */
+  /** Exporta as transações visíveis na tela (respeita busca + filtro de categoria + faixa de valor +
+   * filtro de mês) -- com filtro ativo, avisa no anúncio de leitor de tela que o arquivo não tem
+   * todas as transações importadas, só o recorte filtrado. */
   exportarCsv(): void {
-    const conteudo = this.exportService.gerarCsv(this.transacoesFiltradas());
+    const recorte = this.transacoesFiltradas();
+    const conteudo = this.exportService.gerarCsv(recorte);
     this.exportService.baixarCsv(conteudo, this.exportService.nomeArquivoExportacao());
+    this.anuncio.set(
+      this.existemFiltrosAtivos()
+        ? `Exportando ${recorte.length} de ${this.transacoes().length} transações (só o recorte filtrado).`
+        : `Exportando todas as ${recorte.length} transações.`,
+    );
   }
 
   /** Baixa o resumo (mês;categoria;total;quantidade) do recorte visível na tela (mesmo recorte do "Exportar CSV"). */

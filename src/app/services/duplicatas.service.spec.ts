@@ -1,4 +1,4 @@
-import { DuplicatasService, normalizarDescricao } from './duplicatas.service';
+import { DuplicatasService, LinhaImportavel, normalizarDescricao } from './duplicatas.service';
 import { Transacao } from '../models/transaction';
 import { LinhaCsv } from './csv-parser.service';
 
@@ -61,5 +61,33 @@ describe('DuplicatasService', () => {
 
   it('normalizarDescricao colapsa espaços e minúsculas', () => {
     expect(normalizarDescricao('  Mercado   Bom  Preco ')).toBe('mercado bom preco');
+  });
+
+  it('mesmo identificador (FITID do OFX) marca repetição mesmo com descrição diferente', () => {
+    const existentes: Transacao[] = [
+      transacao({ data: '2026-11-20', descricao: 'Farmacia Remedio', valor: -40, identificador: 'FIT-1' }),
+    ];
+    const novas: LinhaImportavel[] = [
+      { data: '2026-11-20', descricao: 'Farmacia Remedio LTDA', valor: -40, identificador: 'FIT-1' },
+    ];
+    expect(service.detectarRepetidas(existentes, novas)).toEqual([true]);
+  });
+
+  it('identificadores diferentes não bastam pra marcar repetição sem bater data+valor+descrição', () => {
+    const existentes: Transacao[] = [
+      transacao({ data: '2026-11-20', descricao: 'Farmacia Remedio', valor: -40, identificador: 'FIT-1' }),
+    ];
+    const novas: LinhaImportavel[] = [
+      { data: '2026-12-01', descricao: 'Mercado Compras', valor: -210, identificador: 'FIT-2' },
+    ];
+    expect(service.detectarRepetidas(existentes, novas)).toEqual([false]);
+  });
+
+  it('OFX sobre CSV: linha sem identificador (CSV) ainda cai na heurística de data+valor+descrição contra uma transação que tem identificador (OFX)', () => {
+    const existentes: Transacao[] = [
+      transacao({ data: '2026-11-20', descricao: 'Farmacia Remedio', valor: -40, identificador: 'FIT-1' }),
+    ];
+    const novasCsv: LinhaCsv[] = [{ data: '2026-11-20', descricao: 'Farmacia Remedio', valor: -40 }];
+    expect(service.detectarRepetidas(existentes, novasCsv)).toEqual([true]);
   });
 });

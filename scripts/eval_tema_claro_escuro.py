@@ -40,15 +40,20 @@ def record(name: str, ok: bool, detail: str = "") -> None:
 
 
 def check_zero_hex_fora_dos_tokens() -> None:
-    linhas = APP_CSS.read_text(encoding="utf-8").splitlines()
+    # Varre TODOS os .css de src/app (não só app.css) -- um componente novo
+    # (painel-resumo/, resumo-impressao/, resumo-mes-categoria/ etc.) pode
+    # introduzir hex solto fora dos tokens M3 sem que este eval percebesse,
+    # se ficasse olhando só pro CSS do componente raiz.
     soltas = []
-    for numero, linha in enumerate(linhas, start=1):
-        if not HEX_PATTERN.search(linha):
-            continue
-        if TOKEN_LINE_PATTERN.match(linha):
-            continue
-        soltas.append(f"{numero}: {linha.strip()}")
-    record("zero hex solto fora dos blocos de tokens M3", len(soltas) == 0, "; ".join(soltas))
+    for caminho in sorted((ROOT / "src/app").rglob("*.css")):
+        linhas = caminho.read_text(encoding="utf-8").splitlines()
+        for numero, linha in enumerate(linhas, start=1):
+            if not HEX_PATTERN.search(linha):
+                continue
+            if TOKEN_LINE_PATTERN.match(linha):
+                continue
+            soltas.append(f"{caminho.relative_to(ROOT)}:{numero}: {linha.strip()}")
+    record("zero hex solto fora dos blocos de tokens M3 (todo src/app, não só app.css)", len(soltas) == 0, "; ".join(soltas))
 
 
 def extrair_bloco(texto: str, seletor: str) -> dict[str, str]:

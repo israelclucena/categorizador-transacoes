@@ -23,4 +23,7 @@ export interface Transacao {
   valor: number;
   categoria: Categoria;
   categoriaCorrigida: boolean;
+  /** Identificador da transação (FITID) quando importada de um extrato OFX; ausente para CSV.
+   * Usado por DuplicatasService para pegar reimportação mesmo com a descrição levemente diferente. */
+  identificador?: string;
 }

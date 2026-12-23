@@ -1,0 +1,83 @@
+<div class="filtro-transacoes">
+  <div class="filtros-controles">
+    <label class="campo-filtro">
+      Buscar por descrição
+      <input
+        type="search"
+        class="input-padrao"
+        placeholder="Ex.: uber, mercado..."
+        [value]="busca()"
+        data-testid="filtro-busca"
+        (input)="buscaChange.emit($any($event.target).value)"
+      />
+    </label>
+
+    <fieldset class="campo-filtro campo-categorias" data-testid="filtro-categorias">
+      <legend>Categoria (selecione uma ou mais)</legend>
+      <div class="lista-categorias">
+        @for (categoria of categoriasDisponiveis(); track categoria) {
+          <iu-checkbox
+            [label]="categoria"
+            [checked]="estaSelecionada(categoria)"
+            [disabled]="somenteSemCategoria()"
+            [attr.data-testid]="'filtro-categoria-' + categoria"
+            (change)="categoriaToggle.emit({ categoria, selecionada: $event })"
+          ></iu-checkbox>
+        }
+        <iu-checkbox
+          class="opcao-sem-categoria"
+          label="Só sem categoria"
+          ariaLabel="Só sem categoria — mostra só as transações sem categoria (Outros)"
+          [checked]="somenteSemCategoria()"
+          data-testid="filtro-sem-categoria"
+          (change)="somenteSemCategoriaChange.emit($event)"
+        ></iu-checkbox>
+      </div>
+    </fieldset>
+
+    <fieldset class="campo-filtro campo-faixa-valor">
+      <legend>Faixa de valor</legend>
+      <div class="par-valor">
+        <label>
+          Mínimo
+          <input
+            type="number"
+            step="0.01"
+            class="input-padrao"
+            placeholder="Sem mínimo"
+            [value]="valorMinTexto()"
+            data-testid="filtro-valor-min"
+            (input)="valorMinChange.emit($any($event.target).value)"
+          />
+        </label>
+        <label>
+          Máximo
+          <input
+            type="number"
+            step="0.01"
+            class="input-padrao"
+            placeholder="Sem máximo"
+            [value]="valorMaxTexto()"
+            data-testid="filtro-valor-max"
+            (input)="valorMaxChange.emit($any($event.target).value)"
+          />
+        </label>
+      </div>
+    </fieldset>
+
+    <iu-button
+      variant="text"
+      size="sm"
+      label="Limpar filtros"
+      ariaLabel="Limpar filtros de busca, categoria, sem categoria, valor e mês"
+      [disabled]="!temFiltrosAtivos()"
+      data-testid="botao-limpar-filtros"
+      (clicked)="limpar.emit()"
+    ></iu-button>
+  </div>
+
+  <p class="filtros-resumo" role="status" aria-live="polite" data-testid="filtros-resumo">
+    {{ contagem() }} transação(ões) no recorte, total
+    <span [class.negativo]="total() < 0">{{ total() | number: '1.2-2' }}</span>.
+  </p>
+</div>

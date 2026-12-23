@@ -76,8 +76,10 @@ function normalizarData(texto: string): string | null {
   return null;
 }
 
-/** Aceita ponto decimal (23.50) ou vírgula decimal com milhar opcional (1.234,56 / -23,50). */
-function normalizarNumero(texto: string): number {
+/** Aceita ponto decimal (23.50) ou vírgula decimal com milhar opcional (1.234,56 / -23,50).
+ * Exportado porque o parser de OFX reaproveita a mesma regra para TRNAMT (a maioria dos
+ * extratos usa ponto, mas alguns exportam com vírgula fora do padrão da especificação). */
+export function normalizarNumero(texto: string): number {
   const valor = texto.trim();
   if (valor === '') {
     return 0;

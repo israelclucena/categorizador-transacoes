@@ -121,6 +121,12 @@ Além do fluxo básico acima, o app cresceu nestas frentes:
   arquivos em Latin-1 (não só UTF-8), e aponta exatamente qual coluna faltou
   quando o arquivo não bate com o esperado — sem pedir pra reformatar o
   extrato manualmente antes de importar.
+- **Importação de extrato OFX.** O mesmo botão de importar aceita `.ofx` dos
+  dois formatos usados pelos bancos — 1.x (SGML) e 2.x (XML) — lendo data,
+  descrição, valor e o identificador da transação (FITID); o identificador
+  também entra na detecção de repetidas, então reimportar o mesmo extrato não
+  dobra a lista mesmo se a descrição mudar um pouco entre exportações.
+  Arquivo inválido ou sem transações mostra um erro claro, igual ao CSV.
 - **Aviso de transação repetida.** Se uma transação já importada aparecer de
   novo (mesma data, descrição e valor), um aviso aparece na tela de
   conferência antes de confirmar a importação, com a opção de pular as
@@ -180,7 +186,7 @@ npm install
 npm start           # ng serve — http://localhost:4200
 ```
 
-No app, clique em **Importar CSV** e selecione `public/dados-exemplo.csv`
+No app, clique em **Importar CSV ou OFX** e selecione `public/dados-exemplo.csv`
 (ou baixe-o pelo link "Baixar CSV de exemplo" na própria tela).
 
 ## Build estático / demo local
@@ -198,11 +204,12 @@ npm run demo:smoke    # mesma coisa, mas automático: abre a home, importa o
                       # CSV de exemplo com Playwright real e fecha tudo sozinho
 ```
 
-Tamanho do bundle de produção (`npm run build`, medido em 2026-12-12):
-**646.89 kB** raw / **110.45 kB** transferência estimada (chunk inicial);
-`leaflet` fica num chunk lazy de 149.55 kB / 37.63 kB à parte (só carrega se
-o mapa for usado). Dentro do orçamento do `angular.json`
-(`maximumError: 1MB`).
+Tamanho do bundle de produção (`npm run build`, medido em 2026-12-23):
+**766.10 kB** raw / **134.41 kB** transferência estimada (chunk inicial,
+já com o service worker da seção "Instalar como app" abaixo — antes dele
+eram 754.27 kB / 131.46 kB, alta de +11.83 kB); `leaflet` fica num chunk
+lazy à parte (só carrega se o mapa for usado). Dentro do orçamento do
+`angular.json` (`maximumError: 1MB`).
 
 ### Página de apresentação
 
@@ -248,6 +255,31 @@ precisar saber o caminho final); se definido como um caminho absoluto
 — pensado pra GitHub Pages de projeto, onde o site é servido nesse
 subcaminho fixo. **Este comando só gera o build local — não publica nem
 faz push de nada.**
+
+## Instalar como app
+
+O build de produção (`npm run build` ou `npm run build:pages`) gera um PWA
+instalável: `public/manifest.webmanifest` (nome, ícones em 192/512px e
+versões "maskable" pro Android, cores dos temas claro/escuro) + o service
+worker oficial do Angular (`@angular/service-worker`, configurado em
+`ngsw-config.json`). No Chrome/Edge desktop aparece um ícone de instalar na
+barra de endereço; no Android, "Adicionar à tela inicial"; no iOS Safari,
+"Adicionar à Tela de Início" no menu de compartilhar.
+
+Depois da primeira visita (online), o app shell inteiro — HTML, CSS, JS e o
+CSV de exemplo embutido — fica em cache local e **o app abre e funciona sem
+internet**, incluindo importar o exemplo e ver o resumo. Os dados que você
+importa continuam só no `localStorage` do navegador (nunca passam pelo cache
+de rede do service worker — só os arquivos estáticos do próprio app ficam
+em cache). Quando uma versão nova do app é publicada, aparece um aviso
+discreto "Nova versão disponível: recarregar" — o service worker já baixou
+a atualização em segundo plano, só falta recarregar a página pra usá-la.
+Funciona igual publicado em subpasta (`npm run build:pages`).
+
+```bash
+npm run build                      # gera o manifesto + o service worker em dist/
+node scripts/e2e-instalar-offline.mjs  # prova: carrega, corta a rede, recarrega e usa o app offline
+```
 
 ## Testes
 
@@ -395,6 +427,7 @@ Toda função citada acima tem um eval com placar que a confere de verdade
 | Editar/apagar regras | `scripts/eval_regras_editar_apagar_desfazer.py` |
 | Gráfico por categoria | `scripts/eval_dados_exemplo.py` |
 | Vários formatos de extrato | `scripts/eval_importar_csv_formatos.py`, `scripts/eval_importar_formatos_extrato.py` |
+| Importação de extrato OFX | `scripts/eval_importar_ofx.py` |
 | Aviso de transação repetida | `scripts/eval_avisar_transacao_repetida.py` |
 | Oferta de criar regra ao corrigir | `scripts/eval_oferta_regra.py` |
 | Salvar/carregar regras em arquivo | `scripts/eval_regras_salvar_carregar_arquivo.py` |

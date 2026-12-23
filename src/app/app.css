@@ -393,11 +393,13 @@
   font-weight: 600;
 }
 
-.valor.negativo,
-.filtros-resumo span.negativo {
+.valor.negativo {
   color: var(--md-sys-color-error);
 }
 
+/* O painel de busca/filtro em si (campos, categorias, faixa de valor, resumo do recorte) é o
+   componente `app-filtro-transacoes` -- este wrapper só soma o filtro de mês (fora do escopo
+   daquele componente) abaixo dele. */
 .painel-filtros {
   display: flex;
   flex-direction: column;
@@ -405,33 +407,10 @@
   margin-bottom: 1rem;
 }
 
-.filtros-controles {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
-}
-
-.campo-filtro {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 14rem;
-  gap: 0.3rem;
-  font-size: 0.8rem;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.filtros-resumo,
 .estado-vazio-filtro {
   margin: 0;
   font-size: 0.85rem;
   color: var(--md-sys-color-on-surface-variant);
-}
-
-.filtros-resumo span {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--md-sys-color-on-surface);
 }
 
 .painel-tabela {
@@ -536,6 +515,36 @@
 .regra-acoes {
   display: flex;
   gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.aviso-atualizacao {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-high);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+  z-index: 10;
+}
+
+.aviso-atualizacao p {
+  margin: 0;
+}
+
+.aviso-atualizacao button {
+  border: 1px solid var(--md-sys-color-primary);
+  border-radius: var(--md-sys-shape-corner-small, 4px);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  padding: 0.3rem 0.75rem;
+  cursor: pointer;
   white-space: nowrap;
 }
 

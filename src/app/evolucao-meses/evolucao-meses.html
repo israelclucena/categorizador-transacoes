@@ -1,0 +1,78 @@
+<section class="evolucao-meses" aria-label="Evolução dos últimos meses" data-testid="evolucao-meses">
+  <div class="evolucao-cabecalho">
+    <h2 class="evolucao-titulo">Últimos meses</h2>
+    <iu-select
+      variant="outlined"
+      label="Categoria"
+      density="compact"
+      data-testid="select-categoria-evolucao"
+      (change)="mudarCategoria.emit($any($event.target).value)"
+    >
+      <md-select-option value="total" [selected]="categoriaSelecionada() === null">
+        <div slot="headline">Total (todas as categorias)</div>
+      </md-select-option>
+      @for (categoria of categorias(); track categoria) {
+        <md-select-option [value]="categoria" [selected]="categoria === categoriaSelecionada()">
+          <div slot="headline">{{ categoria }}</div>
+        </md-select-option>
+      }
+    </iu-select>
+  </div>
+
+  @if (itens().length === 0) {
+    <p class="evolucao-vazio" data-testid="evolucao-vazio">Sem transações importadas para mostrar a evolução.</p>
+  } @else {
+    <div class="evolucao-grafico" role="img" [attr.aria-label]="descricaoAcessivel()" data-testid="evolucao-grafico">
+      @for (item of itens(); track item.mes) {
+        <div class="evolucao-coluna" [attr.data-testid]="'evolucao-coluna-' + item.mes">
+          <span class="evolucao-coluna-trilha">
+            @if (item.valor !== null) {
+              <span
+                class="evolucao-coluna-fill"
+                [class.negativo]="item.valor < 0"
+                [style.height.%]="item.altura"
+                [attr.data-testid]="'evolucao-barra-' + item.mes"
+              ></span>
+            } @else {
+              <span class="evolucao-coluna-lacuna" aria-hidden="true" [attr.data-testid]="'evolucao-lacuna-' + item.mes"></span>
+            }
+          </span>
+          <span class="evolucao-coluna-rotulo">{{ item.rotuloMes }}</span>
+          @if (item.valor === null) {
+            <span class="evolucao-coluna-lacuna-texto">sem dados</span>
+          }
+        </div>
+      }
+    </div>
+
+    <p class="evolucao-estatisticas" data-testid="evolucao-estatisticas">
+      Média do período: <strong>{{ media() | number: '1.2-2' }}</strong>.
+      @if (mesMaisAlto()) {
+        Mês mais alto: <strong>{{ mesMaisAlto()!.rotuloMes }}</strong> ({{ mesMaisAlto()!.valor | number: '1.2-2' }}).
+      }
+    </p>
+
+    <details class="evolucao-tabela-detalhes">
+      <summary>Ver como tabela</summary>
+      <table class="evolucao-tabela" data-testid="evolucao-tabela">
+        <caption class="apenas-leitor-de-tela">Valor por mês da evolução dos últimos meses</caption>
+        <thead>
+          <tr>
+            <th scope="col">Mês</th>
+            <th scope="col">Valor</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of itens(); track item.mes) {
+            <tr>
+              <td>{{ item.rotuloMes }}</td>
+              <td [class.negativo]="item.valor !== null && item.valor < 0">
+                {{ item.valor === null ? 'sem dados' : (item.valor | number: '1.2-2') }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </details>
+  }
+</section>

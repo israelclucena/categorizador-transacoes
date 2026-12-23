@@ -397,7 +397,7 @@ describe('App — tela de conferência de colunas antes de importar', () => {
 
     expect(app['transacoes']().length).toBe(0);
     expect(app['previaImportacao']()).not.toBeNull();
-    expect(app['previaImportacao']()?.formato.separador).toBe(',');
+    expect(app['previaImportacao']()?.formato?.separador).toBe(',');
     expect(app['previaImportacao']()?.totalLinhas).toBe(3);
   });
 
@@ -429,7 +429,7 @@ describe('App — tela de conferência de colunas antes de importar', () => {
     const csvPontoVirgula = 'data;descricao;valor\n15/01/2026;Supermercado;-210,15';
 
     app.prepararImportacao(csvPontoVirgula);
-    expect(app['previaImportacao']()?.formato.separador).toBe(';');
+    expect(app['previaImportacao']()?.formato?.separador).toBe(';');
     expect(app['previaImportacao']()?.amostra[0].valor).toBe(-210.15);
 
     app.confirmarImportacao();
@@ -522,6 +522,196 @@ describe('App — tela de conferência de colunas antes de importar', () => {
 
     expect(app['transacoes']().length).toBe(0);
     expect(fixture.nativeElement.querySelector('[data-testid="painel-conferencia"]')).toBeNull();
+  });
+});
+
+const OFX_1X_EXEMPLO = `OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+SECURITY:NONE
+ENCODING:USASCII
+CHARSET:1252
+
+<OFX>
+<BANKMSGSRSV1>
+<STMTTRNRS>
+<STMTRS>
+<BANKTRANLIST>
+<STMTTRN>
+<TRNTYPE>DEBIT
+<DTPOSTED>20260105120000[-3:GMT]
+<TRNAMT>-18.40
+<FITID>OFX-0001
+<NAME>Uber Trip Centro
+</STMTTRN>
+<STMTTRN>
+<TRNTYPE>CREDIT
+<DTPOSTED>20260110
+<TRNAMT>4500.00
+<FITID>OFX-0002
+<NAME>Pagamento Folha Salario
+</STMTTRN>
+</BANKTRANLIST>
+</STMTRS>
+</STMTTRNRS>
+</BANKMSGSRSV1>
+</OFX>`;
+
+const OFX_2X_EXEMPLO = `<?xml version="1.0" encoding="UTF-8"?>
+<?OFX OFXHEADER="200" VERSION="211" SECURITY="NONE" OLDFILEUID="NONE" NEWFILEUID="NONE"?>
+<OFX>
+  <BANKMSGSRSV1>
+    <STMTTRNRS>
+      <STMTRS>
+        <BANKTRANLIST>
+          <STMTTRN>
+            <TRNTYPE>DEBIT</TRNTYPE>
+            <DTPOSTED>20260215000000.000[-03:EST]</DTPOSTED>
+            <TRNAMT>-25,50</TRNAMT>
+            <FITID>FIT-9001</FITID>
+            <NAME>Mercado Bom Preco</NAME>
+          </STMTTRN>
+        </BANKTRANLIST>
+      </STMTRS>
+    </STMTTRNRS>
+  </BANKMSGSRSV1>
+</OFX>`;
+
+describe('App — importação de extrato OFX', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [App],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('prepararImportacaoOfx monta a mesma prévia de conferência do CSV, sem importar ainda', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.prepararImportacaoOfx(OFX_1X_EXEMPLO);
+
+    expect(app['transacoes']().length).toBe(0);
+    const previa = app['previaImportacao']();
+    expect(previa).not.toBeNull();
+    expect(previa?.formato).toBeNull();
+    expect(previa?.versaoOfx).toBe('1.x');
+    expect(previa?.totalLinhas).toBe(2);
+    expect(previa?.amostra[0].descricao).toBe('Uber Trip Centro');
+  });
+
+  it('confirmarImportacao efetiva as transações de uma prévia OFX, guardando o identificador (FITID)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.prepararImportacaoOfx(OFX_1X_EXEMPLO);
+    app.confirmarImportacao();
+
+    expect(app['transacoes']().length).toBe(2);
+    expect(app['transacoes']()[0]).toMatchObject({
+      data: '2026-01-05',
+      descricao: 'Uber Trip Centro',
+      valor: -18.4,
+      identificador: 'OFX-0001',
+    });
+    expect(app['previaImportacao']()).toBeNull();
+  });
+
+  it('OFX 2.x (XML) com valor decimal em vírgula e data com fuso é lido e importado certo', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.prepararImportacaoOfx(OFX_2X_EXEMPLO);
+    expect(app['previaImportacao']()?.versaoOfx).toBe('2.x');
+
+    app.confirmarImportacao();
+    expect(app['transacoes']()[0].data).toBe('2026-02-15');
+    expect(app['transacoes']()[0].valor).toBe(-25.5);
+  });
+
+  it('onArquivoSelecionado roteia um arquivo .ofx pro parser de OFX automaticamente (detecção por conteúdo)', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    const buffer = new TextEncoder().encode(OFX_1X_EXEMPLO).buffer;
+    const arquivoOfx = { arrayBuffer: () => Promise.resolve(buffer) } as unknown as File;
+    const evento = { target: { files: [arquivoOfx], value: '' } } as unknown as Event;
+
+    await app.onArquivoSelecionado(evento);
+
+    expect(app['erro']()).toBeNull();
+    expect(app['previaImportacao']()?.versaoOfx).toBe('1.x');
+  });
+
+  it('arquivo OFX sem transações (ou que não é OFX de verdade) mostra erro claro e não monta prévia', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.prepararImportacaoOfx('<OFX><BANKMSGSRSV1></BANKMSGSRSV1></OFX>');
+
+    expect(app['previaImportacao']()).toBeNull();
+    expect(app['erro']()).toContain('transações no arquivo OFX');
+    expect(app['transacoes']().length).toBe(0);
+  });
+
+  it('OFX truncado (STMTTRN sem fechamento) não quebra a importação: só não encontra transações', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    const truncado = OFX_1X_EXEMPLO.slice(0, OFX_1X_EXEMPLO.indexOf('<STMTTRN>', 10) + 20);
+
+    expect(() => app.prepararImportacaoOfx(truncado)).not.toThrow();
+    expect(app['previaImportacao']()).toBeNull();
+    expect(app['erro']()).toContain('transações no arquivo OFX');
+  });
+
+  it('arquivo OFX em Latin-1 (com acentuação) é decodificado corretamente na importação real', async () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    const ofxLatin1 = OFX_1X_EXEMPLO.replace('Uber Trip Centro', 'Padaria Pão e Café - Seção Matinal');
+    const buffer = Uint8Array.from(ofxLatin1, (caractere) => caractere.charCodeAt(0)).buffer;
+    const arquivoLatin1 = { arrayBuffer: () => Promise.resolve(buffer) } as unknown as File;
+    const evento = { target: { files: [arquivoLatin1], value: '' } } as unknown as Event;
+
+    await app.onArquivoSelecionado(evento);
+
+    expect(app['erro']()).toBeNull();
+    expect(app['previaImportacao']()?.amostra[0].descricao).toBe('Padaria Pão e Café - Seção Matinal');
+  });
+
+  it('reimportar o mesmo OFX com o padrão (pular repetidas) não dobra a lista, mesmo com a descrição levemente diferente', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.prepararImportacaoOfx(OFX_1X_EXEMPLO);
+    app.confirmarImportacao();
+    expect(app['transacoes']().length).toBe(2);
+
+    const reexportado = OFX_1X_EXEMPLO.replace('Uber Trip Centro', 'Uber Trip Centro LTDA');
+    app.prepararImportacaoOfx(reexportado);
+    expect(app['previaImportacao']()?.totalRepetidas).toBe(2);
+
+    app.confirmarImportacao();
+    expect(app['transacoes']().length).toBe(2);
+  });
+
+  it('importar um CSV sobreposto a um OFX já importado não duplica as transações em comum (heurística de data+valor+descrição)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+
+    app.prepararImportacaoOfx(OFX_1X_EXEMPLO);
+    app.confirmarImportacao();
+    expect(app['transacoes']().length).toBe(2);
+
+    const csvSobreposto =
+      'data,descricao,valor\n2026-01-05,Uber Trip Centro,-18.40\n2026-01-20,Farmacia,-30.00';
+    app.prepararImportacao(csvSobreposto);
+    expect(app['previaImportacao']()?.totalRepetidas).toBe(1);
+
+    app.confirmarImportacao();
+    expect(app['transacoes']().length).toBe(3);
   });
 });
 
@@ -1305,27 +1495,115 @@ describe('App — buscar e filtrar transações (descrição, categoria, mês)',
     expect(app['transacoesFiltradas']().length).toBe(3);
   });
 
-  it('filtro por categoria mostra só as transações daquela categoria', () => {
+  it('busca por descrição ignora acentos: "cafe" acha "Café" e "açucar" acha "Açúcar"', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv('data,descricao,valor\n2026-01-05,Café com Açúcar,-12.00');
+
+    app.atualizarBusca('cafe');
+    expect(app['transacoesFiltradas']().length).toBe(1);
+
+    app.atualizarBusca('acucar');
+    expect(app['transacoesFiltradas']().length).toBe(1);
+
+    app.atualizarBusca('CAFÉ');
+    expect(app['transacoesFiltradas']().length).toBe(1);
+  });
+
+  it('filtro por categoria (uma selecionada) mostra só as transações daquela categoria', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
 
-    app.atualizarFiltroCategoria('Alimentação');
+    app.atualizarFiltroCategoria({ categoria: 'Alimentação', selecionada: true });
 
     const filtradas = app['transacoesFiltradas']();
     expect(filtradas.length).toBe(1);
     expect(filtradas[0].categoria).toBe('Alimentação');
   });
 
-  it('filtro de categoria "todas" (padrão) mostra todas as categorias', () => {
+  it('filtro por categoria com várias marcadas mostra a união delas, não a interseção', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_DOIS_MESES);
+
+    app.atualizarFiltroCategoria({ categoria: 'Alimentação', selecionada: true });
+    app.atualizarFiltroCategoria({ categoria: 'Transporte', selecionada: true });
+
+    const filtradas = app['transacoesFiltradas']();
+    expect(filtradas.length).toBe(3);
+    expect(filtradas.every((t) => t.categoria === 'Alimentação' || t.categoria === 'Transporte')).toBe(true);
+  });
+
+  it('desmarcar uma categoria some só com ela, mantendo as demais marcadas', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_DOIS_MESES);
+
+    app.atualizarFiltroCategoria({ categoria: 'Alimentação', selecionada: true });
+    app.atualizarFiltroCategoria({ categoria: 'Transporte', selecionada: true });
+    app.atualizarFiltroCategoria({ categoria: 'Transporte', selecionada: false });
+
+    const filtradas = app['transacoesFiltradas']();
+    expect(filtradas.length).toBe(1);
+    expect(filtradas[0].categoria).toBe('Alimentação');
+  });
+
+  it('nenhuma categoria marcada (padrão) mostra todas as categorias', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
 
-    app.atualizarFiltroCategoria('Lazer');
-    app.atualizarFiltroCategoria('todas');
+    app.atualizarFiltroCategoria({ categoria: 'Lazer', selecionada: true });
+    app.atualizarFiltroCategoria({ categoria: 'Lazer', selecionada: false });
 
     expect(app['transacoesFiltradas']().length).toBe(3);
+  });
+
+  it('"só sem categoria" mostra só as transações na categoria "Outros", ignorando o filtro por categoria', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv('data,descricao,valor\n2026-01-02,Compra Aleatoria,-10.00\n2026-01-03,Mercado Bom Preco,-50.00');
+
+    app.atualizarFiltroSemCategoria(true);
+
+    const filtradas = app['transacoesFiltradas']();
+    expect(filtradas.length).toBe(1);
+    expect(filtradas[0].categoria).toBe('Outros');
+  });
+
+  it('faixa de valor (mínimo e máximo) mostra só as transações dentro do intervalo', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_DOIS_MESES);
+
+    app.atualizarFiltroValorMin('-50');
+    app.atualizarFiltroValorMax('-1');
+
+    const filtradas = app['transacoesFiltradas']();
+    expect(filtradas.map((t) => t.descricao).sort()).toEqual(['Farmacia Popular', 'Uber Aeroporto', 'Uber Trip Centro']);
+  });
+
+  it('faixa de valor invertida (mínimo maior que o máximo) não encontra nenhuma transação', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_DOIS_MESES);
+
+    app.atualizarFiltroValorMin('100');
+    app.atualizarFiltroValorMax('-100');
+
+    expect(app['transacoesFiltradas']()).toEqual([]);
+  });
+
+  it('campo de valor com texto não numérico é tratado como "sem limite" (não trava o filtro)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_DOIS_MESES);
+
+    app.atualizarFiltroValorMin('abc');
+
+    expect(app['filtroValorMin']()).toBeNull();
+    expect(app['transacoesFiltradas']().length).toBe(5);
   });
 
   it('filtro por mês mostra só as transações daquele mês (aaaa-mm)', () => {
@@ -1365,12 +1643,29 @@ describe('App — buscar e filtrar transações (descrição, categoria, mês)',
     app.importarCsv(CSV_DOIS_MESES);
 
     app.atualizarBusca('uber');
-    app.atualizarFiltroCategoria('Transporte');
+    app.atualizarFiltroCategoria({ categoria: 'Transporte', selecionada: true });
     app.atualizarFiltroMes('2026-02');
 
     const filtradas = app['transacoesFiltradas']();
     expect(filtradas.length).toBe(1);
     expect(filtradas[0].descricao).toBe('Uber Aeroporto');
+  });
+
+  it('busca + várias categorias + faixa de valor + mês combinados aplicam E lógico sobre todos os filtros', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_DOIS_MESES);
+
+    app.atualizarBusca('uber');
+    app.atualizarFiltroCategoria({ categoria: 'Transporte', selecionada: true });
+    app.atualizarFiltroCategoria({ categoria: 'Alimentação', selecionada: true });
+    app.atualizarFiltroValorMin('-100');
+    app.atualizarFiltroValorMax('0');
+    app.atualizarFiltroMes('2026-01');
+
+    const filtradas = app['transacoesFiltradas']();
+    expect(filtradas.length).toBe(1);
+    expect(filtradas[0].descricao).toBe('Uber Trip Centro');
   });
 
   it('total do recorte soma só os valores das transações filtradas, não o total geral', () => {
@@ -1412,7 +1707,7 @@ describe('App — buscar e filtrar transações (descrição, categoria, mês)',
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
-    app.atualizarFiltroCategoria('Salário');
+    app.atualizarFiltroCategoria({ categoria: 'Salário', selecionada: true });
     fixture.detectChanges();
 
     const resumo = fixture.nativeElement.querySelector('[data-testid="filtros-resumo"]');
@@ -1427,13 +1722,19 @@ describe('App — buscar e filtrar transações (descrição, categoria, mês)',
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
     app.atualizarBusca('uber');
-    app.atualizarFiltroCategoria('Transporte');
+    app.atualizarFiltroCategoria({ categoria: 'Transporte', selecionada: true });
+    app.atualizarFiltroSemCategoria(true);
+    app.atualizarFiltroValorMin('-100');
+    app.atualizarFiltroValorMax('100');
     app.atualizarFiltroMes('2026-01');
 
     app.importarCsv(CSV_DOIS_MESES);
 
     expect(app['buscaDescricao']()).toBe('');
-    expect(app['filtroCategoria']()).toBe('todas');
+    expect(app['filtroCategorias']().size).toBe(0);
+    expect(app['filtroSemCategoria']()).toBe(false);
+    expect(app['filtroValorMin']()).toBeNull();
+    expect(app['filtroValorMax']()).toBeNull();
     expect(app['filtroMes']()).toBe('todos');
     expect(app['transacoesFiltradas']().length).toBe(5);
   });
@@ -1443,24 +1744,24 @@ describe('App — buscar e filtrar transações (descrição, categoria, mês)',
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
     app.atualizarBusca('uber');
-    app.atualizarFiltroCategoria('Transporte');
+    app.atualizarFiltroCategoria({ categoria: 'Transporte', selecionada: true });
 
     app.apagarTudo();
 
     expect(app['buscaDescricao']()).toBe('');
-    expect(app['filtroCategoria']()).toBe('todas');
+    expect(app['filtroCategorias']().size).toBe(0);
     expect(app['filtroMes']()).toBe('todos');
   });
 
-  it('o filtro de categoria rotula a categoria "Outros" como "Sem categoria" no select', () => {
+  it('o filtro por categoria não lista "Outros" (o atalho dedicado é a checkbox "Só sem categoria")', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv('data,descricao,valor\n2026-01-02,Compra Aleatoria,-10.00');
     fixture.detectChanges();
 
-    const filtroCategoria = fixture.nativeElement.querySelector('[data-testid="filtro-categoria"]');
-    expect(filtroCategoria.textContent).toContain('Sem categoria');
-    expect(filtroCategoria.textContent).not.toContain('Outros');
+    const filtroCategorias = fixture.nativeElement.querySelector('[data-testid="filtro-categorias"]');
+    expect(filtroCategorias.textContent).not.toContain('Outros');
+    expect(fixture.nativeElement.querySelector('[data-testid="filtro-sem-categoria"]')).toBeTruthy();
   });
 
   it('digitar no campo de busca atualiza o filtro em tempo real (evento input)', () => {
@@ -1501,12 +1802,13 @@ describe('App — buscar e filtrar transações (descrição, categoria, mês)',
     expect(botaoReal().disabled).toBe(false);
   });
 
-  it('clicar em "Limpar filtros" zera busca e filtros de categoria e mês, voltando a mostrar todas as transações', () => {
+  it('clicar em "Limpar filtros" zera busca e filtros de categoria, sem categoria, valor e mês, voltando a mostrar todas as transações', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_DOIS_MESES);
     app.atualizarBusca('uber');
-    app.atualizarFiltroCategoria('Transporte');
+    app.atualizarFiltroCategoria({ categoria: 'Transporte', selecionada: true });
+    app.atualizarFiltroValorMin('-100');
     app.atualizarFiltroMes('2026-02');
     fixture.detectChanges();
 
@@ -1515,7 +1817,8 @@ describe('App — buscar e filtrar transações (descrição, categoria, mês)',
     fixture.detectChanges();
 
     expect(app['buscaDescricao']()).toBe('');
-    expect(app['filtroCategoria']()).toBe('todas');
+    expect(app['filtroCategorias']().size).toBe(0);
+    expect(app['filtroValorMin']()).toBeNull();
     expect(app['filtroMes']()).toBe('todos');
     expect(app['transacoesFiltradas']().length).toBe(5);
   });
@@ -2367,6 +2670,190 @@ describe('App — comparação do resumo mensal com o mês anterior', () => {
     expect(tabela).toBeTruthy();
     expect(tabela.textContent).toContain('subiu');
     expect(fixture.nativeElement.querySelector('[data-testid="comparativo-sem-anterior"]')).toBeNull();
+  });
+});
+
+describe('App — evolução dos últimos meses por categoria (seção "Últimos meses")', () => {
+  type ItemEvolucao = { mes: string; rotuloMes: string; valor: number | null; altura: number };
+
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('1 mês só: a janela tem 1 item sem lacuna, e média e mês mais alto batem com o total desse mês', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(`data,descricao,valor
+2026-03-02,Uber Trip Centro,-50.00
+2026-03-10,Pagamento Folha Salario,1000.00`);
+
+    const itens = app['itensEvolucaoMeses']() as ItemEvolucao[];
+    expect(itens.length).toBe(1);
+    expect(itens[0].mes).toBe('2026-03');
+    expect(itens[0].valor).toBeCloseTo(950, 2);
+    expect(app['mediaEvolucaoMeses']()).toBeCloseTo(950, 2);
+    expect(app['mesMaisAltoEvolucaoMeses']()?.mes).toBe('2026-03');
+  });
+
+  it('mais de 6 meses importados: a janela mostra só os últimos 6 (o mais antigo some)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    const linhas = ['data,descricao,valor'];
+    for (let mes = 1; mes <= 8; mes++) {
+      linhas.push(`2026-${String(mes).padStart(2, '0')}-05,Mercado Bom Preco,-${mes}0.00`);
+    }
+    app.importarCsv(linhas.join('\n'));
+
+    const itens = app['itensEvolucaoMeses']() as ItemEvolucao[];
+    expect(itens.length).toBe(6);
+    expect(itens[0].mes).toBe('2026-03');
+    expect(itens[itens.length - 1].mes).toBe('2026-08');
+    expect(itens.some((item) => item.mes === '2026-01' || item.mes === '2026-02')).toBe(false);
+  });
+
+  it('mês sem nenhuma transação importada no meio da janela aparece como lacuna, não zero', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(`data,descricao,valor
+2026-01-05,Mercado Bom Preco,-100.00
+2026-03-05,Mercado Bom Preco,-200.00`);
+
+    const itens = app['itensEvolucaoMeses']() as ItemEvolucao[];
+    const fevereiro = itens.find((item) => item.mes === '2026-02')!;
+    expect(fevereiro.valor).toBeNull();
+    expect(fevereiro.altura).toBe(0);
+    const janeiro = itens.find((item) => item.mes === '2026-01')!;
+    expect(janeiro.valor).toBeCloseTo(-100, 2);
+  });
+
+  it('categoria escolhida: mês com outras transações mas nenhuma dessa categoria é zero real, não lacuna', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(`data,descricao,valor
+2026-01-05,Uber Trip Centro,-50.00
+2026-02-05,Mercado Bom Preco,-100.00`);
+    app.atualizarCategoriaEvolucaoMeses('Transporte');
+
+    const itens = app['itensEvolucaoMeses']() as ItemEvolucao[];
+    const fevereiro = itens.find((item) => item.mes === '2026-02')!;
+    expect(fevereiro.valor).toBe(0);
+    const janeiro = itens.find((item) => item.mes === '2026-01')!;
+    expect(janeiro.valor).toBeCloseTo(-50, 2);
+  });
+
+  it('categoria que só apareceu num mês passado "some" (zero real) nos meses seguintes da janela', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(`data,descricao,valor
+2026-01-05,Cinema Ingresso,-80.00
+2026-02-05,Mercado Bom Preco,-100.00
+2026-03-05,Mercado Bom Preco,-120.00`);
+    app.atualizarCategoriaEvolucaoMeses('Lazer');
+
+    const itens = app['itensEvolucaoMeses']() as ItemEvolucao[];
+    expect(itens.find((item) => item.mes === '2026-01')!.valor).toBeCloseTo(-80, 2);
+    expect(itens.find((item) => item.mes === '2026-02')!.valor).toBe(0);
+    expect(itens.find((item) => item.mes === '2026-03')!.valor).toBe(0);
+  });
+
+  it('valores negativos: o mês com só despesas vira barra negativa, com altura pela magnitude', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(`data,descricao,valor
+2026-01-05,Mercado Bom Preco,-50.00
+2026-02-05,Mercado Bom Preco,-200.00`);
+
+    const itens = app['itensEvolucaoMeses']() as ItemEvolucao[];
+    const janeiro = itens.find((item) => item.mes === '2026-01')!;
+    const fevereiro = itens.find((item) => item.mes === '2026-02')!;
+    expect(janeiro.valor).toBeLessThan(0);
+    expect(fevereiro.altura).toBe(100);
+    expect(janeiro.altura).toBeCloseTo(25, 2);
+  });
+
+  it('sem categoria escolhida (padrão), a série é o total geral de todas as categorias por mês', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(`data,descricao,valor
+2026-01-05,Uber Trip Centro,-50.00
+2026-01-06,Mercado Bom Preco,-30.00`);
+
+    expect(app['categoriaEvolucaoSelecionada']()).toBeNull();
+    const itens = app['itensEvolucaoMeses']() as ItemEvolucao[];
+    expect(itens.find((item) => item.mes === '2026-01')!.valor).toBeCloseTo(-80, 2);
+  });
+
+  it('atualizarCategoriaEvolucaoMeses("total") volta pra série do total geral depois de escolher uma categoria', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(CSV_EXEMPLO);
+    app.atualizarCategoriaEvolucaoMeses('Transporte');
+    expect(app['categoriaEvolucaoSelecionada']()).toBe('Transporte');
+
+    app.atualizarCategoriaEvolucaoMeses('total');
+    expect(app['categoriaEvolucaoSelecionada']()).toBeNull();
+  });
+
+  it('mediaEvolucaoMeses ignora os meses em lacuna (não entram como zero na média)', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(`data,descricao,valor
+2026-01-05,Mercado Bom Preco,-100.00
+2026-03-05,Mercado Bom Preco,-300.00`);
+
+    // Só jan (-100) e mar (-300) têm dado; fev é lacuna. Média real = -200, não -400/3.
+    expect(app['mediaEvolucaoMeses']()).toBeCloseTo(-200, 2);
+  });
+
+  it('mesMaisAltoEvolucaoMeses escolhe o maior VALOR (não a maior magnitude) entre meses com dado', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(`data,descricao,valor
+2026-01-05,Mercado Bom Preco,-200.00
+2026-02-05,Mercado Bom Preco,-50.00`);
+
+    // -50 > -200: fevereiro é o "mais alto", mesmo com magnitude menor que janeiro.
+    expect(app['mesMaisAltoEvolucaoMeses']()?.mes).toBe('2026-02');
+    expect(app['mesMaisAltoEvolucaoMeses']()?.valor).toBeCloseTo(-50, 2);
+  });
+
+  it('a tela mostra a seção "Últimos meses" com a coluna de lacuna rotulada e a tabela equivalente', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(`data,descricao,valor
+2026-01-05,Mercado Bom Preco,-100.00
+2026-03-05,Mercado Bom Preco,-200.00`);
+    fixture.detectChanges();
+
+    const secao = fixture.nativeElement.querySelector('[data-testid="evolucao-meses"]');
+    expect(secao).toBeTruthy();
+    const lacuna = fixture.nativeElement.querySelector('[data-testid="evolucao-lacuna-2026-02"]');
+    expect(lacuna).toBeTruthy();
+    const coluna = fixture.nativeElement.querySelector('[data-testid="evolucao-coluna-2026-02"]');
+    expect(coluna.textContent).toContain('sem dados');
+    const tabela = fixture.nativeElement.querySelector('[data-testid="evolucao-tabela"]');
+    expect(tabela).toBeTruthy();
+    expect(tabela.textContent).toContain('sem dados');
+  });
+
+  it('trocar a categoria no evento do componente filho atualiza a série exibida na tela', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    app.importarCsv(`data,descricao,valor
+2026-01-05,Uber Trip Centro,-50.00`);
+    fixture.detectChanges();
+
+    app.atualizarCategoriaEvolucaoMeses('Transporte');
+    fixture.detectChanges();
+
+    const barra = fixture.nativeElement.querySelector('[data-testid="evolucao-barra-2026-01"]');
+    expect(barra).toBeTruthy();
+    expect(app['itensEvolucaoMeses']().find((item: ItemEvolucao) => item.mes === '2026-01')?.valor).toBeCloseTo(-50, 2);
   });
 });
 

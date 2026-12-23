@@ -105,3 +105,24 @@
   border-bottom: 1px solid var(--md-sys-color-outline);
   font-size: 0.85rem;
 }
+
+.acoes-resumo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.acoes-resumo-coluna {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.aviso-exportacao-filtrada {
+  max-width: 14rem;
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--md-sys-color-on-surface-variant);
+}

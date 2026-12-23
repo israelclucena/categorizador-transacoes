@@ -66,12 +66,16 @@ def check_dependencia_real() -> None:
 
 
 def check_componentes_grep() -> None:
-    html = (ROOT / "src/app/app.html").read_text(encoding="utf-8")
-    seletores = sorted(set(re.findall(r"<(iu-[a-z-]+)", html)))
+    # Todos os .html de src/app, não só app.html -- componentes como
+    # painel-resumo/, resumo-impressao/ e resumo-mes-categoria/ também usam
+    # ng-m3, e contar só a raiz subestimaria (ou um dia zeraria) o uso real.
+    seletores: set[str] = set()
+    for caminho in sorted((ROOT / "src/app").rglob("*.html")):
+        seletores |= set(re.findall(r"<(iu-[a-z-]+)", caminho.read_text(encoding="utf-8")))
     record(
-        ">= 5 componentes ng-m3 distintos em uso (grep de <iu-*)",
+        ">= 5 componentes ng-m3 distintos em uso (grep de <iu-*, todo src/app)",
         len(seletores) >= 5,
-        f"seletores={seletores}",
+        f"seletores={sorted(seletores)}",
     )
 
 
