@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { ParteTransacao, Transacao } from '../models/transaction';
 import { emCentavos } from './centavos';
 
@@ -8,6 +9,15 @@ export const MAX_PARTES = 5;
 export interface ResultadoValidacaoDivisao {
   ok: boolean;
   erro: string | null;
+}
+
+function recusar(erro: () => string): ResultadoValidacaoDivisao {
+  return {
+    ok: false,
+    get erro() {
+      return erro();
+    },
+  };
 }
 
 /**
@@ -20,21 +30,18 @@ export interface ResultadoValidacaoDivisao {
 export class DivisaoService {
   validar(valorTotal: number, partes: ReadonlyArray<{ categoria: string; valor: number }>): ResultadoValidacaoDivisao {
     if (partes.length < MIN_PARTES || partes.length > MAX_PARTES) {
-      return { ok: false, erro: `A divisão precisa ter entre ${MIN_PARTES} e ${MAX_PARTES} partes.` };
+      return recusar(() => t().divisao.erroQuantidade(MIN_PARTES, MAX_PARTES));
     }
     if (partes.some((parte) => !parte.categoria.trim())) {
-      return { ok: false, erro: 'Escolha uma categoria para cada parte.' };
+      return recusar(() => t().divisao.erroCategoria);
     }
     const sinalTotal = Math.sign(valorTotal);
     if (partes.some((parte) => !Number.isFinite(parte.valor) || emCentavos(parte.valor) === 0 || Math.sign(parte.valor) !== sinalTotal)) {
-      return {
-        ok: false,
-        erro: 'Cada parte precisa de um valor diferente de zero e do mesmo sinal da transação original.',
-      };
+      return recusar(() => t().divisao.erroSinal);
     }
     const somaCentavos = partes.reduce((soma, parte) => soma + emCentavos(parte.valor), 0);
     if (somaCentavos !== emCentavos(valorTotal)) {
-      return { ok: false, erro: 'A soma das partes precisa ser igual ao valor total da transação.' };
+      return recusar(() => t().divisao.erroSoma);
     }
     return { ok: true, erro: null };
   }

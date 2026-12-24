@@ -78,7 +78,9 @@ async function montarPages(baseHrefApp) {
     await writeFile(path.join(pagesDir, nome), ajustado);
   }
   await cp(path.join(apresentacaoDir, 'apresentacao.css'), path.join(pagesDir, 'apresentacao.css'));
-  await cp(path.join(apresentacaoDir, 'screenshot-demo.png'), path.join(pagesDir, 'screenshot-demo.png'));
+  for (const captura of ['screenshot-demo.png', 'screenshot-demo.en.png']) {
+    await cp(path.join(apresentacaoDir, captura), path.join(pagesDir, captura));
+  }
 
   // 404.html: fallback do host estático -- mesma página de entrada (pt),
   // pra quem cai num caminho inexistente sempre ter de onde recomeçar.

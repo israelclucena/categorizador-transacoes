@@ -1,0 +1,19 @@
+<div
+  class="seletor-idioma"
+  role="group"
+  [attr.aria-label]="t().idioma.escolher"
+  data-testid="seletor-idioma"
+>
+  @for (opcao of opcoes; track opcao.idioma) {
+    <button
+      type="button"
+      [class.ativo]="opcao.idioma === atual()"
+      [attr.lang]="opcao.lang"
+      [attr.aria-pressed]="opcao.idioma === atual()"
+      [attr.data-testid]="'idioma-' + opcao.idioma"
+      (click)="aoClicar(opcao.idioma)"
+    >
+      {{ opcao.sigla }}<span class="apenas-leitor-de-tela">, {{ opcao.nome }}</span>
+    </button>
+  }
+</div>

@@ -13,7 +13,8 @@ Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
 4. grep por padrões de segredo/dado real nos arquivos versionados == 0
    ocorrências (fora do falso-positivo conhecido do nome de pacote
    "@inquirer/password" no package-lock.json, que é excluído da busca).
-5. Os dois READMEs referenciam `docs/screenshots/fluxo-completo.gif` e os
+5. Cada README referencia o `fluxo-completo.gif` do seu idioma (o inglês fica
+   em docs/screenshots/en/) e os
    4 arquivos de quadros do fluxo (`fluxo-completo-1-importar.png` ..
    `-4-exportar.png`) existem em disco (gerados por `npm run
    screenshots:fluxo`).
@@ -113,11 +114,13 @@ FLUXO_COMPLETO_ARQUIVOS = [
     "docs/screenshots/fluxo-completo-3-corrigir.png",
     "docs/screenshots/fluxo-completo-4-exportar.png",
 ]
+FLUXO_COMPLETO_ARQUIVOS += [a.replace("screenshots/", "screenshots/en/") for a in FLUXO_COMPLETO_ARQUIVOS]
 
 
 def check_fluxo_completo_referenciado(readme: Path, label: str) -> None:
     text = readme.read_text(encoding="utf-8")
-    referenciado = "docs/screenshots/fluxo-completo.gif" in text
+    pasta = "docs/screenshots/en" if label == "README.en.md" else "docs/screenshots"
+    referenciado = f"{pasta}/fluxo-completo.gif" in text
     record(f"{label}: referencia o GIF do fluxo completo", referenciado)
 
 
@@ -166,7 +169,7 @@ FUNCOES_PORTFOLIO = [
     {
         "chave": "metas_por_categoria",
         "pt": re.compile(r"metas? por categoria", re.IGNORECASE),
-        "en": re.compile(r"goals? per category", re.IGNORECASE),
+        "en": re.compile(r"category limits?", re.IGNORECASE),
         "imagem": "docs/screenshots/mobile-360-metas-categoria.png",
     },
     {
@@ -220,7 +223,9 @@ def check_quatro_funcoes_portfolio(readme: Path, idioma: str, label: str) -> Non
     for funcao in FUNCOES_PORTFOLIO:
         padrao = funcao[idioma]
         tem_texto = bool(padrao.search(texto))
-        tem_imagem = funcao["imagem"] in imagens_embutidas
+        # O README em inglês mostra a tela em inglês: mesmos nomes, na pasta en/.
+        imagem = funcao["imagem"] if idioma == "pt" else funcao["imagem"].replace("screenshots/", "screenshots/en/")
+        tem_imagem = imagem in imagens_embutidas
         record(
             f"{label}: função '{funcao['chave']}' citada com imagem",
             tem_texto and tem_imagem,

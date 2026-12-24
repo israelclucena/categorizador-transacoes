@@ -97,7 +97,7 @@ async function main() {
     const csvPath = path.join(os.tmpdir(), `categorizador-e2e-evolucao-meses-${process.pid}.csv`);
     writeFileSync(csvPath, CSV_LACUNA, 'utf-8');
 
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     await page.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });
@@ -183,7 +183,7 @@ async function main() {
     await page.close();
 
     // --- Mobile 360px: seção legível, sem overflow horizontal.
-    const pageMobile = await browser.newPage({ viewport: { width: 360, height: 760 } });
+    const pageMobile = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
     await pageMobile.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });
@@ -213,7 +213,7 @@ async function main() {
     await pageMobile.close();
 
     // --- Tema escuro, desktop: screenshot de portfólio (contraste AA reusa os tokens já medidos em eval_contraste_aa.py).
-    const pageEscuro = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const pageEscuro = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     await pageEscuro.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
       localStorage.setItem('categorizador-transacoes:tema', 'escuro');

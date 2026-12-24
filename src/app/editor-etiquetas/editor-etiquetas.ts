@@ -1,4 +1,5 @@
 import { Component, ElementRef, input, output, viewChild } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { ChipComponent } from 'ng-m3';
 
 /**
@@ -15,6 +16,7 @@ import { ChipComponent } from 'ng-m3';
   styleUrl: './editor-etiquetas.css',
 })
 export class EditorEtiquetasComponent {
+  protected readonly t = t;
   readonly transacaoId = input.required<string>();
   readonly descricaoTransacao = input.required<string>();
   readonly etiquetas = input.required<string[]>();

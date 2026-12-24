@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { LinhaIgnorada } from '../services/csv-parser.service';
 
 /** Acima disto a lista mostra só as primeiras e diz quantas faltam. */
@@ -15,14 +16,14 @@ const LIMITE_ABERTA = 5;
       <details class="aviso-ignoradas" [open]="aberta()" data-testid="aviso-linhas-ignoradas">
         <summary>
           <strong>{{ ignoradas().length }}</strong>
-          {{ ignoradas().length === 1 ? 'linha ignorada' : 'linhas ignoradas' }}
+          {{ t().ignoradas.titulo(ignoradas().length) }}
         </summary>
         <ul>
           @for (ignorada of listadas(); track $index) {
-            <li data-testid="linha-ignorada">Linha {{ ignorada.linha }}: {{ ignorada.motivo }}</li>
+            <li data-testid="linha-ignorada">{{ t().ignoradas.linha(ignorada.linha, ignorada.motivo) }}</li>
           }
           @if (ignoradas().length > listadas().length) {
-            <li>e mais {{ ignoradas().length - listadas().length }}</li>
+            <li>{{ t().ignoradas.eMais(ignoradas().length - listadas().length) }}</li>
           }
         </ul>
       </details>
@@ -52,6 +53,7 @@ const LIMITE_ABERTA = 5;
   `,
 })
 export class LinhasIgnoradasComponent {
+  protected readonly t = t;
   readonly ignoradas = input.required<LinhaIgnorada[]>();
 
   protected readonly listadas = computed(() => this.ignoradas().slice(0, LIMITE_LISTADAS));

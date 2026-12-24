@@ -82,7 +82,7 @@ async function main() {
   const executablePath = resolveChromePath();
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1280, height: 900 } });
     await page.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });
@@ -165,7 +165,7 @@ async function main() {
     );
 
     // --- 360px: a tela com a fila do lote (nomes de arquivo longos) não estoura a largura.
-    const pageMobile = await browser.newPage({ viewport: { width: 360, height: 760 } });
+    const pageMobile = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
     await pageMobile.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });

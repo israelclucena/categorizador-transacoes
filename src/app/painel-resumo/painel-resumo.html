@@ -1,23 +1,24 @@
-<section class="painel-resumo" aria-label="Resumo do que foi importado" data-testid="painel-resumo">
+<section class="painel-resumo" [attr.aria-label]="t().resumo.rotulo" data-testid="painel-resumo">
   <iu-card variant="outlined" kind="plain" class="cartao-total">
-    <h2 class="resumo-rotulo">Saldo total</h2>
+    <h2 class="resumo-rotulo">{{ t().resumo.saldo }}</h2>
     <p class="resumo-numero" [class.negativo]="totalGeral() < 0" data-testid="resumo-numero-total">
       {{ totalGeral() | reais }}
     </p>
-    <p class="resumo-frase">Entradas menos saídas de {{ contar(totalTransacoes()) }}.</p>
+    <p class="resumo-frase">{{ t().resumo.saldoTexto(totalTransacoes()) }}</p>
   </iu-card>
 
   <iu-card variant="outlined" kind="plain" class="cartao-frase">
     <div class="maior-gasto">
       <div>
-        <h2 class="resumo-rotulo">Maior gasto</h2>
+        <h2 class="resumo-rotulo">{{ t().resumo.maiorGasto }}</h2>
         @if (maiorGasto(); as maior) {
           <p class="resumo-frase">
-            <strong>{{ maior.categoria }}</strong>, em {{ contar(maior.quantidade) }}
+            <strong>{{ maior.categoria | nomeCategoria }}</strong
+            >{{ t().resumo.maiorGastoEm(maior.quantidade) }}
           </p>
         } @else {
           <p class="resumo-frase" data-testid="resumo-sem-gasto">
-            Nenhum gasto no que foi importado.
+            {{ t().resumo.nenhumGasto }}
           </p>
         }
       </div>

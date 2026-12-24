@@ -228,7 +228,7 @@ try {
   const dir = readdirSync(pwCache).filter(d => d.startsWith('chromium-') && !d.includes('headless')).sort().pop();
   const executablePath = path.join(pwCache, dir, 'chrome-linux64', 'chrome');
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const context = await browser.newContext({ locale: 'pt-BR', viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   // painel "Como usar" abre na 1a visita e intercepta os cliques; a11y dele é do e2e-ajuda-atalhos
   await page.addInitScript(() => { localStorage.setItem('categorizador-transacoes:ajuda-vista', '1'); });

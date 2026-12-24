@@ -1,6 +1,8 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, input, output } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { SelectComponent } from 'ng-m3';
 import { ReaisPipe } from '../formato/formato';
+import { NomeCategoriaPipe } from '../nome-categoria/nome-categoria';
 
 export interface ItemEvolucaoMes {
   mes: string;
@@ -17,12 +19,13 @@ export interface MesValorEvolucao {
 
 @Component({
   selector: 'app-evolucao-meses',
-  imports: [ReaisPipe, SelectComponent],
+  imports: [NomeCategoriaPipe, ReaisPipe, SelectComponent],
   templateUrl: './evolucao-meses.html',
   styleUrl: './evolucao-meses.css',
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class EvolucaoMesesComponent {
+  protected readonly t = t;
   readonly itens = input.required<ItemEvolucaoMes[]>();
   readonly categorias = input.required<string[]>();
   readonly categoriaSelecionada = input.required<string | null>();

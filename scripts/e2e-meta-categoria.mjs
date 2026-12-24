@@ -109,7 +109,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
     const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     await page.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });
@@ -163,7 +163,7 @@ async function main() {
     const csvDoisMesesPath = path.join(os.tmpdir(), `categorizador-e2e-meta-dois-meses-${process.pid}.csv`);
     (await import('node:fs')).writeFileSync(csvDoisMesesPath, csvDoisMeses, 'utf-8');
 
-    const pageMeses = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const pageMeses = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     await pageMeses.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });
@@ -236,7 +236,7 @@ async function main() {
     await page.close();
 
     // --- Mobile 360px: seção de metas por categoria legível, sem overflow horizontal.
-    const pageMobile = await browser.newPage({ viewport: { width: 360, height: 760 } });
+    const pageMobile = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
     await pageMobile.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });

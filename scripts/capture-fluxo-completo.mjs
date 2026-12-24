@@ -18,9 +18,12 @@ import { resolvePlaywrightModule } from './ng-m3-root.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// SCREENSHOTS_IDIOMA=en faz o mesmo fluxo com a tela em inglês (ver capture-screenshots-en.mjs).
+const emIngles = process.env.SCREENSHOTS_IDIOMA === 'en';
+const locale = emIngles ? 'en-US' : 'pt-BR';
 const outDir = process.env.SCREENSHOTS_OUT_DIR
   ? path.resolve(process.env.SCREENSHOTS_OUT_DIR)
-  : path.join(root, 'docs', 'screenshots');
+  : path.join(root, 'docs', 'screenshots', ...(emIngles ? ['en'] : []));
 mkdirSync(outDir, { recursive: true });
 
 const playwrightModule = resolvePlaywrightModule(root);
@@ -115,7 +118,7 @@ async function main() {
 
     // Um único viewport pro fluxo inteiro -- quadros do mesmo tamanho
     // simplificam o GIF final (sem precisar reescalar entre quadros).
-    const pagina = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const pagina = await browser.newPage({ locale, viewport: { width: 1280, height: 800 } });
     // Data fixa no mês do CSV de exemplo: o orçamento é do mês atual, e o print não muda com o dia.
     await pagina.clock.setFixedTime(new Date('2026-01-28T12:00:00'));
     await pagina.addInitScript(() => {
@@ -148,7 +151,7 @@ async function main() {
     await pagina.keyboard.press('Escape');
     await pagina.waitForFunction(() => {
       const sel = document.querySelector('.painel-tabela md-outlined-select');
-      return Boolean(sel?.value) && (sel.shadowRoot?.textContent ?? '').includes(sel.value);
+      return Boolean(sel?.value) && (sel.shadowRoot?.textContent ?? '').includes(sel.displayText);
     });
     // Espera a animação de fechamento do menu (~padrão MD3) terminar de
     // verdade antes do quadro -- sem isso sobra um resquício do popup

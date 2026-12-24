@@ -1,7 +1,9 @@
 import { Component, ElementRef, effect, input, output, signal, viewChild } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { ButtonComponent, CheckboxComponent } from 'ng-m3';
 import { Categoria } from '../models/transaction';
 import { ReaisPipe } from '../formato/formato';
+import { NomeCategoriaPipe } from '../nome-categoria/nome-categoria';
 
 /** Evento de um clique numa checkbox de categoria: qual categoria e o novo estado (marcada ou não). */
 export interface AlternarCategoriaEvento {
@@ -24,11 +26,12 @@ export interface AlternarEtiquetaEvento {
  */
 @Component({
   selector: 'app-filtro-transacoes',
-  imports: [ReaisPipe, ButtonComponent, CheckboxComponent],
+  imports: [NomeCategoriaPipe, ReaisPipe, ButtonComponent, CheckboxComponent],
   templateUrl: './filtro-transacoes.html',
   styleUrl: './filtro-transacoes.css',
 })
 export class FiltroTransacoesComponent {
+  protected readonly t = t;
   readonly busca = input.required<string>();
   readonly categoriasDisponiveis = input.required<Categoria[]>();
   readonly categoriasSelecionadas = input.required<ReadonlySet<Categoria>>();

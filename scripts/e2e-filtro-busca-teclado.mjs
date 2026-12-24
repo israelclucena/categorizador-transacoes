@@ -150,7 +150,7 @@ async function main() {
   const executablePath = resolveChromePath();
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1280, height: 900 } });
     await page.goto(url);
 
     // --- Primeira visita: fecha o painel "Como usar" só com teclado.

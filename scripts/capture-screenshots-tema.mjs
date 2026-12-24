@@ -79,6 +79,7 @@ async function main() {
     // Tema claro (sistema prefere claro) — importa dados pra mostrar a
     // tabela, os botões e o painel de regras já estilizados pelos tokens.
     const paginaClara = await browser.newPage({
+      locale: 'pt-BR',
       viewport: { width: 360, height: 760 },
       colorScheme: 'light',
     });
@@ -106,6 +107,7 @@ async function main() {
     // Tema escuro: clica no botão de alternância (sem preferência salva
     // ainda, o sistema prefere claro acima; aqui o usuário troca na mão).
     const paginaEscura = await browser.newPage({
+      locale: 'pt-BR',
       viewport: { width: 360, height: 760 },
       colorScheme: 'light',
     });

@@ -104,7 +104,10 @@ def check_tela_conferencia() -> None:
         "botao-cancelar-importacao": 'data-testid="botao-cancelar-importacao"' in texto_html,
         "prepararImportacao não importa direto": "prepararImportacao" in texto_ts,
         "confirmarImportacao efetiva depois": "confirmarImportacao" in texto_ts,
-        "mensagem de erro clara p/ CSV não reconhecido": "reconhecer as colunas" in texto_ts,
+        "mensagem de erro clara p/ CSV não reconhecido": (
+            "t().importacao.colunasNaoReconhecidas(faltando)" in texto_ts
+            and "Não foi possível reconhecer as colunas do CSV" in (ROOT / "src/app/idioma/textos.pt.ts").read_text(encoding="utf-8")
+        ),
     }
     record("tela de conferência de colunas existe com confirmar/cancelar", all(checks.values()), str(checks))
 

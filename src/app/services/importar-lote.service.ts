@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { Transacao } from '../models/transaction';
 import { CsvParserService, LinhaIgnorada } from './csv-parser.service';
 import { resumirIgnoradas } from './linhas-ignoradas';
@@ -72,29 +73,27 @@ export class ImportarLoteService {
         if (linhas.length === 0) {
           return this.itemComErro(
             nomeArquivo,
-            `Não foi possível encontrar transações no arquivo OFX. Verifique se é um extrato OFX válido (versão 1.x ou 2.x) e se não está truncado. ${resumirIgnoradas(ignoradas)}`.trim(),
+            () => `${t().importacao.ofxSemTransacoes} ${resumirIgnoradas(ignoradas)}`.trim(),
           );
         }
       } else {
         origem = 'csv';
         const formato = this.csvParser.detectarFormato(conteudo);
         if (!formato) {
-          const faltando = this.csvParser.diagnosticarColunasFaltando(conteudo);
-          return this.itemComErro(
-            nomeArquivo,
-            `Não foi possível reconhecer as colunas do CSV. Faltou encontrar: ${faltando.join(', ')}.`,
+          return this.itemComErro(nomeArquivo, () =>
+            t().importacao.colunasNaoReconhecidas(this.csvParser.diagnosticarColunasFaltando(conteudo)),
           );
         }
         ({ linhas, ignoradas } = this.csvParser.ler(conteudo));
         if (linhas.length === 0) {
           return this.itemComErro(
             nomeArquivo,
-            `CSV sem linhas de dados válidas para importar. ${resumirIgnoradas(ignoradas)}`.trim(),
+            () => `${t().importacao.csvSemLinhas} ${resumirIgnoradas(ignoradas)}`.trim(),
           );
         }
       }
     } catch {
-      return this.itemComErro(nomeArquivo, 'Não foi possível ler o arquivo. Verifique se não está corrompido.');
+      return this.itemComErro(nomeArquivo, () => t().lote.arquivoCorrompido);
     }
 
     const base = [...existentes, ...acumuladoNoLote];
@@ -118,7 +117,20 @@ export class ImportarLoteService {
     };
   }
 
-  private itemComErro(nomeArquivo: string, erro: string): ItemLoteProcessado {
-    return { nomeArquivo, status: 'erro', novas: 0, repetidas: 0, parecidas: 0, mesmoExtrato: false, erro, linhasNovas: [], ignoradas: [] };
+  /** Item de um arquivo que não entrou. O erro sai no idioma da tela na hora em que é lido. */
+  itemComErro(nomeArquivo: string, erro: () => string): ItemLoteProcessado {
+    return {
+      nomeArquivo,
+      status: 'erro',
+      novas: 0,
+      repetidas: 0,
+      parecidas: 0,
+      mesmoExtrato: false,
+      get erro() {
+        return erro();
+      },
+      linhasNovas: [],
+      ignoradas: [],
+    };
   }
 }

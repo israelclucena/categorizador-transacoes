@@ -1,15 +1,15 @@
-<section class="resumo-impressao" aria-label="Resumo mensal para impressão" data-testid="pagina-resumo-impressao">
+<section class="resumo-impressao" [attr.aria-label]="t().impressao.rotulo" data-testid="pagina-resumo-impressao">
   <div class="resumo-impressao-acoes">
     <iu-button
       variant="outlined"
-      label="Voltar"
+      [label]="t().impressao.voltar"
       data-testid="botao-voltar-resumo-impressao"
       (clicked)="fechar.emit()"
     ></iu-button>
 
     <iu-select
       variant="outlined"
-      label="Mês"
+      [label]="t().comum.mes"
       data-testid="select-mes-resumo-impressao"
       (change)="mudarMes.emit($any($event.target).value)"
     >
@@ -22,7 +22,7 @@
 
     <iu-button
       variant="primary"
-      label="Imprimir"
+      [label]="t().impressao.imprimir"
       data-testid="botao-imprimir-resumo"
       (clicked)="imprimir.emit()"
     ></iu-button>
@@ -30,9 +30,9 @@
 
   <article class="folha-resumo" data-testid="folha-resumo">
     <header class="folha-resumo-cabecalho">
-      <h1>Resumo do mês</h1>
+      <h1>{{ t().impressao.titulo }}</h1>
       <p class="folha-resumo-mes" data-testid="folha-resumo-mes">
-        {{ mesResumoEfetivo() ? rotuloMes(mesResumoEfetivo()!) : 'Sem transações importadas' }}
+        {{ mesResumoEfetivo() ? rotuloMes(mesResumoEfetivo()!) : t().impressao.semTransacoes }}
       </p>
     </header>
 
@@ -45,17 +45,17 @@
       ></app-orcamento-mes>
     }
 
-    <section class="folha-resumo-total" aria-label="Total do mês" data-testid="folha-resumo-total">
-      <span class="folha-resumo-total-rotulo">Total do mês</span>
+    <section class="folha-resumo-total" [attr.aria-label]="t().impressao.totalDoMes" data-testid="folha-resumo-total">
+      <span class="folha-resumo-total-rotulo">{{ t().impressao.totalDoMes }}</span>
       <span class="folha-resumo-total-numero" [class.negativo]="totalMesResumo() < 0">{{
         totalMesResumo() | reais
       }}</span>
     </section>
 
-    <section class="folha-resumo-categorias" aria-label="Total por categoria" data-testid="folha-resumo-categorias">
-      <h2>Por categoria</h2>
+    <section class="folha-resumo-categorias" [attr.aria-label]="t().impressao.totalPorCategoria" data-testid="folha-resumo-categorias">
+      <h2>{{ t().impressao.porCategoria }}</h2>
       @if (categoriasMesResumo().length === 0) {
-        <p class="folha-resumo-vazio">Nenhuma transação neste mês.</p>
+        <p class="folha-resumo-vazio">{{ t().impressao.nenhumaNoMes }}</p>
       } @else {
         <div
           class="barras-resumo-mes-categoria"
@@ -65,7 +65,7 @@
         >
           @for (item of categoriasMesResumo(); track item.categoria) {
             <div class="barra-linha" [attr.data-testid]="'folha-resumo-barra-' + item.categoria">
-              <span class="barra-rotulo">{{ item.categoria }}</span>
+              <span class="barra-rotulo">{{ item.categoria | nomeCategoria }}</span>
               <span class="barra-trilha">
                 <span class="barra-fill" [class.negativo]="item.valor < 0" [style.width.%]="item.largura"></span>
               </span>
@@ -80,15 +80,15 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">Categoria</th>
-              <th scope="col" class="numero">Valor</th>
+              <th scope="col">{{ t().comum.categoria }}</th>
+              <th scope="col" class="numero">{{ t().comum.valor }}</th>
               <th scope="col" class="numero">%</th>
             </tr>
           </thead>
           <tbody>
             @for (item of categoriasMesResumo(); track item.categoria) {
               <tr>
-                <td>{{ item.categoria }}</td>
+                <td>{{ item.categoria | nomeCategoria }}</td>
                 <td class="numero">{{ item.valor | reais }}</td>
                 <td class="numero">{{ item.percentual | percentual }}%</td>
               </tr>
@@ -101,30 +101,34 @@
     @if (mesResumoEfetivo()) {
       <section
         class="folha-resumo-comparativo"
-        aria-label="Comparado ao mês anterior"
+        [attr.aria-label]="t().impressao.comparado"
         data-testid="folha-resumo-comparativo"
       >
-        <h2>Comparado ao mês anterior</h2>
+        <h2>{{ t().impressao.comparado }}</h2>
         @if (comparativoCategoriasMesResumo() === null) {
           <p class="folha-resumo-vazio" data-testid="comparativo-sem-anterior">
-            Sem transações em {{ rotuloMes(mesAnteriorResumo()!) }} para comparar com
-            {{ rotuloMes(mesResumoEfetivo()!) }}.
+            {{
+              t().impressao.semAnterior(
+                rotuloMes(mesAnteriorResumo()!),
+                rotuloMes(mesResumoEfetivo()!)
+              )
+            }}
           </p>
         } @else {
           @if (maioresAltasComparativo().length > 0 || maioresQuedasComparativo().length > 0) {
             <div class="comparativo-destaques">
               @if (maioresAltasComparativo().length > 0) {
                 <div class="comparativo-destaque-grupo" data-testid="comparativo-maiores-altas">
-                  <h3>Maiores altas</h3>
+                  <h3>{{ t().impressao.maioresAltas }}</h3>
                   <ul>
                     @for (item of maioresAltasComparativo(); track item.categoria) {
                       <li class="comparativo-subiu">
                         <span aria-hidden="true">{{ setaSinalComparativo(item.sinal) }}</span>
-                        {{ item.categoria }}:
+                        {{ item.categoria | nomeCategoria }}:
                         @if (item.diferencaPercentual === null) {
-                          nova neste mês
+                          {{ t().impressao.novaNesteMes }}
                         } @else {
-                          {{ rotuloSinalComparativo(item.sinal) }} {{ item.diferencaPercentual | percentual }}%
+                          {{ t().impressao.sinais[item.sinal] }} {{ abs(item.diferencaPercentual) | percentual }}%
                         }
                       </li>
                     }
@@ -133,16 +137,16 @@
               }
               @if (maioresQuedasComparativo().length > 0) {
                 <div class="comparativo-destaque-grupo" data-testid="comparativo-maiores-quedas">
-                  <h3>Maiores quedas</h3>
+                  <h3>{{ t().impressao.maioresQuedas }}</h3>
                   <ul>
                     @for (item of maioresQuedasComparativo(); track item.categoria) {
                       <li class="comparativo-caiu">
                         <span aria-hidden="true">{{ setaSinalComparativo(item.sinal) }}</span>
-                        {{ item.categoria }}:
+                        {{ item.categoria | nomeCategoria }}:
                         @if (item.diferencaPercentual === null) {
-                          nova neste mês
+                          {{ t().impressao.novaNesteMes }}
                         } @else {
-                          {{ rotuloSinalComparativo(item.sinal) }} {{ item.diferencaPercentual | percentual }}%
+                          {{ t().impressao.sinais[item.sinal] }} {{ abs(item.diferencaPercentual) | percentual }}%
                         }
                       </li>
                     }
@@ -155,35 +159,35 @@
             <table class="tabela-responsiva" data-testid="tabela-comparativo-categorias">
               <thead>
                 <tr>
-                  <th scope="col">Categoria</th>
-                  <th scope="col" class="numero">Atual</th>
-                  <th scope="col" class="numero">Anterior</th>
-                  <th scope="col" class="numero">Diferença</th>
-                  <th scope="col">Sinal</th>
+                  <th scope="col">{{ t().comum.categoria }}</th>
+                  <th scope="col" class="numero">{{ t().impressao.atual }}</th>
+                  <th scope="col" class="numero">{{ t().impressao.anterior }}</th>
+                  <th scope="col" class="numero">{{ t().impressao.diferenca }}</th>
+                  <th scope="col">{{ t().impressao.sinal }}</th>
                 </tr>
               </thead>
               <tbody>
                 @for (item of comparativoCategoriasMesResumo(); track item.categoria) {
                   <tr>
-                    <td data-label="Categoria">{{ item.categoria }}</td>
-                    <td data-label="Atual" class="numero">{{
+                    <td [attr.data-label]="t().comum.categoria">{{ item.categoria | nomeCategoria }}</td>
+                    <td [attr.data-label]="t().impressao.atual" class="numero">{{
                       item.valor | reais
                     }}</td>
-                    <td data-label="Anterior" class="numero">{{
+                    <td [attr.data-label]="t().impressao.anterior" class="numero">{{
                       item.valorAnterior | reais
                     }}</td>
-                    <td data-label="Diferença" class="numero">
+                    <td [attr.data-label]="t().impressao.diferenca" class="numero">
                       @if (item.nova) {
-                        nova
+                        {{ t().impressao.nova }}
                       } @else {
                         {{ item.diferencaValor >= 0 ? '+' : '' }}{{ item.diferencaValor | reais }} ({{
                           item.diferencaPercentual! >= 0 ? '+' : ''
                         }}{{ item.diferencaPercentual! | percentual }}%)
                       }
                     </td>
-                    <td data-label="Sinal" class="comparativo-{{ item.sinal }}">
+                    <td [attr.data-label]="t().impressao.sinal" class="comparativo-{{ item.sinal }}">
                       <span aria-hidden="true">{{ setaSinalComparativo(item.sinal) }}</span>
-                      {{ rotuloSinalComparativo(item.sinal) }}
+                      {{ t().impressao.sinais[item.sinal] }}
                     </td>
                   </tr>
                 }
@@ -195,12 +199,12 @@
     }
 
     @if (temMetasMesResumo()) {
-      <section class="folha-resumo-metas" aria-label="Metas por categoria" data-testid="folha-resumo-metas">
-        <h2>Metas por categoria</h2>
+      <section class="folha-resumo-metas" [attr.aria-label]="t().metas.titulo" data-testid="folha-resumo-metas">
+        <h2>{{ t().metas.titulo }}</h2>
         @for (item of metasMesResumo(); track item.categoria) {
           @if (item.meta !== null) {
             <div class="meta-linha" [attr.data-testid]="'folha-resumo-meta-linha-' + item.categoria">
-              <span class="meta-rotulo">{{ item.categoria }}</span>
+              <span class="meta-rotulo">{{ item.categoria | nomeCategoria }}</span>
               <span class="meta-trilha" role="img" [attr.aria-label]="descricaoProgressoMeta(item)">
                 <span
                   class="meta-fill"
@@ -218,8 +222,14 @@
                 [attr.data-testid]="'folha-resumo-meta-estado-' + item.categoria"
               >
                 <span aria-hidden="true" class="meta-icone">{{ iconeEstadoMeta(item.estadoMeta) }}</span>
-                {{ rotuloEstadoMeta(item.estadoMeta) }}: {{ item.valorMesMeta | reais }} de
-                {{ item.meta | reais }} ({{ item.percentualMeta! | percentual }}%)
+                {{ t().metas.estados[item.estadoMeta] }}:
+                {{
+                  t().metas.situacao(
+                    item.valorMesMeta | reais,
+                    item.meta | reais,
+                    item.percentualMeta! | percentual
+                  )
+                }}
               </span>
             </div>
           }
@@ -227,28 +237,28 @@
       </section>
     }
 
-    <section class="folha-resumo-maiores-gastos" aria-label="Maiores gastos do mês" data-testid="folha-resumo-maiores-gastos">
-      <h2>Maiores gastos</h2>
+    <section class="folha-resumo-maiores-gastos" [attr.aria-label]="t().impressao.maioresGastosDoMes" data-testid="folha-resumo-maiores-gastos">
+      <h2>{{ t().impressao.maioresGastos }}</h2>
       @if (maioresGastosMesResumo().length === 0) {
-        <p class="folha-resumo-vazio">Nenhum gasto neste mês.</p>
+        <p class="folha-resumo-vazio">{{ t().impressao.nenhumGasto }}</p>
       } @else {
         <div class="tabela-resumo-impressao-wrapper">
           <table class="tabela-responsiva">
             <thead>
               <tr>
-                <th scope="col">Data</th>
-                <th scope="col">Descrição</th>
-                <th scope="col">Categoria</th>
-                <th scope="col" class="numero">Valor</th>
+                <th scope="col">{{ t().comum.data }}</th>
+                <th scope="col">{{ t().comum.descricao }}</th>
+                <th scope="col">{{ t().comum.categoria }}</th>
+                <th scope="col" class="numero">{{ t().comum.valor }}</th>
               </tr>
             </thead>
             <tbody>
               @for (transacao of maioresGastosMesResumo(); track transacao.id) {
                 <tr>
-                  <td data-label="Data">{{ transacao.data | dataBr }}</td>
-                  <td data-label="Descrição">{{ transacao.descricao }}</td>
-                  <td data-label="Categoria">{{ transacao.categoria }}</td>
-                  <td data-label="Valor" class="numero">{{ transacao.valor | reais }}</td>
+                  <td [attr.data-label]="t().comum.data">{{ transacao.data | data }}</td>
+                  <td [attr.data-label]="t().comum.descricao">{{ transacao.descricao }}</td>
+                  <td [attr.data-label]="t().comum.categoria">{{ transacao.categoria | nomeCategoria }}</td>
+                  <td [attr.data-label]="t().comum.valor" class="numero">{{ transacao.valor | reais }}</td>
                 </tr>
               }
             </tbody>

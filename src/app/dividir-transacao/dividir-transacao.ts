@@ -1,9 +1,11 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import { mensagem, t } from '../idioma/idioma';
 import { ButtonComponent, SelectComponent } from 'ng-m3';
 import { ParteTransacao, Transacao } from '../models/transaction';
 import { emCentavos } from '../services/centavos';
 import { DivisaoService, MAX_PARTES, MIN_PARTES } from '../services/divisao.service';
-import { ReaisPipe, lerDecimal } from '../formato/formato';
+import { NomeCategoriaPipe } from '../nome-categoria/nome-categoria';
+import { ReaisPipe, aoTrocarIdioma, lerDecimal } from '../formato/formato';
 
 interface LinhaDivisao {
   categoria: string;
@@ -20,12 +22,13 @@ interface LinhaDivisao {
  */
 @Component({
   selector: 'app-dividir-transacao',
-  imports: [ReaisPipe, ButtonComponent, SelectComponent],
+  imports: [NomeCategoriaPipe, ReaisPipe, ButtonComponent, SelectComponent],
   templateUrl: './dividir-transacao.html',
   styleUrl: './dividir-transacao.css',
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class DividirTransacaoComponent {
+  protected readonly t = t;
   private readonly divisaoService = inject(DivisaoService);
   private readonly elementRef: ElementRef<HTMLElement> = inject(ElementRef);
 
@@ -42,7 +45,7 @@ export class DividirTransacaoComponent {
    * junto com o resto, fecha o mínimo de 2 partes. */
   protected readonly editaveis = signal<LinhaDivisao[]>([{ categoria: '', valorTexto: '' }]);
   protected readonly categoriaResto = signal('');
-  protected readonly erro = signal<string | null>(null);
+  protected readonly erro = mensagem(null);
 
   protected readonly quantidadePartes = computed(() => this.editaveis().length + 1);
   protected readonly podeAdicionar = computed(() => this.quantidadePartes() < MAX_PARTES);
@@ -59,6 +62,9 @@ export class DividirTransacaoComponent {
   });
 
   constructor() {
+    aoTrocarIdioma((reescrever) =>
+      this.editaveis.update((linhas) => linhas.map((linha) => ({ ...linha, valorTexto: reescrever(linha.valorTexto) }))),
+    );
     afterNextRender(() => {
       this.elementRef.nativeElement.querySelector<HTMLElement>('input')?.focus();
     });
@@ -93,7 +99,7 @@ export class DividirTransacaoComponent {
   protected aoConfirmar(): void {
     const editaveis = this.editaveis();
     if (editaveis.some((linha) => lerDecimal(linha.valorTexto) === null)) {
-      this.erro.set('Informe um valor numérico para cada parte.');
+      this.erro.set(() => t().divisao.erroValor);
       return;
     }
     const candidatas = [
@@ -102,7 +108,7 @@ export class DividirTransacaoComponent {
     ];
     const resultado = this.divisaoService.validar(this.transacao().valor, candidatas);
     if (!resultado.ok) {
-      this.erro.set(resultado.erro);
+      this.erro.set(() => resultado.erro ?? '');
       return;
     }
     this.erro.set(null);

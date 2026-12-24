@@ -1,7 +1,10 @@
+import { t } from '../idioma/idioma';
+
 export type SeparadorDecimal = ',' | '.';
 
-/** Resultado de ler uma célula: o valor, ou o motivo de ela não ter sido entendida. */
-export type Lido<T> = { valor: T } | { motivo: string };
+/** Resultado de ler uma célula: o valor, ou o motivo de ela não ter sido entendida. O motivo é uma função
+ * para sair no idioma da tela na hora de mostrar. */
+export type Lido<T> = { valor: T } | { motivo: () => string };
 
 const DATA_ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/;
 const DATA_DIA_PRIMEIRO = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})(?: \d{2}:\d{2}(?::\d{2})?)?$/;
@@ -9,9 +12,9 @@ const DATA_DIA_PRIMEIRO = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{4})(?: \d{2}:\d{2}(?:
 const MOEDA = /^(?:R\$|US\$|€|\$|£|BRL|EUR|USD|GBP)\s*|\s*(?:R\$|€|\$|£|BRL|EUR|USD|GBP)$/i;
 const ESPACOS = /[\s\u00a0\u2007\u2009\u202f]+/g;
 
-function citar(texto: string): string {
+function encurtar(texto: string): string {
   const curto = texto.replace(ESPACOS, ' ');
-  return `"${curto.length > 40 ? `${curto.slice(0, 40)}…` : curto}"`;
+  return curto.length > 40 ? `${curto.slice(0, 40)}…` : curto;
 }
 
 function dataExiste(ano: number, mes: number, dia: number): boolean {
@@ -39,21 +42,21 @@ export function colunaTrazMesPrimeiro(textos: string[]): boolean {
 /** aaaa-mm-dd ou dia/mês/ano (com `/`, `-` ou `.`), com hora opcional -> aaaa-mm-dd. */
 export function lerData(texto: string, mesPrimeiro: boolean): Lido<string> {
   if (texto === '') {
-    return { motivo: 'data vazia' };
+    return { motivo: () => t().motivos.dataVazia };
   }
   const iso = DATA_ISO.exec(texto);
   const diaPrimeiro = DATA_DIA_PRIMEIRO.exec(texto);
   if (!iso && !diaPrimeiro) {
-    return { motivo: `data ${citar(texto)} em formato não reconhecido` };
+    return { motivo: () => t().motivos.dataNaoReconhecida(encurtar(texto)) };
   }
   if (diaPrimeiro && mesPrimeiro) {
-    return { motivo: `data ${citar(texto)} ambígua: o arquivo parece usar mês/dia/ano` };
+    return { motivo: () => t().motivos.dataAmbigua(encurtar(texto)) };
   }
   const [ano, mes, dia] = iso
     ? [iso[1], iso[2], iso[3]]
     : [diaPrimeiro![4], diaPrimeiro![3].padStart(2, '0'), diaPrimeiro![1].padStart(2, '0')];
   if (!dataExiste(Number(ano), Number(mes), Number(dia))) {
-    return { motivo: `data ${citar(texto)} não existe` };
+    return { motivo: () => t().motivos.dataNaoExiste(encurtar(texto)) };
   }
   return { valor: `${ano}-${mes}-${dia}` };
 }
@@ -137,7 +140,7 @@ export function detectarFormatoNumerico(textos: string[]): FormatoNumerico {
 export function lerValor(texto: string, formato: FormatoNumerico): Lido<number> {
   const numero = separarNumero(texto);
   if (!numero) {
-    return { motivo: `valor ${citar(texto)} não reconhecido` };
+    return { motivo: () => t().motivos.valorNaoReconhecido(encurtar(texto)) };
   }
   let decimal = numero.decimal;
   if (decimal === 'ambiguo') {
@@ -146,8 +149,8 @@ export function lerValor(texto: string, formato: FormatoNumerico): Lido<number> 
     const eMilhar = formato.decimal !== null && formato.decimal !== separador;
     if (!usaTresCasas && !eMilhar) {
       const milhar = numero.corpo.replace(separador, '');
-      const comDecimal = numero.corpo.replace('.', ',');
-      return { motivo: `valor ${citar(texto)} ambíguo: pode ser ${milhar} ou ${comDecimal}` };
+      const [inteiro, decimais] = numero.corpo.split(separador);
+      return { motivo: () => t().motivos.valorAmbiguo(encurtar(texto), milhar, inteiro, decimais) };
     }
     decimal = formato.decimal;
   }

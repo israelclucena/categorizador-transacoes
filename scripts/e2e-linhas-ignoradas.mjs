@@ -73,7 +73,7 @@ const servidor = subindoServidorProprio()
   : null;
 
 async function abrirPaginaLimpa(browser, viewport) {
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage({ locale: 'pt-BR', viewport });
   // Mesmo truque de e2e-fluxo-completo.mjs: evita a sobreposição do painel
   // "Como usar" (1a visita) interceptar os cliques deste fluxo.
   await page.addInitScript(() => {

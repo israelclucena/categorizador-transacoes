@@ -1,10 +1,10 @@
 @if (itens().length > 0) {
-  <section class="recorrentes cartao" aria-label="Cobranças recorrentes" data-testid="painel-recorrentes">
+  <section class="recorrentes cartao" [attr.aria-label]="t().recorrentes.rotulo" data-testid="painel-recorrentes">
     <div class="recorrentes-cabecalho">
-      <h2 class="titulo-cartao">Todo mês</h2>
+      <h2 class="titulo-cartao">{{ t().recorrentes.titulo }}</h2>
       <p class="recorrentes-totais" data-testid="recorrentes-totais">
-        Total mensal: <strong>{{ totalMensal() | reais }}</strong>
-        · Em 12 meses: <strong>{{ total12Meses() | reais }}</strong>
+        {{ t().recorrentes.totalMensal }} <strong>{{ totalMensal() | reais }}</strong>
+        · {{ t().recorrentes.em12Meses }} <strong>{{ total12Meses() | reais }}</strong>
       </p>
     </div>
 
@@ -14,19 +14,18 @@
           <div class="recorrentes-info">
             <span class="recorrentes-nome">{{ item.nome }}</span>
             <span class="recorrentes-detalhe" data-testid="recorrente-detalhe">
-              {{ item.valorMedio | reais }} em média · último mês {{ item.ultimoMesRotulo }} ·
-              {{ item.mesesSeguidos }} {{ item.mesesSeguidos === 1 ? 'mês seguido' : 'meses seguidos' }}
+              {{ t().recorrentes.detalhe(item.valorMedio | reais, item.ultimoMesRotulo, item.mesesSeguidos) }}
             </span>
             @if (item.subiuMaisDe10) {
               <span class="recorrentes-aviso" data-testid="recorrente-aviso">
-                Valor subiu {{ item.percentualVariacao! | percentual }}% em relação ao mês anterior.
+                {{ t().recorrentes.subiu(item.percentualVariacao! | percentual) }}
               </span>
             }
           </div>
           <iu-button
             variant="text"
             size="sm"
-            label="Não é recorrente"
+            [label]="t().recorrentes.dispensar"
             [attr.data-testid]="'botao-dispensar-recorrente-' + item.chave"
             (clicked)="dispensar.emit(item)"
           ></iu-button>

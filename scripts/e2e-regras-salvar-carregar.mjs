@@ -120,7 +120,7 @@ async function main() {
   const executablePath = resolveChromePath();
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 1100 }, acceptDownloads: true });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1280, height: 1100 }, acceptDownloads: true });
     await page.goto(url);
 
     // --- Fecha o painel "Como usar" só com teclado e carrega os dados de exemplo.

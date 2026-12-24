@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import { t } from '../idioma/idioma';
 
 /**
  * Aviso das transações que podem ser repetidas, sem certeza (ver `DuplicatasService`), com a escolha de
@@ -10,6 +11,7 @@ import { Component, computed, input, output } from '@angular/core';
   styleUrl: './aviso-parecidas.css',
 })
 export class AvisoParecidasComponent {
+  protected readonly t = t;
   readonly total = input.required<number>();
   readonly pular = input.required<boolean>();
   /** Diferencia os avisos quando há mais de um aberto na página. */
@@ -18,8 +20,6 @@ export class AvisoParecidasComponent {
 
   protected readonly sufixo = computed(() => (this.onde() === 'arquivo' ? '' : `-${this.onde()}`));
   protected readonly explicacao = computed(() =>
-    this.onde() === 'copia'
-      ? 'Deixe ligado se a cópia tiver o mesmo extrato que já está aqui; desligue se forem compras diferentes.'
-      : 'Deixe ligado se for o mesmo extrato baixado de novo; desligue se forem compras diferentes.',
+    this.onde() === 'copia' ? t().parecidas.explicacaoCopia : t().parecidas.explicacaoArquivo,
   );
 }

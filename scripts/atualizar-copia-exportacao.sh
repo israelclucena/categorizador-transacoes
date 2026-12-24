@@ -29,8 +29,10 @@ NOME="$(basename "$PROJ_DIR")"
 DEST="${COPIA_EXPORTACAO_DIR:-$(cd "$PROJ_DIR/.." && pwd)/${NOME}-export}"
 
 mkdir -p "$DEST"
+# Sem a barra no fim: node_modules pode ser um atalho (symlink) para outra pasta. Copiado, o `npm ci`
+# feito na cópia apagaria os pacotes da pasta original.
 rsync -a --delete \
-  --exclude 'node_modules/' \
+  --exclude 'node_modules' \
   --exclude 'dist/' \
   --exclude '.angular/' \
   --exclude 'coverage/' \

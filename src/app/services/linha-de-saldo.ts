@@ -8,10 +8,8 @@ const LINHA_DE_SALDO = new RegExp(
     ')$',
 );
 
-/** Motivo para deixar de fora a linha que só informa o saldo da conta. Compara a descrição inteira:
- * "Saldo de férias" é um lançamento como outro qualquer. */
-export const MOTIVO_LINHA_DE_SALDO = 'linha de saldo do extrato, não é uma transação';
-
+/** Linha que só informa o saldo da conta. Compara a descrição inteira: "Saldo de férias" é um lançamento
+ * como outro qualquer. */
 export function ehLinhaDeSaldo(descricao: string): boolean {
   const texto = descricao
     .normalize('NFD')

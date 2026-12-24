@@ -117,7 +117,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
     // ====================== PERFIL 1: baixar a cópia ======================
-    const perfil1 = await browser.newContext({ viewport: { width: 1280, height: 1100 }, acceptDownloads: true });
+    const perfil1 = await browser.newContext({ locale: 'pt-BR', viewport: { width: 1280, height: 1100 }, acceptDownloads: true });
     const page1 = await perfil1.newPage();
     await page1.goto(url);
 
@@ -166,7 +166,7 @@ async function main() {
     await perfil1.close();
 
     // ====================== PERFIL 2 (outro aparelho): restaurar a cópia ======================
-    const perfil2 = await browser.newContext({ viewport: { width: 1280, height: 1100 }, acceptDownloads: true });
+    const perfil2 = await browser.newContext({ locale: 'pt-BR', viewport: { width: 1280, height: 1100 }, acceptDownloads: true });
     const page2 = await perfil2.newPage();
     await page2.goto(url);
     await page2.waitForSelector('[data-testid="painel-ajuda"]');

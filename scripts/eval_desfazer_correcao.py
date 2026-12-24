@@ -97,7 +97,10 @@ def check_ui_desfazer() -> None:
         "atalho via HostListener de teclado": "@HostListener('document:keydown'" in texto_ts,
         "atalho reconhece Ctrl ou Cmd + z": "ctrlKey || event.metaKey" in texto_ts and "'z'" in texto_ts,
         "atalho ignorado em campo editável": "INPUT" in texto_ts and "TEXTAREA" in texto_ts and "SELECT" in texto_ts,
-        "anuncia '<descrição> desfeito' na região aria-live": "desfeito" in texto_ts
+        "anuncia '<descrição> desfeito' na região aria-live": (
+            "t().desfazer.feito(acao.descricao)" in texto_ts
+            and "`${acao} desfeito.`" in (ROOT / "src/app/idioma/textos.pt.ts").read_text(encoding="utf-8")
+        )
         and 'aria-live="polite"' in texto_html,
     }
     record(

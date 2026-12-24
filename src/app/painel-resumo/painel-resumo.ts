@@ -1,6 +1,8 @@
 import { Component, input } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { CardComponent } from 'ng-m3';
 import { ReaisPipe } from '../formato/formato';
+import { NomeCategoriaPipe } from '../nome-categoria/nome-categoria';
 import { Categoria } from '../models/transaction';
 import { OrcamentoMesComponent } from '../orcamento-mes/orcamento-mes';
 import { ProgressoOrcamento } from '../services/orcamento.service';
@@ -15,11 +17,12 @@ export interface MaiorGasto {
 /** O que a pessoa quer saber primeiro: saldo, onde mais gastou e quanto ainda pode gastar no mês. */
 @Component({
   selector: 'app-painel-resumo',
-  imports: [ReaisPipe, CardComponent, OrcamentoMesComponent],
+  imports: [NomeCategoriaPipe, ReaisPipe, CardComponent, OrcamentoMesComponent],
   templateUrl: './painel-resumo.html',
   styleUrl: './painel-resumo.css',
 })
 export class PainelResumoComponent {
+  protected readonly t = t;
   readonly totalGeral = input.required<number>();
   readonly totalTransacoes = input.required<number>();
   readonly maiorGasto = input.required<MaiorGasto | null>();
@@ -28,8 +31,4 @@ export class PainelResumoComponent {
   readonly mesOrcamento = input.required<string>();
   readonly temDadosNoMesOrcamento = input.required<boolean>();
   readonly ultimoMesComDados = input.required<string | null>();
-
-  protected contar(quantidade: number): string {
-    return `${quantidade} ${quantidade === 1 ? 'transação' : 'transações'}`;
-  }
 }

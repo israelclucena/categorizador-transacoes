@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { Transacao } from '../models/transaction';
 import { RegraCategorizacao } from '../models/rule';
 import { CategoriaItem } from '../models/category';
@@ -110,7 +111,7 @@ export class BackupService {
     const aaaa = data.getFullYear();
     const mm = String(data.getMonth() + 1).padStart(2, '0');
     const dd = String(data.getDate()).padStart(2, '0');
-    return `backup-categorizador-transacoes-${aaaa}-${mm}-${dd}.json`;
+    return `${t().copia.arquivo}-${aaaa}-${mm}-${dd}.json`;
   }
 
   /** Dispara o download do JSON no navegador via Blob + link temporário. */
@@ -133,40 +134,32 @@ export class BackupService {
     try {
       bruto = JSON.parse(conteudo);
     } catch {
-      return { ok: false, dados: null, erro: 'Arquivo não é um JSON válido.' };
+      return recusar(() => t().copia.erroJson);
     }
     if (typeof bruto !== 'object' || bruto === null || Array.isArray(bruto)) {
-      return {
-        ok: false,
-        dados: null,
-        erro: 'Formato de arquivo não reconhecido: esperado um objeto com "versao" e os dados do backup.',
-      };
+      return recusar(() => t().copia.erroFormato);
     }
     const { versao, transacoes, regras, categorias, metas, preferencias, recorrentesDispensadas } = bruto as Record<string, unknown>;
     if (typeof versao !== 'number' || versao > VERSAO_ATUAL) {
-      return {
-        ok: false,
-        dados: null,
-        erro: `Este arquivo foi salvo por uma versão mais nova do categorizador (versão ${JSON.stringify(versao)}). Atualize o app antes de restaurar esta cópia.`,
-      };
+      return recusar(() => t().copia.erroVersaoNova(JSON.stringify(versao)));
     }
     if (versao < VERSAO_MINIMA_SUPORTADA) {
-      return { ok: false, dados: null, erro: `Versão do arquivo (${JSON.stringify(versao)}) não é suportada por esta versão do categorizador.` };
+      return recusar(() => t().copia.erroVersaoAntiga(JSON.stringify(versao)));
     }
     if (!Array.isArray(transacoes) || !transacoes.every(ehTransacaoValida)) {
-      return { ok: false, dados: null, erro: 'Arquivo corrompido: "transacoes" ausente ou em formato inválido.' };
+      return recusar(() => t().copia.erroCampo('transacoes'));
     }
     if (!Array.isArray(regras) || !regras.every(ehRegraValida)) {
-      return { ok: false, dados: null, erro: 'Arquivo corrompido: "regras" ausente ou em formato inválido.' };
+      return recusar(() => t().copia.erroCampo('regras'));
     }
     if (!Array.isArray(categorias) || !categorias.every(ehCategoriaValida)) {
-      return { ok: false, dados: null, erro: 'Arquivo corrompido: "categorias" ausente ou em formato inválido.' };
+      return recusar(() => t().copia.erroCampo('categorias'));
     }
     if (!ehMetasValidas(metas)) {
-      return { ok: false, dados: null, erro: 'Arquivo corrompido: "metas" ausente ou em formato inválido.' };
+      return recusar(() => t().copia.erroCampo('metas'));
     }
     if (!ehPreferenciasValidas(preferencias)) {
-      return { ok: false, dados: null, erro: 'Arquivo corrompido: "preferencias" ausente ou em formato inválido.' };
+      return recusar(() => t().copia.erroCampo('preferencias'));
     }
     if (recorrentesDispensadas === undefined) {
       // Cópia de uma versão anterior: pode trazer as aspas do extrato no meio do texto.
@@ -177,7 +170,7 @@ export class BackupService {
       };
     }
     if (!Array.isArray(recorrentesDispensadas) || !recorrentesDispensadas.every(ehNomeCategoriaValido)) {
-      return { ok: false, dados: null, erro: 'Arquivo corrompido: "recorrentesDispensadas" em formato inválido.' };
+      return recusar(() => t().copia.erroCampo('recorrentesDispensadas'));
     }
     return { ok: true, dados: { versao, transacoes, regras, categorias, metas, preferencias, recorrentesDispensadas }, erro: null };
   }
@@ -292,6 +285,16 @@ export class BackupService {
       },
     };
   }
+}
+
+function recusar(erro: () => string): ResultadoValidacaoBackup {
+  return {
+    ok: false,
+    dados: null,
+    get erro() {
+      return erro();
+    },
+  };
 }
 
 /** Nome que cada categoria da cópia tem hoje: a de mesmo nome ou, se foi renomeada depois da cópia (ou

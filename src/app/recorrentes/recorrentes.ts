@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { ButtonComponent } from 'ng-m3';
 import { PercentualPipe, ReaisPipe } from '../formato/formato';
 
@@ -23,6 +24,7 @@ export interface ItemRecorrenteView {
   styleUrl: './recorrentes.css',
 })
 export class RecorrentesComponent {
+  protected readonly t = t;
   readonly itens = input.required<ItemRecorrenteView[]>();
   readonly totalMensal = input.required<number>();
   readonly total12Meses = input.required<number>();

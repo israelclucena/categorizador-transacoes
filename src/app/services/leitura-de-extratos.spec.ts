@@ -1,5 +1,5 @@
 import { CsvParserService } from './csv-parser.service';
-import { MOTIVO_LINHA_DE_SALDO } from './linha-de-saldo';
+import { PT } from '../idioma/textos.pt';
 import { OfxParserService } from './ofx-parser.service';
 
 const csv = (...linhas: string[]) => new CsvParserService().ler(linhas.join('\n'));
@@ -124,7 +124,7 @@ describe('linhas de saldo do extrato', () => {
     (descricao) => {
       const linhas = ['data;lançamento;valor', `04/01/2026;${descricao};1.000,00`, '05/01/2026;Mercado;-100,00'];
       expect(valores(...linhas)).toEqual([-100]);
-      expect(ignoradas(...linhas)).toEqual([{ linha: 2, motivo: MOTIVO_LINHA_DE_SALDO }]);
+      expect(ignoradas(...linhas)).toEqual([{ linha: 2, motivo: PT.motivos.linhaDeSaldo }]);
     },
   );
 
@@ -162,7 +162,7 @@ describe('OFX com lançamento sem fechamento', () => {
   it('linha de saldo dentro do OFX fica de fora', () => {
     expect(ler(`<OFX>${lancamento('05', '900.00', 'SALDO DO DIA')}${lancamento('06', '-20.00', 'Dois')}</OFX>`)).toMatchObject({
       valores: [-20],
-      fora: [{ motivo: MOTIVO_LINHA_DE_SALDO }],
+      fora: [{ motivo: PT.motivos.linhaDeSaldo }],
     });
   });
 });

@@ -85,7 +85,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
     // Mesmo contexto = mesmo localStorage, como duas abas da mesma janela.
-    const contexto = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+    const contexto = await browser.newContext({ locale: 'pt-BR', viewport: { width: 1440, height: 900 }, acceptDownloads: true });
     await contexto.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });

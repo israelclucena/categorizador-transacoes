@@ -117,7 +117,7 @@ try {
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
     for (const { arquivo, nome } of PAGINAS) {
-      const page = await browser.newPage({ viewport: { width: 360, height: 760 } });
+      const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
       const errosConsole = [];
       page.on('pageerror', (erro) => errosConsole.push(String(erro)));
       await page.goto(`${baseUrl}/${arquivo}`);

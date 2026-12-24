@@ -6,12 +6,15 @@ import {
   HostListener,
   Signal,
   computed,
+  afterRenderEffect,
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ButtonComponent, ChipComponent, IconButtonComponent, ListComponent, ListItemComponent, SelectComponent } from 'ng-m3';
+import { Idioma, escolherIdioma, mensagem, t } from './idioma/idioma';
 import { CATEGORIAS, Categoria, ParteTransacao, Transacao } from './models/transaction';
 import { RegraCategorizacao } from './models/rule';
 import { AlternarCategoriaEvento, AlternarEtiquetaEvento, FiltroTransacoesComponent } from './filtro-transacoes/filtro-transacoes';
@@ -25,14 +28,16 @@ import { AcoesTransacoesComponent } from './acoes-transacoes/acoes-transacoes';
 import { PainelAnalisesComponent } from './painel-analises/painel-analises';
 import { PainelResumoComponent } from './painel-resumo/painel-resumo';
 import { RenomearEtiquetaEvento } from './total-por-etiqueta/total-por-etiqueta';
+import { NomeCategoriaPipe } from './nome-categoria/nome-categoria';
 import { PularParaTabelaComponent } from './pular-para-tabela/pular-para-tabela';
 import { ResumoImpressaoComponent } from './resumo-impressao/resumo-impressao';
 import { ResumoMesCategoriaComponent } from './resumo-mes-categoria/resumo-mes-categoria';
+import { SeletorIdiomaComponent } from './seletor-idioma/seletor-idioma';
 import { AjudaService } from './services/ajuda.service';
 import { arredondarCentavos } from './services/centavos';
 import { CategorizerService } from './services/categorizer.service';
 import { CategoriesService } from './services/categories.service';
-import { CampoCsv, CsvParserService, FormatoDetectado, LinhaIgnorada } from './services/csv-parser.service';
+import { CsvParserService, FormatoDetectado, LinhaIgnorada } from './services/csv-parser.service';
 import { resumirIgnoradas } from './services/linhas-ignoradas';
 import { LinhasIgnoradasComponent } from './linhas-ignoradas/linhas-ignoradas';
 import { contarSituacoes, DuplicatasService, LinhaImportavel } from './services/duplicatas.service';
@@ -54,7 +59,16 @@ import { AtualizacaoService } from './services/atualizacao.service';
 import { prepararReversao, UndoService } from './services/undo.service';
 import { iguais } from './services/juntar';
 import { trocarCategorias } from './services/nomes-categoria';
-import { DataBrPipe, ReaisPipe, formatarData, formatarPercentual, formatarReais, lerDecimal } from './formato/formato';
+import {
+  DataPipe,
+  ReaisPipe,
+  aoTrocarIdioma,
+  formatarData,
+  formatarPercentual,
+  formatarReais,
+  lerDecimal,
+  rotuloMes,
+} from './formato/formato';
 
 /** Normaliza texto para a busca por descrição: minúsculas, espaços nas pontas removidos e
  * acentos retirados (NFD separa a letra do diacrítico; o regex remove só o diacrítico) -- assim
@@ -66,15 +80,6 @@ function normalizarTextoBusca(texto: string): string {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
 }
-
-const ROTULOS_CAMPO: Record<CampoCsv, string> = {
-  data: 'Data',
-  descricao: 'Descrição',
-  valor: 'Valor',
-  debito: 'Débito',
-  credito: 'Crédito',
-  tipo: 'Tipo (débito ou crédito)',
-};
 
 export interface PreviaImportacao {
   conteudo: string;
@@ -128,7 +133,9 @@ export interface MesValorEvolucao {
   selector: 'app-root',
   imports: [
     AvisoParecidasComponent,
-    DataBrPipe, ReaisPipe,
+    DataPipe,
+    NomeCategoriaPipe,
+    ReaisPipe,
     ButtonComponent,
     ChipComponent,
     IconButtonComponent,
@@ -148,12 +155,15 @@ export interface MesValorEvolucao {
     PularParaTabelaComponent,
     ResumoImpressaoComponent,
     ResumoMesCategoriaComponent,
+    SeletorIdiomaComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class App {
+  protected readonly t = t;
+  protected readonly rotuloMes = rotuloMes;
   private readonly csvParser = inject(CsvParserService);
   private readonly ofxParser = inject(OfxParserService);
   private readonly categorizer = inject(CategorizerService);
@@ -238,6 +248,10 @@ export class App {
   });
 
   constructor() {
+    aoTrocarIdioma((reescrever) => {
+      this.filtroValorMinTexto.update(reescrever);
+      this.filtroValorMaxTexto.update(reescrever);
+    });
     this.persistence.acompanhar('transacoes', (transacoes) => {
       // Lista que chega de outra aba não é a 1ª carga desta: não rouba o foco.
       this.tinhaTransacoesAntes ||= transacoes.length > 0;
@@ -251,7 +265,17 @@ export class App {
     this.persistence.conferirCategorias();
   }
 
-  protected readonly erro = signal<string | null>(null);
+  /** O select do Material guarda o texto da opção escolhida e não percebe que ele mudou: ao trocar de
+   * idioma, escolhe de novo a mesma opção, o que só refaz o texto (não dispara `change`). */
+  private readonly refazerTextoDosSelects = afterRenderEffect(() => {
+    t();
+    untracked(() => {
+      const selects = document.querySelectorAll<HTMLElement & { value: string; select?: (valor: string) => void }>('md-outlined-select');
+      selects.forEach((campo) => campo.select?.(campo.value));
+    });
+  });
+
+  protected readonly erro = mensagem(null);
   protected readonly confirmandoApagarTudo = signal(false);
   /** Id da regra com a confirmação inline de remoção aberta na lista "Regras aprendidas" (null = nenhuma). */
   protected readonly confirmandoRemoverRegraId = signal<string | null>(null);
@@ -261,7 +285,7 @@ export class App {
    * (versão 1) -- nesse caso a confirmação não mexe nas metas já salvas no navegador. */
   private previaCarregarMetas: Record<string, number> | null = null;
   /** Mensagem de erro da carga de arquivo de regras (arquivo inválido, versão desconhecida etc). */
-  protected readonly erroRegras = signal<string | null>(null);
+  protected readonly erroRegras = mensagem(null);
   /** "Apagar tudo" só faz sentido (e só aparece) quando há algo que ele de fato muda: transações, regras
    * aprendidas, ou categorias já diferentes do padrão semeado (criada, renomeada ou arquivada). */
   protected readonly existeAlgoParaApagar = computed(
@@ -273,7 +297,7 @@ export class App {
       Object.keys(this.metasService.metas()).length > 0,
   );
   /** Mensagem lida pelo leitor de tela (região aria-live) ao corrigir uma categoria. */
-  protected readonly anuncio = signal('');
+  protected readonly anuncio = mensagem('');
   /** Oferta discreta, após uma correção manual, de generalizar a regra recém-aprendida para um
    * trecho da descrição sem número de documento/data (ex. "iFood Pedido 4521" -> "iFood Pedido"),
    * o que permite a regra casar com as próximas transações parecidas. Null = nenhuma oferta pendente. */
@@ -558,12 +582,12 @@ export class App {
   protected readonly descricaoBarrasMesResumo = computed(() => {
     const itens = this.categoriasMesResumo();
     if (itens.length === 0) {
-      return 'Gráfico de barras por categoria: nenhuma transação neste mês.';
+      return t().impressao.graficoVazio;
     }
-    const partes = itens.map(
-      (item) => `${item.categoria}: ${formatarReais(item.valor)} (${formatarPercentual(item.percentual)} por cento do mês)`,
+    const partes = itens.map((item) =>
+      t().impressao.graficoItem(this.rotuloCategoria(item.categoria), formatarReais(item.valor), formatarPercentual(item.percentual)),
     );
-    return `Gráfico de barras por categoria, do maior para o menor. ${partes.join('. ')}.`;
+    return t().impressao.grafico(partes.join('. '));
   });
 
   /** Mês (aaaa-mm) imediatamente anterior ao mês do resumo, por calendário (não pelo `mesesDisponiveis`) —
@@ -664,14 +688,13 @@ export class App {
   /** Texto alternativo das barras do resumo por categoria do recorte, para leitores de tela (role="img" + aria-label). */
   protected readonly descricaoResumoCategoriasRecorte = computed(() => {
     const itens = this.resumoCategoriasRecorte();
-    const rotuloRecorte = this.filtroMes() !== 'todos' ? this.rotuloMes(this.filtroMes()) : 'todos os meses';
     if (itens.length === 0) {
-      return `Gráfico de barras por categoria (${rotuloRecorte}): nenhuma transação neste recorte.`;
+      return t().porCategoria.graficoVazio(this.rotuloRecorte());
     }
-    const partes = itens.map(
-      (item) => `${item.categoria}: ${formatarReais(item.valor)} (${formatarPercentual(item.percentual)} por cento do recorte)`,
+    const partes = itens.map((item) =>
+      t().porCategoria.graficoItem(this.rotuloCategoria(item.categoria), formatarReais(item.valor), formatarPercentual(item.percentual)),
     );
-    return `Gráfico de barras por categoria (${rotuloRecorte}), do maior para o menor. ${partes.join('. ')}.`;
+    return t().porCategoria.grafico(this.rotuloRecorte(), partes.join('. '));
   });
 
   /** Total e quantidade por mês e categoria do recorte filtrado (busca + categoria + mês) --
@@ -779,7 +802,7 @@ export class App {
     );
     return brutos.map((item) => ({
       mes: item.mes,
-      rotuloMes: this.rotuloMes(item.mes),
+      rotuloMes: rotuloMes(item.mes),
       valor: item.valor,
       altura: item.valor === null || maiorAbsoluto === 0 ? 0 : (Math.abs(item.valor) / maiorAbsoluto) * 100,
     }));
@@ -806,15 +829,16 @@ export class App {
 
   /** Texto alternativo do gráfico da evolução dos últimos meses, para leitores de tela (role="img" + aria-label). */
   protected readonly descricaoEvolucaoMeses = computed(() => {
-    const rotuloSerie = this.categoriaEvolucaoSelecionada() ?? 'total (todas as categorias)';
+    const categoria = this.categoriaEvolucaoSelecionada();
+    const rotuloSerie = categoria === null ? t().evolucao.serieTotal : this.rotuloCategoria(categoria);
     const itens = this.itensEvolucaoMeses();
     if (itens.length === 0) {
-      return `Evolução dos últimos meses (${rotuloSerie}): nenhuma transação importada.`;
+      return t().evolucao.graficoVazio(rotuloSerie);
     }
     const partes = itens.map((item) =>
-      item.valor === null ? `${item.rotuloMes}: sem dados` : `${item.rotuloMes}: ${formatarReais(item.valor)}`,
+      `${item.rotuloMes}: ${item.valor === null ? t().evolucao.semDados : formatarReais(item.valor)}`,
     );
-    return `Evolução dos últimos meses (${rotuloSerie}), do mais antigo pro mais recente. ${partes.join('. ')}.`;
+    return t().evolucao.grafico(rotuloSerie, partes.join('. '));
   });
 
   /** Troca a categoria da seção "Últimos meses" -- 'total' (valor do item "Total" no seletor) volta pra série do total geral. */
@@ -832,7 +856,7 @@ export class App {
       chave: item.chave,
       nome: item.nome,
       valorMedio: item.valorMedio,
-      ultimoMesRotulo: this.rotuloMes(item.ultimoMes),
+      ultimoMesRotulo: rotuloMes(item.ultimoMes),
       mesesSeguidos: item.mesesSeguidos,
       subiuMaisDe10: item.subiuMaisDe10,
       percentualVariacao: item.percentualVariacao,
@@ -851,7 +875,7 @@ export class App {
    * guardada (não insiste de novo nem numa recarga da página). */
   marcarComoNaoRecorrente(item: ItemRecorrenteView): void {
     this.recorrenciaService.dispensar(item.chave);
-    this.anuncio.set(`"${item.nome}" marcada como não recorrente.`);
+    this.anuncio.set(() => t().recorrentes.dispensada(item.nome));
   }
 
   async onArquivoSelecionado(event: Event): Promise<void> {
@@ -870,9 +894,7 @@ export class App {
         this.prepararImportacao(conteudo);
       }
     } catch {
-      this.erro.set(
-        'Não foi possível ler o arquivo selecionado. Verifique se é um arquivo de texto (.csv) e tente novamente.',
-      );
+      this.erro.set(() => t().importacao.arquivoIlegivel);
     } finally {
       input.value = '';
       this.carregando.set(false);
@@ -891,9 +913,7 @@ export class App {
       const conteudo = await resposta.text();
       this.importarCsv(conteudo);
     } catch {
-      this.erro.set(
-        'Não foi possível carregar o CSV de exemplo automaticamente. Use o link "Baixar CSV de exemplo" acima e importe o arquivo baixado.',
-      );
+      this.erro.set(() => t().importacao.exemploNaoCarregou);
     } finally {
       this.carregando.set(false);
     }
@@ -903,17 +923,16 @@ export class App {
   prepararImportacao(conteudo: string): void {
     const formato = this.csvParser.detectarFormato(conteudo);
     if (!formato) {
-      const faltando = this.csvParser.diagnosticarColunasFaltando(conteudo);
-      this.erro.set(
-        `Não foi possível reconhecer as colunas do CSV. Faltou encontrar: ${faltando.join(', ')}. ` +
-          'O cabeçalho precisa ter data, descrição e valor (ou débito e crédito separados).',
-      );
+      this.erro.set(() => {
+        const faltando = this.csvParser.diagnosticarColunasFaltando(conteudo);
+        return `${t().importacao.colunasNaoReconhecidas(faltando)} ${t().importacao.cabecalhoPrecisa}`;
+      });
       this.previaImportacao.set(null);
       return;
     }
     const { linhas: amostra, ignoradas } = this.csvParser.ler(conteudo);
     if (amostra.length === 0) {
-      this.erro.set(`CSV sem linhas de dados válidas para importar. ${resumirIgnoradas(ignoradas)}`.trim());
+      this.erro.set(() => `${t().importacao.csvSemLinhas} ${resumirIgnoradas(ignoradas)}`.trim());
       this.previaImportacao.set(null);
       return;
     }
@@ -930,7 +949,7 @@ export class App {
       ...contarSituacoes(situacoes),
       ignoradas,
     });
-    this.anuncio.set(resumirIgnoradas(ignoradas));
+    this.anuncio.set(() => resumirIgnoradas(ignoradas));
   }
 
   /** Mesmo papel de `prepararImportacao`, mas para um arquivo OFX (1.x SGML ou 2.x XML) em vez de
@@ -938,10 +957,7 @@ export class App {
   prepararImportacaoOfx(conteudo: string): void {
     const { linhas, ignoradas } = this.ofxParser.ler(conteudo);
     if (linhas.length === 0) {
-      this.erro.set(
-        ('Não foi possível encontrar transações no arquivo OFX. Verifique se é um extrato OFX válido ' +
-          `(versão 1.x ou 2.x) e se não está truncado. ${resumirIgnoradas(ignoradas)}`).trim(),
-      );
+      this.erro.set(() => `${t().importacao.ofxSemTransacoes} ${resumirIgnoradas(ignoradas)}`.trim());
       this.previaImportacao.set(null);
       return;
     }
@@ -958,7 +974,7 @@ export class App {
       ...contarSituacoes(situacoes),
       ignoradas,
     });
-    this.anuncio.set(resumirIgnoradas(ignoradas));
+    this.anuncio.set(() => resumirIgnoradas(ignoradas));
   }
 
   /** Confirma a prévia de conferência e efetivamente importa as transações, respeitando a
@@ -978,7 +994,7 @@ export class App {
   }
 
   cancelarImportacao(): void {
-    this.anuncio.set('');
+    this.anuncio.set(null);
     this.previaImportacao.set(null);
     this.erro.set(null);
   }
@@ -995,10 +1011,6 @@ export class App {
     );
   }
 
-  rotuloCampo(campo: CampoCsv): string {
-    return ROTULOS_CAMPO[campo];
-  }
-
   /** Importa as transações do CSV, somando-as às já existentes (um extrato de novembro seguido
    * de um extrato 15/11-15/12 não apaga o primeiro). `pularRepetidas` (padrão true) descarta as
    * linhas que já estão na lista (mesma data, valor e descrição normalizada) antes de somar --
@@ -1006,9 +1018,7 @@ export class App {
   importarCsv(conteudo: string, pularRepetidas = true, pularParecidas = false): void {
     const linhas = this.csvParser.parse(conteudo);
     if (linhas.length === 0) {
-      this.erro.set(
-        'CSV vazio ou sem linhas válidas. Verifique se a primeira linha é o cabeçalho e as demais seguem o formato data,descricao,valor — por exemplo: 2026-01-05,Mercado,-45.90.',
-      );
+      this.erro.set(() => t().importacao.csvVazio);
       return;
     }
     this.erro.set(null);
@@ -1034,7 +1044,7 @@ export class App {
   importarOfx(conteudo: string, pularRepetidas = true, pularParecidas = false): void {
     const linhas = this.ofxParser.parse(conteudo);
     if (linhas.length === 0) {
-      this.erro.set('Arquivo OFX sem transações válidas para importar.');
+      this.erro.set(() => t().importacao.ofxVazio);
       return;
     }
     this.erro.set(null);
@@ -1071,7 +1081,7 @@ export class App {
     const linhasAImportar = linhas.filter((_, indice) => !repetidas[indice]);
     const puladas = linhas.length - linhasAImportar.length;
     if (puladas > 0) {
-      this.anuncio.set(`${puladas} transação(ões) do lote não entraram de novo: já tinham sido importadas enquanto ele esperava a confirmação.`);
+      this.anuncio.set(() => t().importacao.lotePuladas(puladas));
     }
     if (linhasAImportar.length === 0) {
       return;
@@ -1160,28 +1170,25 @@ export class App {
 
   /** Nome da linha da tabela para o leitor de tela. */
   protected descricaoLinha(transacao: Transacao): string {
-    return `${formatarData(transacao.data)} — ${transacao.descricao}, ${formatarReais(transacao.valor)}, categoria ${transacao.categoria}`;
+    return t().lista.linha(
+      formatarData(transacao.data),
+      transacao.descricao,
+      formatarReais(transacao.valor),
+      this.rotuloCategoria(transacao.categoria),
+    );
   }
 
-  /** "2026-01" -> "01/2026", para o rótulo do filtro de mês. */
-  rotuloMes(mes: string): string {
-    const [ano, mesNumero] = mes.split('-');
-    return `${mesNumero}/${ano}`;
+  /** Mês do filtro por escrito, ou "todos os meses". */
+  protected rotuloRecorte(): string {
+    return this.filtroMes() === 'todos' ? t().comum.todosOsMeses : rotuloMes(this.filtroMes());
+  }
+
+  private rotuloCategoria(nome: Categoria): string {
+    return this.categoriesService.rotulo(nome);
   }
 
   atualizarMeta(categoria: Categoria, valorTexto: string): void {
     this.metasService.definirPeloTexto(categoria, valorTexto);
-  }
-
-  /** Texto do sinal da comparação com o mês anterior, lido pelo leitor de tela e mostrado na tela
-   * (requisito: sinal indicado por texto, não só cor/seta). */
-  rotuloSinalComparativo(sinal: SinalComparativo): string {
-    return sinal === 'subiu' ? 'subiu' : sinal === 'caiu' ? 'caiu' : 'estável';
-  }
-
-  /** Seta decorativa (aria-hidden no template) que acompanha o texto do sinal. */
-  setaSinalComparativo(sinal: SinalComparativo): string {
-    return sinal === 'subiu' ? '▲' : sinal === 'caiu' ? '▼' : '●';
   }
 
   // `change` do md-outlined-select dispara 2x no navegador real pra 1 escolha; o guard no
@@ -1205,41 +1212,45 @@ export class App {
     const reverterRegras = this.rulesService.prepararReversao(regrasAntes, this.categoriesService.prepararTradutor());
     this.undoService.empilhar({
       tipo: 'correcao',
-      descricao: `Correção de categoria de "${transacao.descricao}"`,
+      get descricao() {
+        return t().desfazer.correcao(transacao.descricao);
+      },
       restaurar: () => {
         this.reverterTransacoes(reverter);
         reverterRegras();
       },
     });
-    const extra = this.prepararOfertaRegra(regraAprendida, transacao.descricao, categoria);
-    this.anuncio.set(`Categoria de "${transacao.descricao}" corrigida para ${categoria}.${extra}`);
+    this.prepararOfertaRegra(regraAprendida, transacao.descricao, categoria);
+    const oferta = this.ofertaRegra();
+    this.anuncio.set(() => {
+      const corrigida = t().correcao.corrigida(transacao.descricao, this.rotuloCategoria(categoria));
+      return oferta ? `${corrigida} ${t().ofertaRegra.anuncio(oferta.trecho, oferta.quantidade)}` : corrigida;
+    });
   }
 
   /** Decide se vale oferecer generalizar a regra recém-aprendida (padrão = descrição inteira) para
-   * um trecho sem número de documento/data, e monta o texto a anexar no anúncio de leitor de tela.
+   * um trecho sem número de documento/data.
    * Não oferece se não há o que generalizar (trecho igual à descrição) nem se o usuário já recusou
    * este mesmo trecho nesta sessão, nem se não sobra nenhuma transação pra reclassificar com ele. */
   private prepararOfertaRegra(
     regraAprendida: RegraCategorizacao | null,
     descricao: string,
     categoria: Categoria,
-  ): string {
+  ): void {
     this.ofertaRegra.set(null);
     if (!regraAprendida) {
-      return '';
+      return;
     }
     const trecho = this.sugestaoRegra.sugerirTrecho(descricao);
     const trechoNormalizado = trecho.trim().toLowerCase();
     if (trechoNormalizado === descricao.trim().toLowerCase() || this.trechosRecusados.has(trechoNormalizado)) {
-      return '';
+      return;
     }
     const quantidade = this.sugestaoRegra.contarTransacoesParaReclassificar(this.transacoes(), trecho, categoria);
     if (quantidade === 0) {
-      return '';
+      return;
     }
     this.ofertaRegra.set({ regraId: regraAprendida.id, trecho, categoria, quantidade });
-    const plural = quantidade === 1 ? 'transação' : 'transações';
-    return ` Aplicar a todas com "${trecho}"? (${quantidade} ${plural}). Use o botão "Criar regra" ou "Agora não".`;
   }
 
   /** Abre o painel "Dividir" da linha (ação da tabela). */
@@ -1266,7 +1277,7 @@ export class App {
       emCentavosExatos.map((parte) => ({ categoria: parte.categoria, valor: parte.valor })),
     );
     if (!resultado.ok) {
-      this.erro.set(resultado.erro);
+      this.erro.set(() => resultado.erro ?? '');
       return;
     }
     this.erro.set(null);
@@ -1277,12 +1288,14 @@ export class App {
     const reverter = this.prepararReversao(transacoesAntes);
     this.undoService.empilhar({
       tipo: 'divisao',
-      descricao: `Divisão de "${transacao.descricao}"`,
+      get descricao() {
+        return t().desfazer.divisao(transacao.descricao);
+      },
       restaurar: () => {
         this.reverterTransacoes(reverter);
       },
     });
-    this.anuncio.set(`"${transacao.descricao}" dividida em ${partes.length} partes.`);
+    this.anuncio.set(() => t().correcao.dividida(transacao.descricao, partes.length));
   }
 
   /** "Desfazer divisão" da própria linha -- botão dedicado na tabela, além do Ctrl+Z geral (que
@@ -1299,12 +1312,14 @@ export class App {
     const reverter = this.prepararReversao(transacoesAntes);
     this.undoService.empilhar({
       tipo: 'divisao',
-      descricao: `Divisão de "${transacao.descricao}"`,
+      get descricao() {
+        return t().desfazer.divisao(transacao.descricao);
+      },
       restaurar: () => {
         this.reverterTransacoes(reverter);
       },
     });
-    this.anuncio.set(`Divisão de "${transacao.descricao}" desfeita.`);
+    this.anuncio.set(() => t().correcao.divisaoDesfeita(transacao.descricao));
   }
 
   /** Aceita a oferta: generaliza a regra recém-aprendida para o trecho (sem número de documento ou
@@ -1327,13 +1342,14 @@ export class App {
     this.transacoes.set(lista);
     this.persistence.salvarTransacoes(lista);
     this.ofertaRegra.set(null);
-    const plural = oferta.quantidade === 1 ? 'transação reclassificada' : 'transações reclassificadas';
-    this.anuncio.set(`Regra "${oferta.trecho}" criada. ${oferta.quantidade} ${plural}.`);
+    this.anuncio.set(() => t().regras.criada(oferta.trecho, oferta.quantidade));
     const reverter = this.prepararReversao(transacoesAntes);
     const reverterRegras = this.rulesService.prepararReversao(regrasAntes, this.categoriesService.prepararTradutor());
     this.undoService.empilhar({
       tipo: 'regra',
-      descricao: `Criar regra "${oferta.trecho}"`,
+      get descricao() {
+        return t().desfazer.criarRegra(oferta.trecho);
+      },
       restaurar: () => {
         reverterRegras();
         this.reverterTransacoes(reverter);
@@ -1378,11 +1394,13 @@ export class App {
       lista.map((item) => (item.id === id ? { ...item, etiquetas: [...atuais, etiqueta] } : item)),
     );
     this.persistence.salvarTransacoes(this.transacoes());
-    this.anuncio.set(`Etiqueta "${etiqueta}" adicionada a "${transacao.descricao}".`);
+    this.anuncio.set(() => t().correcao.etiquetaAdicionada(etiqueta, transacao.descricao));
     const reverter = this.prepararReversao(transacoesAntes);
     this.undoService.empilhar({
       tipo: 'etiqueta',
-      descricao: `Adicionar etiqueta "${etiqueta}"`,
+      get descricao() {
+        return t().desfazer.adicionarEtiqueta(etiqueta);
+      },
       restaurar: () => {
         this.reverterTransacoes(reverter);
       },
@@ -1400,11 +1418,13 @@ export class App {
       lista.map((item) => (item.id === id ? { ...item, etiquetas: (item.etiquetas ?? []).filter((e) => e !== etiqueta) } : item)),
     );
     this.persistence.salvarTransacoes(this.transacoes());
-    this.anuncio.set(`Etiqueta "${etiqueta}" removida de "${transacao.descricao}".`);
+    this.anuncio.set(() => t().correcao.etiquetaRemovida(etiqueta, transacao.descricao));
     const reverter = this.prepararReversao(transacoesAntes);
     this.undoService.empilhar({
       tipo: 'etiqueta',
-      descricao: `Remover etiqueta "${etiqueta}"`,
+      get descricao() {
+        return t().desfazer.removerEtiqueta(etiqueta);
+      },
       restaurar: () => {
         this.reverterTransacoes(reverter);
       },
@@ -1441,11 +1461,13 @@ export class App {
       novo.add(nova);
       return novo;
     });
-    this.anuncio.set(`Etiqueta "${evento.antiga}" renomeada para "${nova}" em todas as transações.`);
+    this.anuncio.set(() => t().correcao.etiquetaRenomeada(evento.antiga, nova));
     const reverter = this.prepararReversao(transacoesAntes);
     this.undoService.empilhar({
       tipo: 'etiqueta',
-      descricao: `Renomear etiqueta "${evento.antiga}"`,
+      get descricao() {
+        return t().desfazer.renomearEtiqueta(evento.antiga);
+      },
       restaurar: () => {
         this.reverterTransacoes(reverter);
       },
@@ -1469,11 +1491,13 @@ export class App {
       novo.delete(etiqueta);
       return novo;
     });
-    this.anuncio.set(`Etiqueta "${etiqueta}" removida de todas as transações.`);
+    this.anuncio.set(() => t().correcao.etiquetaRemovidaDeTodas(etiqueta));
     const reverter = this.prepararReversao(transacoesAntes);
     this.undoService.empilhar({
       tipo: 'etiqueta',
-      descricao: `Remover etiqueta "${etiqueta}" de todas as transações`,
+      get descricao() {
+        return t().desfazer.removerEtiquetaDeTodas(etiqueta);
+      },
       restaurar: () => {
         this.reverterTransacoes(reverter);
       },
@@ -1493,11 +1517,13 @@ export class App {
     const transacoesAntes = this.transacoes();
     this.transacoes.update((lista) => lista.map((item) => (item.id === id ? { ...item, nota: nota || undefined } : item)));
     this.persistence.salvarTransacoes(this.transacoes());
-    this.anuncio.set(nota ? `Nota de "${transacao.descricao}" atualizada.` : `Nota de "${transacao.descricao}" removida.`);
+    this.anuncio.set(() => (nota ? t().correcao.notaAtualizada(transacao.descricao) : t().correcao.notaRemovida(transacao.descricao)));
     const reverter = this.prepararReversao(transacoesAntes);
     this.undoService.empilhar({
       tipo: 'nota',
-      descricao: `Editar nota de "${transacao.descricao}"`,
+      get descricao() {
+        return t().desfazer.editarNota(transacao.descricao);
+      },
       restaurar: () => {
         this.reverterTransacoes(reverter);
       },
@@ -1536,16 +1562,22 @@ export class App {
     if (!acao) {
       return;
     }
-    this.anuncio.set(
-      iguais(antes, dados())
-        ? `${acao.descricao}: nada a desfazer, o que essa ação fez já tinha mudado depois.`
-        : `${acao.descricao} desfeito.`,
-    );
+    const nadaMudou = iguais(antes, dados());
+    this.anuncio.set(() => (nadaMudou ? t().desfazer.nadaMudou(acao.descricao) : t().desfazer.feito(acao.descricao)));
   }
 
   /** Alterna entre tema claro e escuro; a escolha fica fixa e persiste (deixa de seguir o sistema). */
   alternarTema(): void {
     this.temaService.alternar();
+  }
+
+  /** Troca o idioma da tela. Nada do que está guardado muda: só o que se lê e como se escreve um valor. */
+  async trocarIdioma(novo: Idioma): Promise<void> {
+    if (await escolherIdioma(novo)) {
+      this.anuncio.set(() => t().idioma.mudou);
+    } else {
+      this.erro.set(() => t().idioma.naoCarregou);
+    }
   }
 
   /** Recarrega a página pra servir a versão nova que o service worker já baixou em segundo plano. */
@@ -1691,15 +1723,21 @@ export class App {
     this.undoService.limpar();
     this.erro.set(null);
     const resumo = plano.resumo;
-    const trechoParecidas =
-      resumo.transacoesParecidas > 0
-        ? ` ${resumo.transacoesParecidas} parecida(s) com as da lista ${plano.pularParecidas ? 'foram puladas' : 'entraram também'}.`
-        : '';
-    this.anuncio.set(
-      plano.modo === 'juntar'
-        ? `Cópia restaurada: ${resumo.transacoesNovas} transação(ões), ${resumo.regrasNovas} regra(s), ${resumo.categoriasNovas} categoria(s) e ${resumo.metasNovas} meta(s) nova(s) adicionada(s), sem duplicar o que já existia.${trechoParecidas}`
-        : `Cópia restaurada substituindo tudo: ${resumo.totalTransacoesArquivo} transação(ões), ${resumo.totalRegrasArquivo} regra(s), ${resumo.totalCategoriasArquivo} categoria(s) e ${resumo.totalMetasArquivo} meta(s).`,
-    );
+    this.anuncio.set(() => {
+      const textos = t().copia;
+      if (plano.modo === 'substituir') {
+        return textos.substituiu(
+          resumo.totalTransacoesArquivo,
+          resumo.totalRegrasArquivo,
+          resumo.totalCategoriasArquivo,
+          resumo.totalMetasArquivo,
+        );
+      }
+      const juntou = textos.juntou(resumo.transacoesNovas, resumo.regrasNovas, resumo.categoriasNovas, resumo.metasNovas);
+      return resumo.transacoesParecidas > 0
+        ? `${juntou} ${textos.juntouParecidas(resumo.transacoesParecidas, plano.pularParecidas)}`
+        : juntou;
+    });
   }
 
   /** Nomes a oferecer no seletor de categoria de uma linha: ativas + a categoria atual, mesmo arquivada. */
@@ -1710,32 +1748,44 @@ export class App {
   criarCategoria(nome: string): void {
     const nova = this.categoriesService.criar(nome);
     if (!nova) {
-      this.erro.set('Nome de categoria inválido ou já existente.');
+      this.erro.set(() => t().categorias.nomeInvalido);
       return;
     }
     this.erro.set(null);
-    this.anuncio.set(`Categoria "${nova.nome}" criada.`);
+    this.anuncio.set(() => t().categorias.criada(nova.nome));
   }
 
   /** Renomeia uma categoria e propaga o nome novo pras transações e regras que já usavam o nome antigo (histórico acompanha o renomear). */
   renomearCategoria(id: string, novoNome: string): void {
     const idsNaEpoca = new Set(this.categoriesService.categorias().map((categoria) => categoria.id));
+    const antes = this.categoriesService.categorias().find((categoria) => categoria.id === id);
     const nomeAnterior = this.categoriesService.renomear(id, novoNome);
-    if (!nomeAnterior) {
+    if (!antes || !nomeAnterior) {
       return;
     }
+    const rotuloAnterior = () => this.categoriesService.rotuloDe(antes);
     this.propagarRenomeacao(nomeAnterior, novoNome.trim());
     this.erro.set(null);
-    this.anuncio.set(`Categoria "${nomeAnterior}" renomeada para "${novoNome.trim()}".`);
+    this.anuncio.set(() => t().categorias.renomeada(rotuloAnterior(), novoNome.trim()));
     this.undoService.empilhar({
       tipo: 'categoria',
-      descricao: `Renomear categoria "${nomeAnterior}"`,
+      get descricao() {
+        return t().desfazer.renomearCategoria(rotuloAnterior());
+      },
       restaurar: () => {
         if (this.categoriesService.desfazerRenomeacao(id, novoNome.trim(), nomeAnterior, idsNaEpoca)) {
           this.propagarRenomeacao(novoNome.trim(), nomeAnterior);
         }
       },
     });
+  }
+
+  /** Renomeia pelo campo da lista e deixa nele o nome que a categoria ficou tendo, mesmo que o digitado
+   * não tenha sido aceito. */
+  protected aoMudarNomeCategoria(id: string, campo: HTMLInputElement): void {
+    this.renomearCategoria(id, campo.value);
+    const nome = this.categorias().find((categoria) => categoria.id === id)?.nome;
+    campo.value = nome === undefined ? campo.value : this.rotuloCategoria(nome);
   }
 
   /** Tudo que guarda a categoria pelo nome (transação, parte, regra, meta e filtro) passa a usar o
@@ -1766,14 +1816,17 @@ export class App {
     const categoria = this.categoriesService.categorias().find((item) => item.id === id);
     const ok = this.categoriesService.arquivar(id);
     if (!ok) {
-      this.erro.set('Não é possível arquivar: precisa sobrar ao menos uma categoria ativa.');
+      this.erro.set(() => t().categorias.ultimaAtiva);
       return;
     }
     this.erro.set(null);
-    this.anuncio.set(`Categoria "${categoria?.nome ?? id}" arquivada.`);
+    const rotulo = () => this.rotuloCategoria(categoria?.nome ?? id);
+    this.anuncio.set(() => t().categorias.foiArquivada(rotulo()));
     this.undoService.empilhar({
       tipo: 'categoria',
-      descricao: `Arquivar categoria "${categoria?.nome ?? id}"`,
+      get descricao() {
+        return t().desfazer.arquivarCategoria(rotulo());
+      },
       restaurar: () => this.categoriesService.desarquivar(id),
     });
   }
@@ -1802,12 +1855,14 @@ export class App {
     }
     this.rulesService.remover(id);
     this.reclassificarTransacoesAfetadas(regraAlvo.padrao, regraAlvo.categoria);
-    this.anuncio.set(`Regra "${regraAlvo.padrao}" removida.`);
+    this.anuncio.set(() => t().regras.removida(regraAlvo.padrao));
     const reverter = this.prepararReversao(transacoesAntes);
     const reverterRegras = this.rulesService.prepararReversao(regrasAntes, this.categoriesService.prepararTradutor());
     this.undoService.empilhar({
       tipo: 'regra',
-      descricao: `Remoção da regra "${regraAlvo.padrao}"`,
+      get descricao() {
+        return t().desfazer.removerRegra(regraAlvo.padrao);
+      },
       restaurar: () => {
         reverterRegras();
         this.reverterTransacoes(reverter);
@@ -1874,13 +1929,15 @@ export class App {
     const reverterRegras = this.rulesService.prepararReversao(regrasAntes, this.categoriesService.prepararTradutor());
     this.undoService.empilhar({
       tipo: 'regra',
-      descricao: `Edição da regra "${regraAnterior?.padrao ?? id}"`,
+      get descricao() {
+        return t().desfazer.editarRegra(regraAnterior?.padrao ?? id);
+      },
       restaurar: () => {
         reverterRegras();
         this.reverterTransacoes(reverter);
       },
     });
-    this.anuncio.set(`Regra "${regraAnterior?.padrao ?? id}" atualizada.`);
+    this.anuncio.set(() => t().regras.atualizada(regraAnterior?.padrao ?? id));
   }
 
   moverRegraParaCima(id: string): void {
@@ -1914,13 +1971,13 @@ export class App {
       const conteudo = await arquivo.text();
       const resultado = this.rulesFileService.validar(conteudo);
       if (!resultado.ok) {
-        this.erroRegras.set(resultado.erro ?? 'Arquivo de regras inválido.');
+        this.erroRegras.set(() => resultado.erro ?? t().regras.erroFormato);
         return;
       }
       this.previaCarregarRegras.set(resultado.regras);
       this.previaCarregarMetas = resultado.metas;
     } catch {
-      this.erroRegras.set('Não foi possível ler o arquivo selecionado.');
+      this.erroRegras.set(() => t().comum.naoFoiPossivelLer);
     } finally {
       input.value = '';
     }
@@ -1945,10 +2002,12 @@ export class App {
     const reverterMetas = this.metasService.prepararReversao(metasAntes, this.categoriesService.prepararTradutor());
     this.previaCarregarRegras.set(null);
     this.previaCarregarMetas = null;
-    this.anuncio.set(`${novasRegras.length} regra(s) carregada(s) do arquivo, substituindo ${regrasAntes.length} regra(s) anterior(es).`);
+    this.anuncio.set(() => t().regras.carregadas(novasRegras.length, regrasAntes.length));
     this.undoService.empilhar({
       tipo: 'regra',
-      descricao: 'Carregar regras de arquivo',
+      get descricao() {
+        return t().desfazer.carregarRegras;
+      },
       restaurar: () => {
         reverterRegras();
         reverterMetas();
@@ -1974,10 +2033,9 @@ export class App {
     this.exportouCsvIncompleto.set(
       recorte.some(({ partes, categoriaCorrigida, etiquetas, nota }) => !!partes || categoriaCorrigida || !!etiquetas?.length || !!nota),
     );
-    this.anuncio.set(
-      this.existemFiltrosAtivos()
-        ? `Exportando ${recorte.length} de ${this.transacoes().length} transações (só o recorte filtrado).`
-        : `Exportando todas as ${recorte.length} transações.`,
+    const [filtrado, total] = [this.existemFiltrosAtivos(), this.transacoes().length];
+    this.anuncio.set(() =>
+      filtrado ? t().lista.exportandoFiltradas(recorte.length, total) : t().lista.exportandoTodas(recorte.length),
     );
   }
 

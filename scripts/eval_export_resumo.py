@@ -195,7 +195,7 @@ def main() -> int:
     check_ui_testids()
     check_screenshots()
     check_readme(ROOT / "README.md", "README.md", "exportar csv", "## Próximos passos", "exportar o extrato categorizado")
-    check_readme(ROOT / "README.en.md", "README.en.md", "exportar csv", "## Next steps", "export the categorized statement")
+    check_readme(ROOT / "README.en.md", "README.en.md", "export csv", "## Next steps", "export the categorized statement")
     check_no_real_data()
 
     total = len(results)

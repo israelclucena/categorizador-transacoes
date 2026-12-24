@@ -3,26 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Transaction Categorizer — categorize your bank statement automatically</title>
-<meta name="description" content="Imports a CSV bank statement, auto-suggests a category per transaction and learns from your corrections — 100% in the browser, no backend.">
+<title>Transaction Categorizer — sort your bank statement automatically</title>
+<meta name="description" content="Import a bank statement, get a category for every transaction, and let the app learn from your corrections. Runs entirely in your browser.">
 <link rel="stylesheet" href="apresentacao.css">
 </head>
 <body class="site">
 <header class="cabecalho">
   <span class="cabecalho__marca">Transaction Categorizer</span>
   <nav class="cabecalho__idiomas" aria-label="Language">
-    <a href="index.html" class="idioma">PT</a>
-    <a href="index.en.html" class="idioma idioma--ativo">EN</a>
+    <a href="index.html#pt" class="idioma" lang="pt-BR" hreflang="pt-BR" data-idioma="pt">Português</a>
+    <a href="index.en.html" class="idioma idioma--ativo" hreflang="en" data-idioma="en" aria-current="page">English</a>
   </nav>
 </header>
 
 <main>
   <section class="hero">
-    <h1>Categorize your bank statement in minutes, nothing ever leaves your browser</h1>
-    <p class="hero__tagline">Imports a CSV bank statement, automatically suggests a category for
-      each transaction and learns from your manual corrections — everything stays saved only in
-      your browser, no backend and no account.</p>
-    <a class="botao-cta" href="../index.html">Open local demo</a>
+    <h1>Sort your bank statement in minutes, without your data ever leaving the browser</h1>
+    <p class="hero__tagline">Import a CSV or OFX statement and every transaction gets a suggested
+      category. Fix the ones that are off and the app remembers for next time. Everything is saved
+      in your browser only: no server, no account.</p>
+    <a class="botao-cta" href="../index.html" data-idioma="en">Try the demo</a>
   </section>
 
   <section class="passos" aria-label="How it works">
@@ -31,20 +31,19 @@
       <li class="passo">
         <span class="passo__numero">1</span>
         <h3 class="passo__titulo">Import</h3>
-        <p class="passo__texto">Upload a CSV with date, description and amount — or use the sample
-          CSV to try it without uploading anything of yours.</p>
+        <p class="passo__texto">Choose a file with dates, descriptions and amounts, or load the
+          sample data and try it without using anything of yours.</p>
       </li>
       <li class="passo">
         <span class="passo__numero">2</span>
         <h3 class="passo__titulo">Correct</h3>
-        <p class="passo__texto">Every transaction already comes with a suggested category;
-          correcting one becomes a learned rule, taking priority the next time the same
-          description shows up.</p>
+        <p class="passo__texto">Each transaction comes with a suggested category. Change one and it
+          becomes a rule, so the same description is right the next time it shows up.</p>
       </li>
       <li class="passo">
         <span class="passo__numero">3</span>
         <h3 class="passo__titulo">Export</h3>
-        <p class="passo__texto">Download the categorized statement as CSV, ready to open in any
+        <p class="passo__texto">Download the categorized statement as a CSV that opens in any
           spreadsheet.</p>
       </li>
     </ol>
@@ -53,63 +52,71 @@
   <section class="demo" aria-label="Demo screenshot">
     <h2>See it in action</h2>
     <figure class="demo__captura">
-      <img src="screenshot-demo.png" width="1440" height="900" loading="lazy"
-        alt="Transaction Categorizer desktop screen, showing a transaction with the category corrected by the user">
-      <figcaption>Real demo capture: a corrected transaction becomes a rule, visible in the rules
-        panel.</figcaption>
+      <img src="screenshot-demo.en.png" width="1440" height="900" loading="lazy"
+        alt="Transaction Categorizer on a desktop screen, with one transaction’s category corrected by hand">
+      <figcaption>A real screenshot of the demo: one corrected transaction, now a learned
+        rule.</figcaption>
     </figure>
-    <a class="botao-cta botao-cta--secundario" href="../index.html">Open local demo</a>
+    <a class="botao-cta botao-cta--secundario" href="../index.html" data-idioma="en">Try the demo</a>
   </section>
 
-  <section class="funcionalidades" aria-label="What else the app does">
+  <section class="funcionalidades" aria-label="What else it does">
     <h2>What else it does</h2>
     <ul class="funcionalidades__lista">
       <li class="funcionalidade">
         <h3 class="funcionalidade__titulo">Chart by category</h3>
-        <p class="funcionalidade__texto">A bar chart shows how much each category weighs in the month.</p>
+        <p class="funcionalidade__texto">A bar chart shows where most of the month’s money went.</p>
       </li>
       <li class="funcionalidade">
         <h3 class="funcionalidade__titulo">Several statement formats</h3>
-        <p class="funcionalidade__texto">Accepts a header with preamble lines and Latin-1 files, not just UTF-8.</p>
+        <p class="funcionalidade__texto">Handles extra lines above the header, different separators and older Latin-1 files.</p>
       </li>
       <li class="funcionalidade">
         <h3 class="funcionalidade__titulo">Duplicate transaction warning</h3>
-        <p class="funcionalidade__texto">Warns before importing a transaction that was already imported before.</p>
+        <p class="funcionalidade__texto">Tells you before you import something that’s already in your list.</p>
       </li>
       <li class="funcionalidade">
-        <h3 class="funcionalidade__titulo">Offer a rule when correcting</h3>
-        <p class="funcionalidade__texto">Correcting a category offers to apply the same fix to every similar transaction.</p>
+        <h3 class="funcionalidade__titulo">Rules from your corrections</h3>
+        <p class="funcionalidade__texto">Fix one category and apply the same fix to every similar transaction.</p>
       </li>
       <li class="funcionalidade">
-        <h3 class="funcionalidade__titulo">Save/load rules</h3>
-        <p class="funcionalidade__texto">Downloads and reloads the learned rules as a file.</p>
+        <h3 class="funcionalidade__titulo">Save and load rules</h3>
+        <p class="funcionalidade__texto">Keep your rules in a file and load them on another device.</p>
       </li>
       <li class="funcionalidade">
-        <h3 class="funcionalidade__titulo">Goals per category</h3>
-        <p class="funcionalidade__texto">Set how much you plan to spend per category and track progress.</p>
+        <h3 class="funcionalidade__titulo">Category limits</h3>
+        <p class="funcionalidade__texto">Decide how much to spend in each category and keep an eye on it.</p>
       </li>
       <li class="funcionalidade">
         <h3 class="funcionalidade__titulo">Comparison with the previous month</h3>
-        <p class="funcionalidade__texto">See which categories rose and fell the most versus last month.</p>
+        <p class="funcionalidade__texto">See which categories went up or down the most since last month.</p>
       </li>
       <li class="funcionalidade">
         <h3 class="funcionalidade__titulo">Pick up where you left off</h3>
-        <p class="funcionalidade__texto">Reloading the page keeps everything saved in your browser.</p>
+        <p class="funcionalidade__texto">Reload the page or come back tomorrow: it’s all still in your browser.</p>
       </li>
       <li class="funcionalidade">
         <h3 class="funcionalidade__titulo">CSV exports</h3>
-        <p class="funcionalidade__texto">Export the transactions on screen or the monthly summary by category.</p>
+        <p class="funcionalidade__texto">Export the transactions on screen or a monthly summary by category.</p>
       </li>
     </ul>
   </section>
 </main>
 
 <footer class="rodape">
-  <p>100% client-side: no data ever leaves your browser. <a href="../index.html">Open local
-    demo</a> · Portfolio project, built with Angular + ng-m3.</p>
-  <p class="rodape__provas">Every feature above is checked by an automated eval in the project
-    (see the repository's <code>README.en.md</code>, "Features and the eval that proves each
-    one" section) — none of them is a promise without a test behind it.</p>
+  <p>Everything runs in your browser and no data ever leaves it. <a href="../index.html" data-idioma="en">Try
+    the demo</a> · A portfolio project built with Angular and ng-m3.</p>
+  <p class="rodape__provas">Every feature above has an automated check behind it. The list is in the
+    repository’s <code>README.en.md</code>, under “Features and the eval that proves each
+    one”.</p>
 </footer>
+<script>
+  // O idioma clicado aqui é o mesmo que o app lembra.
+  document.querySelectorAll('[data-idioma]').forEach(function (link) {
+    link.addEventListener('click', function () {
+      try { localStorage.setItem('categorizador-transacoes:idioma', link.dataset.idioma); } catch (erro) { /* sem armazenamento */ }
+    });
+  });
+</script>
 </body>
 </html>

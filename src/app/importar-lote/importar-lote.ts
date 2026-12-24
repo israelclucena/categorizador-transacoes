@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { mensagem, t } from '../idioma/idioma';
 import { ButtonComponent } from 'ng-m3';
 import { AvisoParecidasComponent } from '../aviso-parecidas/aviso-parecidas';
 import { Transacao } from '../models/transaction';
@@ -33,6 +34,7 @@ export interface ItemFilaLote {
   styleUrl: './importar-lote.css',
 })
 export class ImportarLoteComponent {
+  protected readonly t = t;
   private readonly csvParser = inject(CsvParserService);
   private readonly importarLoteService = inject(ImportarLoteService);
 
@@ -44,7 +46,7 @@ export class ImportarLoteComponent {
   protected readonly processando = signal(false);
   protected readonly arquivosIgnorados = signal(0);
   protected readonly arrastando = signal(false);
-  protected readonly anuncio = signal('');
+  protected readonly anuncio = mensagem('');
 
   /** Aberto enquanto a pessoa ainda não importou nada; depois dá lugar ao resumo e à tabela, e só
    * quem precisa abre. Nunca se fecha com algo pendente dentro. */
@@ -140,7 +142,7 @@ export class ImportarLoteComponent {
         const conteudo = this.csvParser.decodificarConteudo(buffer);
         resultado = this.importarLoteService.processarArquivo(arquivo.name, conteudo, existentes, this.acumulado);
       } catch {
-        resultado = { nomeArquivo: arquivo.name, status: 'erro', novas: 0, repetidas: 0, parecidas: 0, mesmoExtrato: false, erro: 'Não foi possível ler o arquivo.', linhasNovas: [], ignoradas: [] };
+        resultado = this.importarLoteService.itemComErro(arquivo.name, () => t().lote.arquivoIlegivel);
       }
       if (this.cancelado) {
         return;
@@ -150,21 +152,28 @@ export class ImportarLoteComponent {
       this.fila.update((atual) =>
         atual.map((item, i) =>
           i === indice
-            ? { ...item, status: resultado.status, novas: resultado.novas, repetidas: resultado.repetidas, parecidas: resultado.parecidas, erro: resultado.erro, ignoradas: resultado.ignoradas }
+            ? resultado
             : item,
         ),
       );
-      this.anuncio.set(
-        `Arquivo ${indice + 1} de ${arquivos.length}, ${arquivo.name}: ${
-          resultado.status === 'erro' ? `erro, ${resultado.erro}` : `${resultado.novas - resultado.parecidas} nova(s), ${resultado.repetidas} duplicada(s) ignorada(s)${this.trechoParecidas(resultado.parecidas)}${this.trechoIgnoradas(resultado.ignoradas.length)}`
-        }.`,
+      this.anuncio.set(() =>
+        t().lote.anuncioArquivo(
+          indice + 1,
+          arquivos.length,
+          arquivo.name,
+          resultado.status === 'erro'
+            ? t().lote.anuncioErro(resultado.erro ?? '')
+            : `${t().lote.item(resultado.novas - resultado.parecidas, resultado.repetidas)}${this.trechoParecidas(resultado.parecidas)}${this.trechoIgnoradas(resultado.ignoradas.length)}`,
+        ),
       );
     }
 
     this.pularParecidas.set(this.totalParecidas() > 0 && soMesmoExtrato);
     this.processando.set(false);
-    this.anuncio.set(
-      `Lote concluído: ${this.totalNovas()} nova(s), ${this.totalRepetidas()} duplicada(s) ignorada(s), ${this.totalErros()} arquivo(s) com erro${this.trechoParecidas(this.totalParecidas())}${this.trechoIgnoradas(this.totalIgnoradas())}.`,
+    const [novas, repetidas, erros] = [this.totalNovas(), this.totalRepetidas(), this.totalErros()];
+    const [parecidas, ignoradas, destino] = [this.totalParecidas(), this.totalIgnoradas(), this.destinoDasParecidas()];
+    this.anuncio.set(() =>
+      t().lote.concluido(novas, repetidas, erros, this.trechoParecidas(parecidas, destino) + this.trechoIgnoradas(ignoradas)),
     );
   }
 
@@ -174,16 +183,16 @@ export class ImportarLoteComponent {
   }
 
   /** O que acontece com as parecidas só se sabe no fim, quando a pessoa pode escolher. */
-  protected trechoParecidas(quantidade: number): string {
-    if (quantidade === 0) {
-      return '';
-    }
-    const destino = !this.finalizado() ? '' : this.pularParecidas() ? ', pulada(s)' : ', mantida(s): confira';
-    return `, ${quantidade} parecida(s) com transações já importadas${destino}`;
+  private destinoDasParecidas(): 'puladas' | 'mantidas' | null {
+    return !this.finalizado() ? null : this.pularParecidas() ? 'puladas' : 'mantidas';
+  }
+
+  protected trechoParecidas(quantidade: number, destino = this.destinoDasParecidas()): string {
+    return quantidade === 0 ? '' : t().lote.parecidas(quantidade, destino);
   }
 
   protected trechoIgnoradas(quantidade: number): string {
-    return quantidade > 0 ? `, ${quantidade} linha(s) ignorada(s)` : '';
+    return quantidade > 0 ? t().lote.ignoradas(quantidade) : '';
   }
 
   private resetar(): void {
@@ -191,6 +200,6 @@ export class ImportarLoteComponent {
     this.processando.set(false);
     this.acumulado = [];
     this.arquivosIgnorados.set(0);
-    this.anuncio.set('');
+    this.anuncio.set(null);
   }
 }

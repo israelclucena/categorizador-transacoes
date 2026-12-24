@@ -123,7 +123,7 @@ async function main() {
     };
 
     // Mobile — 360px
-    const paginaMobile = await browser.newPage({ viewport: { width: 360, height: 760 } });
+    const paginaMobile = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
     await semAjuda(paginaMobile);
     await paginaMobile.goto(url);
 
@@ -234,7 +234,7 @@ async function main() {
     // página própria com um CSV sintético que tem 2 descrições com o mesmo trecho e
     // números de documento diferentes (dados-exemplo.csv só repete isso em 1 linha,
     // o que faria a contagem da oferta dar zero e ela nunca apareceria).
-    const paginaOferta = await browser.newPage({ viewport: { width: 360, height: 760 } });
+    const paginaOferta = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
     await semAjuda(paginaOferta);
     await paginaOferta.goto(url);
     await paginaOferta.waitForSelector('[data-testid="input-csv"]');
@@ -265,7 +265,7 @@ async function main() {
     await paginaOferta.close();
 
     // Desktop
-    const paginaDesktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const paginaDesktop = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     await semAjuda(paginaDesktop);
     await paginaDesktop.goto(url);
     await paginaDesktop.setInputFiles('[data-testid="input-csv"]', amostraCsv);

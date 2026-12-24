@@ -1,6 +1,6 @@
 <div class="editor-etiquetas" [attr.data-testid]="'editor-etiquetas-' + transacaoId()">
   @if (etiquetas().length > 0) {
-    <ul class="lista-etiquetas" [attr.aria-label]="'Etiquetas de ' + descricaoTransacao()">
+    <ul class="lista-etiquetas" [attr.aria-label]="t().lista.etiquetasDe(descricaoTransacao())">
       @for (etiqueta of etiquetas(); track etiqueta) {
         <li>
           <iu-chip
@@ -20,8 +20,8 @@
       #campoNovaEtiqueta
       type="text"
       class="campo-nova-etiqueta"
-      placeholder="+ etiqueta"
-      [attr.aria-label]="'Nova etiqueta para ' + descricaoTransacao()"
+      [placeholder]="t().lista.novaEtiqueta"
+      [attr.aria-label]="t().lista.novaEtiquetaPara(descricaoTransacao())"
       [attr.list]="'sugestoes-etiquetas-' + transacaoId()"
       [attr.data-testid]="'nova-etiqueta-' + transacaoId()"
     />

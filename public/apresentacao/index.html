@@ -6,13 +6,25 @@
 <title>Categorizador de Transações — categorize seu extrato automaticamente</title>
 <meta name="description" content="Importa um extrato em CSV, sugere categoria automaticamente e aprende com suas correções — 100% no navegador, sem backend.">
 <link rel="stylesheet" href="apresentacao.css">
+<script>
+  // Página de entrada do site: quem usa o navegador em outro idioma, ou já escolheu inglês, vai para a
+  // página em inglês. "#pt" é o clique em PT, que vale mesmo sem armazenamento.
+  (function () {
+    var salvo = null;
+    try { salvo = localStorage.getItem('categorizador-transacoes:idioma'); } catch (erro) { /* sem armazenamento */ }
+    var ingles = salvo ? salvo === 'en' : !/^pt\b/i.test(navigator.language);
+    if (ingles && location.hash !== '#pt' && /(\/|\/index\.html)$/.test(location.pathname)) {
+      location.replace('index.en.html');
+    }
+  })();
+</script>
 </head>
 <body class="site">
 <header class="cabecalho">
   <span class="cabecalho__marca">Categorizador de Transações</span>
   <nav class="cabecalho__idiomas" aria-label="Idioma">
-    <a href="index.html" class="idioma idioma--ativo">PT</a>
-    <a href="index.en.html" class="idioma">EN</a>
+    <a href="index.html#pt" class="idioma idioma--ativo" hreflang="pt-BR" data-idioma="pt" aria-current="page">Português</a>
+    <a href="index.en.html" class="idioma" lang="en" hreflang="en" data-idioma="en">English</a>
   </nav>
 </header>
 
@@ -22,7 +34,7 @@
     <p class="hero__tagline">Importa um extrato em CSV, sugere automaticamente uma categoria pra
       cada transação e aprende com as correções manuais — tudo fica salvo só no seu navegador, sem
       backend e sem conta.</p>
-    <a class="botao-cta" href="../index.html">Abrir demo local</a>
+    <a class="botao-cta" href="../index.html" data-idioma="pt">Abrir demo local</a>
   </section>
 
   <section class="passos" aria-label="Como funciona">
@@ -57,7 +69,7 @@
       <figcaption>Captura real da demo: transação corrigida vira regra, visível no painel de
         regras.</figcaption>
     </figure>
-    <a class="botao-cta botao-cta--secundario" href="../index.html">Abrir demo local</a>
+    <a class="botao-cta botao-cta--secundario" href="../index.html" data-idioma="pt">Abrir demo local</a>
   </section>
 
   <section class="funcionalidades" aria-label="O que mais o app faz">
@@ -104,11 +116,19 @@
 </main>
 
 <footer class="rodape">
-  <p>100% client-side: nenhum dado sai do seu navegador. <a href="../index.html">Abrir demo
+  <p>100% client-side: nenhum dado sai do seu navegador. <a href="../index.html" data-idioma="pt">Abrir demo
     local</a> · Projeto de portfólio, código em Angular + ng-m3.</p>
   <p class="rodape__provas">Cada função acima é conferida por um eval automatizado do projeto
     (ver <code>README.md</code> do repositório, seção "Funcionalidades e o eval que prova cada
     uma") — não é promessa sem teste por trás.</p>
 </footer>
+<script>
+  // O idioma clicado aqui é o mesmo que o app lembra.
+  document.querySelectorAll('[data-idioma]').forEach(function (link) {
+    link.addEventListener('click', function () {
+      try { localStorage.setItem('categorizador-transacoes:idioma', link.dataset.idioma); } catch (erro) { /* sem armazenamento */ }
+    });
+  });
+</script>
 </body>
 </html>

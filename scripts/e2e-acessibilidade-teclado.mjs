@@ -112,7 +112,7 @@ async function main() {
   try {
     const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
 
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1280, height: 900 } });
     await page.goto(url);
 
     // --- Primeira visita: o painel "Como usar" abre sozinho.

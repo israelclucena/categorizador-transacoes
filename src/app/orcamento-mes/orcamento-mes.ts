@@ -1,5 +1,6 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
-import { EstadoOrcamento, OrcamentoService, ProgressoOrcamento, ROTULOS_ESTADO_ORCAMENTO } from '../services/orcamento.service';
+import { Component, computed, inject, input } from '@angular/core';
+import { mensagem, t } from '../idioma/idioma';
+import { EstadoOrcamento, ICONES_ESTADO_ORCAMENTO, OrcamentoService, ProgressoOrcamento } from '../services/orcamento.service';
 import { PercentualPipe, ReaisPipe, formatarParaCampo, formatarPercentual, formatarReais, mesPorExtenso } from '../formato/formato';
 
 /**
@@ -17,6 +18,7 @@ import { PercentualPipe, ReaisPipe, formatarParaCampo, formatarPercentual, forma
   styleUrl: './orcamento-mes.css',
 })
 export class OrcamentoMesComponent {
+  protected readonly t = t;
   private readonly orcamentoService = inject(OrcamentoService);
 
   readonly progresso = input.required<ProgressoOrcamento>();
@@ -31,43 +33,41 @@ export class OrcamentoMesComponent {
   protected readonly valorNoCampo = computed(() => formatarParaCampo(this.progresso().orcamento));
   protected readonly nomeMes = computed(() => mesPorExtenso(this.mes()));
   protected readonly titulo = computed(() =>
-    this.progresso().ehMesAtual ? `Quanto ainda posso gastar em ${this.nomeMes()}` : `Orçamento de ${this.nomeMes()}`,
+    this.progresso().ehMesAtual ? t().orcamento.tituloMesAtual(this.nomeMes()) : t().orcamento.titulo(this.nomeMes()),
   );
   protected readonly rotuloRestante = computed(() => {
     const { restante, ehMesAtual } = this.progresso();
     if (restante !== null && restante < 0) {
-      return 'Estourou em';
+      return t().orcamento.estourouEm;
     }
-    return ehMesAtual ? 'Ainda dá pra gastar' : 'Sobrou';
+    return ehMesAtual ? t().orcamento.aindaDaPraGastar : t().orcamento.sobrou;
   });
   protected readonly explicacaoSemDados = computed(() => {
     const ultimo = this.ultimoMesComDados();
-    const importados = ultimo ? ` As que você importou vão até ${mesPorExtenso(ultimo)}.` : '';
-    return `Ainda não há transações de ${this.nomeMes()}.${importados}`;
+    const importados = ultimo ? ` ${t().orcamento.vaoAte(mesPorExtenso(ultimo))}` : '';
+    return t().orcamento.semTransacoes(this.nomeMes()) + importados;
   });
 
-  rotuloEstado(estado: EstadoOrcamento): string {
-    return ROTULOS_ESTADO_ORCAMENTO[estado].texto;
-  }
-
   iconeEstado(estado: EstadoOrcamento): string {
-    return ROTULOS_ESTADO_ORCAMENTO[estado].icone;
+    return ICONES_ESTADO_ORCAMENTO[estado];
   }
 
   /** Texto alternativo da barra de progresso, pra leitor de tela (role="img"). */
   descricaoBarra(): string {
     const p = this.progresso();
     if (p.orcamento === null || p.percentual === null) {
-      return 'Sem orçamento definido.';
+      return t().orcamento.semOrcamentoDefinido;
     }
-    return (
-      `Gastou ${formatarReais(p.gasto)} de um orçamento de ${formatarReais(p.orcamento)}` +
-      ` (${formatarPercentual(p.percentual)} por cento). ${this.rotuloEstado(p.estado)}.`
+    return t().orcamento.barra(
+      formatarReais(p.gasto),
+      formatarReais(p.orcamento),
+      formatarPercentual(p.percentual),
+      t().orcamento.estados[p.estado],
     );
   }
 
   /** Por que o último texto digitado não foi aceito. */
-  protected readonly avisoCampo = signal<string | null>(null);
+  protected readonly avisoCampo = mensagem(null);
 
   atualizarOrcamento(valorTexto: string): void {
     this.avisoCampo.set(this.orcamentoService.definirPeloTexto(valorTexto));

@@ -81,10 +81,12 @@ def check_ui_estrutura() -> None:
         "comparativo-maiores-altas": 'data-testid="comparativo-maiores-altas"' in texto,
         "comparativo-maiores-quedas": 'data-testid="comparativo-maiores-quedas"' in texto,
         "cabeçalhos scope=col na tabela comparativa": (
-            re.search(r'<th scope="col">Categoria</th>\s*<th scope="col" class="numero">Atual</th>', texto) is not None
+            re.search(r'<th scope="col">\{\{ t\(\).comum.categoria \}\}</th>\s*<th scope="col" class="numero">\{\{ t\(\).impressao.atual \}\}</th>', texto) is not None
         ),
         "tabela-responsiva (legibilidade 360px)": 'table class="tabela-responsiva" data-testid="tabela-comparativo-categorias"' in texto,
-        "sinal em texto, não só cor/seta": "rotuloSinalComparativo(item.sinal)" in texto and 'aria-hidden="true"' in texto,
+        "sinal em texto, não só cor/seta": "t().impressao.sinais[item.sinal]" in texto
+        and "sinais: { subiu: 'subiu', caiu: 'caiu', estavel: 'estável' }" in (ROOT / "src/app/idioma/textos.pt.ts").read_text(encoding="utf-8")
+        and 'aria-hidden="true"' in texto,
         "nova (sem % infinito)": "item.nova" in texto and "nova" in texto,
     }
     ok = all(checks.values())

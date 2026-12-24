@@ -1,4 +1,5 @@
 import { Component, ElementRef, output, viewChild } from '@angular/core';
+import { t } from '../idioma/idioma';
 
 /**
  * Link "Pular para as transações": 1ª parada de Tab da página inteira, invisível até receber
@@ -12,6 +13,7 @@ import { Component, ElementRef, output, viewChild } from '@angular/core';
   styleUrl: './pular-para-tabela.css',
 })
 export class PularParaTabelaComponent {
+  protected readonly t = t;
   readonly ativar = output<void>();
 
   private readonly ancoraEl = viewChild.required<ElementRef<HTMLAnchorElement>>('ancora');

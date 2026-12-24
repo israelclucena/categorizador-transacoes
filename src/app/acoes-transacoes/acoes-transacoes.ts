@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { ButtonComponent } from 'ng-m3';
 
 /** O que dá para levar da lista de transações: CSV, resumo em arquivo e folha para imprimir. */
@@ -9,6 +10,7 @@ import { ButtonComponent } from 'ng-m3';
   styleUrl: './acoes-transacoes.css',
 })
 export class AcoesTransacoesComponent {
+  protected readonly t = t;
   /** Há busca, categoria, valor ou mês ativo: avisa que "Exportar CSV" baixa só o recorte. */
   readonly filtrosAtivos = input<boolean>(false);
 

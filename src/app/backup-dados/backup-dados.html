@@ -1,32 +1,30 @@
 <details
   class="recolhivel cartao"
-  aria-label="Seus dados"
+  [attr.aria-label]="t().copia.titulo"
   [open]="aberto()"
   (toggle)="aberto.set($any($event.target).open)"
   data-testid="painel-backup-dados"
 >
-  <summary><h2 class="titulo-cartao">Seus dados</h2></summary>
+  <summary><h2 class="titulo-cartao">{{ t().copia.titulo }}</h2></summary>
   <p class="legenda-cartao">
-    Todos os seus dados (transações, regras, metas, categorias e preferências) ficam só neste
-    navegador. Baixe uma cópia para guardar ou levar a outro aparelho, e restaure a cópia quando
-    precisar.
+    {{ t().copia.explicacao }}
   </p>
 
   <div class="backup-dados-acoes">
     <iu-button
       variant="outlined"
-      label="Baixar cópia"
-      ariaLabel="Baixar cópia de todos os dados num arquivo"
+      [label]="t().comum.baixarCopia"
+      [ariaLabel]="t().copia.baixarDescricao"
       data-testid="botao-backup-baixar"
       (clicked)="baixarCopia()"
     ></iu-button>
 
     <label class="botao-arquivo contornado">
-      Restaurar cópia
+      {{ t().copia.restaurar }}
       <input
         type="file"
         accept=".json,application/json"
-        aria-label="Escolher arquivo de cópia para restaurar"
+        [attr.aria-label]="t().copia.restaurarDescricao"
         data-testid="input-backup-restaurar"
         (change)="onArquivoSelecionado($event)"
       />
@@ -40,13 +38,13 @@
   @if (plano(); as plano) {
     <section
       class="backup-dados-previa"
-      aria-label="Confirmar restauração da cópia"
+      [attr.aria-label]="t().copia.confirmarRotulo"
       data-testid="painel-backup-previa"
     >
-      <h3>Confirme a restauração</h3>
+      <h3>{{ t().copia.confirme }}</h3>
 
       <fieldset class="backup-dados-modo" data-testid="backup-modo">
-        <legend>O que fazer com os dados atuais</legend>
+        <legend>{{ t().copia.oQueFazer }}</legend>
         <label>
           <input
             type="radio"
@@ -56,7 +54,7 @@
             data-testid="backup-modo-juntar"
             (change)="escolherModo('juntar')"
           />
-          Juntar com os dados atuais (sem duplicar o que já existe)
+          {{ t().copia.juntar }}
         </label>
         <label>
           <input
@@ -67,64 +65,86 @@
             data-testid="backup-modo-substituir"
             (change)="escolherModo('substituir')"
           />
-          Substituir tudo pelo conteúdo do arquivo
+          {{ t().copia.substituir }}
         </label>
       </fieldset>
 
       <ul class="backup-dados-resumo" data-testid="backup-resumo">
+        @let resumo = plano.resumo;
         @if (plano.modo === 'juntar') {
           <li>
-            {{ plano.resumo.transacoesNovas }} transação(ões) nova(s) de
-            {{ plano.resumo.totalTransacoesArquivo }} no arquivo ({{
-              plano.resumo.transacoesJaExistiam
+            {{
+              t().copia.juntarTransacoes(
+                resumo.transacoesNovas,
+                resumo.totalTransacoesArquivo,
+                resumo.transacoesJaExistiam
+              )
             }}
-            já existia(m) e não serão duplicadas).
           </li>
           <li>
-            {{ plano.resumo.regrasNovas }} regra(s) nova(s) de
-            {{ plano.resumo.totalRegrasArquivo }} no arquivo ({{ plano.resumo.regrasJaExistiam }} já
-            existia(m)).
-          </li>
-          <li>
-            {{ plano.resumo.categoriasNovas }} categoria(s) nova(s) de
-            {{ plano.resumo.totalCategoriasArquivo }} no arquivo ({{
-              plano.resumo.categoriasJaExistiam
+            {{
+              t().copia.juntarRegras(
+                resumo.regrasNovas,
+                resumo.totalRegrasArquivo,
+                resumo.regrasJaExistiam
+              )
             }}
-            já existia(m)).
           </li>
           <li>
-            {{ plano.resumo.metasNovas }} meta(s) nova(s) de {{ plano.resumo.totalMetasArquivo }} no
-            arquivo ({{ plano.resumo.metasJaExistiam }} já tinha(m) meta definida e não serão
-            sobrescritas).
+            {{
+              t().copia.juntarCategorias(
+                resumo.categoriasNovas,
+                resumo.totalCategoriasArquivo,
+                resumo.categoriasJaExistiam
+              )
+            }}
           </li>
-          @if (plano.resumo.orcamento === 'entra') {
-            <li>O orçamento mensal da cópia será usado, porque não há um definido aqui.</li>
-          } @else if (plano.resumo.orcamento === 'mantem-atual') {
-            <li>O orçamento mensal atual fica como está; o da cópia é diferente e não entra.</li>
+          <li>
+            {{
+              t().copia.juntarMetas(
+                resumo.metasNovas,
+                resumo.totalMetasArquivo,
+                resumo.metasJaExistiam
+              )
+            }}
+          </li>
+          @if (resumo.orcamento === 'entra') {
+            <li>{{ t().copia.orcamentoEntra }}</li>
+          } @else if (resumo.orcamento === 'mantem-atual') {
+            <li>{{ t().copia.orcamentoFica }}</li>
           }
-          @for (categoria of plano.resumo.categoriasRenomeadas; track categoria.naCopia) {
+          @for (categoria of resumo.categoriasRenomeadas; track categoria.naCopia) {
             <li>
-              O que está em "{{ categoria.naCopia }}" na cópia entra em "{{ categoria.atual }}", o
-              nome atual dessa categoria.
+              {{
+                t().copia.categoriaRenomeada(
+                  nomeNaCopia(categoria.naCopia),
+                  categoria.atual | nomeCategoria
+                )
+              }}
             </li>
           }
         } @else {
           <li>
-            {{ plano.resumo.totalTransacoesArquivo }} transação(ões) do arquivo vão substituir
-            {{ plano.resumo.transacoesJaExistiam }} transação(ões) atual(is).
+            {{
+              t().copia.substituirTransacoes(
+                resumo.totalTransacoesArquivo,
+                resumo.transacoesJaExistiam
+              )
+            }}
           </li>
           <li>
-            {{ plano.resumo.totalRegrasArquivo }} regra(s) do arquivo vão substituir
-            {{ plano.resumo.regrasJaExistiam }} regra(s) atual(is).
+            {{ t().copia.substituirRegras(resumo.totalRegrasArquivo, resumo.regrasJaExistiam) }}
           </li>
           <li>
-            {{ plano.resumo.totalCategoriasArquivo }} categoria(s) do arquivo vão substituir
-            {{ plano.resumo.categoriasJaExistiam }} categoria(s) atual(is).
+            {{
+              t().copia.substituirCategorias(
+                resumo.totalCategoriasArquivo,
+                resumo.categoriasJaExistiam
+              )
+            }}
           </li>
           <li>
-            {{ plano.resumo.totalMetasArquivo }} meta(s) do arquivo vão substituir
-            {{ plano.resumo.metasJaExistiam }} meta(s) atual(is), e as preferências salvas no
-            arquivo também serão aplicadas.
+            {{ t().copia.substituirMetas(resumo.totalMetasArquivo, resumo.metasJaExistiam) }}
           </li>
         }
       </ul>
@@ -141,13 +161,13 @@
       <div class="backup-dados-confirmacao-acoes">
         <iu-button
           variant="primary"
-          label="Confirmar restauração"
+          [label]="t().copia.confirmar"
           data-testid="botao-backup-confirmar"
           (clicked)="confirmarRestauracao()"
         ></iu-button>
         <iu-button
           variant="outlined"
-          label="Cancelar"
+          [label]="t().comum.cancelar"
           data-testid="botao-backup-cancelar"
           (clicked)="cancelarRestauracao()"
         ></iu-button>

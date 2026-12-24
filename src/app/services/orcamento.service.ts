@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Categoria, Transacao } from '../models/transaction';
 import { avisoValorInvalido, lerDecimal } from '../formato/formato';
+import { t } from '../idioma/idioma';
 import { emCentavos } from './centavos';
 import { PersistenceService } from './persistence.service';
 
@@ -16,13 +17,13 @@ const LIMIAR_APERTADO_PERCENTUAL = 85;
  * falta bastante mês pela frente com pouco orçamento sobrando. */
 const DIA_LIMIAR_APERTADO = 25;
 
-/** Texto e ícone (caractere, não depende de fonte de ícones) de cada estado do orçamento -- nunca
- * só a cor, pra quem não distingue cor também entender a barra. */
-export const ROTULOS_ESTADO_ORCAMENTO: Record<EstadoOrcamento, { texto: string; icone: string }> = {
-  'sem-orcamento': { texto: 'Sem orçamento definido', icone: '' },
-  dentro: { texto: 'Dentro do orçamento', icone: '✓' },
-  apertado: { texto: 'Apertado', icone: '⚠' },
-  estourado: { texto: 'Estourado', icone: '✕' },
+/** Ícone (caractere, não depende de fonte de ícones) de cada estado do orçamento. Sempre acompanha o texto
+ * de `t().orcamento.estados` -- nunca só a cor, pra quem não distingue cor também entender a barra. */
+export const ICONES_ESTADO_ORCAMENTO: Record<EstadoOrcamento, string> = {
+  'sem-orcamento': '',
+  dentro: '✓',
+  apertado: '⚠',
+  estourado: '✕',
 };
 
 export interface ProgressoOrcamento {
@@ -168,10 +169,11 @@ export class OrcamentoService {
 
   /** Define o orçamento pelo que foi digitado no campo; vazio ou zero o remove. Texto que não é um valor
    * não muda nada: devolve o porquê, para a tela dizer. */
-  definirPeloTexto(texto: string): string | null {
+  definirPeloTexto(texto: string): (() => string) | null {
     const valor = lerDecimal(texto);
     if (valor === null && texto.trim() !== '') {
-      return avisoValorInvalido(texto, 'o orçamento', this._orcamento());
+      const atual = this._orcamento();
+      return () => avisoValorInvalido(texto, t().orcamento.noAviso, atual);
     }
     this.definir(valor ?? 0);
     return null;

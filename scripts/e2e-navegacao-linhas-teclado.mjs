@@ -95,7 +95,7 @@ function csvCemLinhas() {
 }
 
 async function abrirCemLinhas(browser, viewport) {
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage({ locale: 'pt-BR', viewport });
   await page.addInitScript(() => localStorage.setItem('categorizador-transacoes:ajuda-vista', '1'));
   await page.goto(url);
   await page.setInputFiles('[data-testid="input-csv"]', {
@@ -521,7 +521,7 @@ async function main() {
   const executablePath = resolveChromePath();
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1280, height: 900 } });
     await page.goto(url);
 
     // --- Primeira visita: fecha o painel "Como usar" só com teclado.

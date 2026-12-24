@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { ButtonComponent } from 'ng-m3';
 import { ReaisPipe } from '../formato/formato';
 
@@ -25,6 +26,7 @@ export interface RenomearEtiquetaEvento {
   styleUrl: './total-por-etiqueta.css',
 })
 export class TotalPorEtiquetaComponent {
+  protected readonly t = t;
   readonly itens = input.required<ItemTotalEtiqueta[]>();
 
   readonly renomear = output<RenomearEtiquetaEvento>();

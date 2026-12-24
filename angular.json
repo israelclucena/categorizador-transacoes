@@ -94,6 +94,7 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "setupFiles": ["src/test-setup-element-internals.ts",
+              "src/test-setup-idioma.ts",
               "src/test-setup-tempo.ts"]
           }
         }

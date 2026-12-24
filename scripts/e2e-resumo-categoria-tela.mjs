@@ -113,7 +113,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
     const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     // O painel "Como usar" abre sozinho na primeira visita e intercepta
     // cliques deste fluxo, que não testa onboarding -- marca como já visto
     // antes de navegar, igual a um usuário que já passou por ele.
@@ -238,7 +238,7 @@ async function main() {
     const csvDoisMesesPath = path.join(os.tmpdir(), `categorizador-e2e-dois-meses-${process.pid}.csv`);
     writeFileSync(csvDoisMesesPath, csvDoisMeses, 'utf-8');
 
-    const pageMeses = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const pageMeses = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     await pageMeses.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });
@@ -285,7 +285,7 @@ async function main() {
     await pageMeses.close();
 
     // --- Mobile 360px: resumo por categoria (tabela + barras) legível, sem overflow horizontal
-    const pageMobile = await browser.newPage({ viewport: { width: 360, height: 760 } });
+    const pageMobile = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
     await pageMobile.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });

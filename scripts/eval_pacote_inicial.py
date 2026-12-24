@@ -13,6 +13,9 @@ Critérios:
 4. Todo módulo deixado de fora ainda é importado pela ng-m3 instalada -- nome
    que sobrou de uma versão antiga da biblioteca é lista morta.
 5. A divisão e o resumo para impressão continuam fora do pacote inicial.
+6. Os textos de cada idioma ficam num arquivo próprio, fora do pacote inicial,
+   e o pacote somado ao maior deles -- o que se baixa de fato para abrir --
+   também fica abaixo de 700 kB.
 
 Que nenhum componente USADO ficou de fora é conferido no navegador por
 scripts/e2e-instalar-offline.mjs (via eval_instalar_como_app.py).
@@ -69,6 +72,12 @@ sob_demanda = saida.split("Lazy chunk files")[-1] if "Lazy chunk files" in saida
 check(
     "divisão e resumo para impressão são carregados sob demanda",
     all(nome in sob_demanda for nome in ("dividir-transacao", "resumo-impressao")),
+)
+textos = [float(t) for t in re.findall(r"textos-(?:pt|en)\s*\|\s*([\d.]+) kB", sob_demanda)]
+check(
+    "cada idioma é carregado à parte, e abrir o app continua abaixo de 700 kB",
+    len(textos) == 2 and kb + max(textos) < LIMITE_KB,
+    f"{kb:.2f} kB + {max(textos, default=0):.2f} kB de textos = {kb + max(textos, default=0):.2f} kB",
 )
 
 print(f"\nScore: {sum(resultados)}/{len(resultados)}")

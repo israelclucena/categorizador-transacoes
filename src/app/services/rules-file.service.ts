@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { Categoria } from '../models/transaction';
 import { RegraCategorizacao } from '../models/rule';
 import { regraSemAspas } from './aspas';
@@ -38,7 +39,7 @@ export class RulesFileService {
     const aaaa = data.getFullYear();
     const mm = String(data.getMonth() + 1).padStart(2, '0');
     const dd = String(data.getDate()).padStart(2, '0');
-    return `regras-categorizacao-${aaaa}-${mm}-${dd}.json`;
+    return `${t().regras.arquivo}-${aaaa}-${mm}-${dd}.json`;
   }
 
   /** Dispara o download do JSON no navegador via Blob + link temporário. */
@@ -61,40 +62,41 @@ export class RulesFileService {
     try {
       bruto = JSON.parse(conteudo);
     } catch {
-      return { ok: false, regras: [], metas: null, erro: 'Arquivo não é um JSON válido.' };
+      return recusar(() => t().regras.erroJson);
     }
     if (typeof bruto !== 'object' || bruto === null || Array.isArray(bruto)) {
-      return {
-        ok: false,
-        regras: [],
-        metas: null,
-        erro: 'Formato de arquivo não reconhecido: esperado um objeto com "versao" e "regras".',
-      };
+      return recusar(() => t().regras.erroFormato);
     }
     const { versao, regras, metas } = bruto as Record<string, unknown>;
     if (typeof versao !== 'number' || versao < VERSAO_MINIMA_SUPORTADA || versao > VERSAO_ATUAL) {
-      return {
-        ok: false,
-        regras: [],
-        metas: null,
-        erro: `Versão do arquivo (${JSON.stringify(versao)}) não é suportada por esta versão do categorizador. Versões aceitas: ${VERSAO_MINIMA_SUPORTADA} a ${VERSAO_ATUAL}.`,
-      };
+      return recusar(() => t().regras.erroVersao(JSON.stringify(versao), VERSAO_MINIMA_SUPORTADA, VERSAO_ATUAL));
     }
     if (!Array.isArray(regras)) {
-      return { ok: false, regras: [], metas: null, erro: 'Formato de arquivo não reconhecido: "regras" precisa ser uma lista.' };
+      return recusar(() => t().regras.erroLista);
     }
     if (!regras.every(ehRegraValida)) {
-      return { ok: false, regras: [], metas: null, erro: 'Arquivo contém regra(s) em formato inválido.' };
+      return recusar(() => t().regras.erroRegra);
     }
     // "metas" não existe em arquivos da versão 1 -- ausência não é erro, só não há nada pra carregar.
     if (metas === undefined) {
       return { ok: true, regras: regras.map(regraSemAspas), metas: null, erro: null };
     }
     if (!ehMetasValidas(metas)) {
-      return { ok: false, regras: [], metas: null, erro: 'Arquivo contém meta(s) em formato inválido.' };
+      return recusar(() => t().regras.erroMeta);
     }
     return { ok: true, regras: regras.map(regraSemAspas), metas, erro: null };
   }
+}
+
+function recusar(erro: () => string): ResultadoValidacaoRegras {
+  return {
+    ok: false,
+    regras: [],
+    metas: null,
+    get erro() {
+      return erro();
+    },
+  };
 }
 
 function ehNomeCategoriaValido(valor: unknown): valor is Categoria {

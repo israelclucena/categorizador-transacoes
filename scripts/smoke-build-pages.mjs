@@ -121,7 +121,7 @@ try {
   const executablePath = resolveChromePath();
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ locale: 'pt-BR' });
     const errosConsole = [];
     page.on('pageerror', (erro) => errosConsole.push(String(erro)));
 

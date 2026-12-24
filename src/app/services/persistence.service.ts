@@ -1,4 +1,6 @@
 import { Injectable, OnDestroy, computed, signal } from '@angular/core';
+import { t } from '../idioma/idioma';
+import type { Textos } from '../idioma/textos.pt';
 import { Categoria, Transacao } from '../models/transaction';
 import { RegraCategorizacao } from '../models/rule';
 import { chaveRecorrenteSemAspas, regraSemAspas, transacaoSemAspas } from './aspas';
@@ -66,9 +68,8 @@ function temCategoria(dominio: Dominio): dominio is keyof DadosComCategoria {
   return (COM_CATEGORIA as readonly Dominio[]).includes(dominio);
 }
 
-const AVISO_CORROMPIDO = 'Dados salvos neste navegador ficaram corrompidos e foram ignorados. O conteúdo original continua guardado.';
-const AVISO_NAO_SALVO =
-  'Não foi possível salvar: armazenamento cheio ou bloqueado. As últimas mudanças estão só nesta aba. Baixe uma cópia para não perder nada.';
+/** Qual aviso mostrar; o texto sai no idioma da tela. */
+type Aviso = keyof Textos['armazenamento'];
 
 /**
  * Persistência local via localStorage — nenhum dado sai do navegador.
@@ -88,7 +89,7 @@ const AVISO_NAO_SALVO =
  */
 @Injectable({ providedIn: 'root' })
 export class PersistenceService implements OnDestroy {
-  private readonly _aviso = signal<string | null>(null);
+  private readonly _aviso = signal<Aviso | null>(null);
   private readonly _naoSalvos = signal<ReadonlySet<Dominio>>(new Set());
   private readonly disponivel = this.verificarDisponibilidade();
   private readonly estados = new Map<Dominio, Estado<unknown>>();
@@ -96,7 +97,10 @@ export class PersistenceService implements OnDestroy {
   private aoApagarEmOutraAba: () => void = () => undefined;
 
   /** Último aviso de armazenamento (dado ignorado, cota cheia etc.); null = nada a avisar agora. */
-  readonly aviso = this._aviso.asReadonly();
+  readonly aviso = computed(() => {
+    const aviso = this._aviso();
+    return aviso && t().armazenamento[aviso];
+  });
   /** A tela tem mudança que não coube no armazenamento: fechar a aba perde essa parte. */
   readonly temMudancaNaoSalva = computed(() => this._naoSalvos().size > 0);
 
@@ -394,12 +398,12 @@ export class PersistenceService implements OnDestroy {
     try {
       dados = JSON.parse(bruto);
     } catch {
-      this._aviso.set(AVISO_CORROMPIDO);
+      this._aviso.set('corrompido');
       return ilegivel;
     }
     if (dados && typeof dados === 'object' && 'versao' in dados && 'dados' in dados) {
       if (typeof dados.versao !== 'number' || dados.versao > VERSAO_ATUAL) {
-        this._aviso.set('Dados salvos por uma versão mais nova do app foram ignorados. O conteúdo original continua guardado.');
+        this._aviso.set('versaoNova');
         return ilegivel;
       }
       semAspas = 'semAspas' in dados && dados.semAspas === true;
@@ -407,7 +411,7 @@ export class PersistenceService implements OnDestroy {
     }
     const valido = this.validar(dominio, dados) as Omit<Leitura<DadosSalvos[D]>, 'legivel'> | null;
     if (!valido) {
-      this._aviso.set(AVISO_CORROMPIDO);
+      this._aviso.set('corrompido');
       return ilegivel;
     }
     return { ...valido, valor: semAspas ? valido.valor : this.tirarAspas(dominio, valido.valor), legivel: true };
@@ -428,11 +432,11 @@ export class PersistenceService implements OnDestroy {
   private validar(dominio: Dominio, dados: unknown): { valor: unknown; completa: boolean } | null {
     switch (dominio) {
       case 'transacoes':
-        return this.filtrar(dados, ehTransacaoValida, 'transações salvas');
+        return this.filtrar(dados, ehTransacaoValida, 'transacoesInvalidas');
       case 'regras':
-        return this.filtrar(dados, ehRegraValida, 'regras salvas');
+        return this.filtrar(dados, ehRegraValida, 'regrasInvalidas');
       case 'categorias':
-        return this.filtrar(dados, ehCategoriaValida, 'categorias salvas');
+        return this.filtrar(dados, ehCategoriaValida, 'categoriasInvalidas');
       case 'recorrentes-dispensadas':
         return this.filtrar(dados, ehNomeCategoriaValido);
       case 'nomes-antigos': {
@@ -446,7 +450,7 @@ export class PersistenceService implements OnDestroy {
         if (dados === null || typeof dados !== 'object' || Array.isArray(dados)) {
           return null;
         }
-        const validas = this.filtrar(Object.entries(dados), ehMetaValida, 'metas salvas');
+        const validas = this.filtrar(Object.entries(dados), ehMetaValida, 'metasInvalidas');
         return validas && { ...validas, valor: Object.fromEntries(validas.valor) };
       }
       case 'orcamento-mensal':
@@ -456,14 +460,14 @@ export class PersistenceService implements OnDestroy {
     }
   }
 
-  private filtrar<T>(dados: unknown, ehValido: (item: unknown) => item is T, nome?: string): { valor: T[]; completa: boolean } | null {
+  private filtrar<T>(dados: unknown, ehValido: (item: unknown) => item is T, aviso?: Aviso): { valor: T[]; completa: boolean } | null {
     if (!Array.isArray(dados)) {
       return null;
     }
     const valor = dados.filter(ehValido);
     const completa = valor.length === dados.length;
-    if (!completa && nome) {
-      this._aviso.set(`Algumas ${nome} estavam com formato inválido e foram ignoradas. O conteúdo original continua guardado.`);
+    if (!completa && aviso) {
+      this._aviso.set(aviso);
     }
     return { valor, completa };
   }
@@ -475,7 +479,7 @@ export class PersistenceService implements OnDestroy {
     const vazio = VAZIOS[dominio];
     let estado = (this.estados.get(dominio) ?? { bruto: null, base: vazio, atual: vazio, completa: true }) as Estado<DadosSalvos[D]>;
     if (!this.disponivel) {
-      this._aviso.set('Armazenamento deste navegador está indisponível — os dados não serão salvos ao fechar a aba.');
+      this._aviso.set('indisponivelAgora');
       this.marcarNaoSalvo(dominio);
       this.estados.set(dominio, { ...estado, atual: valor });
       if (valor !== recebido) {
@@ -502,7 +506,7 @@ export class PersistenceService implements OnDestroy {
       this.marcarSalvo(dominio);
     } catch {
       this.estados.set(dominio, { ...estado, atual });
-      this._aviso.set(AVISO_NAO_SALVO);
+      this._aviso.set('naoSalvo');
       this.marcarNaoSalvo(dominio);
     }
     if (atual !== recebido) {
@@ -534,7 +538,7 @@ export class PersistenceService implements OnDestroy {
     if (this._naoSalvos().has(dominio)) {
       this._naoSalvos.update((atual) => new Set([...atual].filter((item) => item !== dominio)));
     }
-    if (!this.temMudancaNaoSalva() && this._aviso() === AVISO_NAO_SALVO) {
+    if (!this.temMudancaNaoSalva() && this._aviso() === 'naoSalvo') {
       this._aviso.set(null);
     }
   }
@@ -546,7 +550,7 @@ export class PersistenceService implements OnDestroy {
       localStorage.removeItem(chaveTeste);
       return true;
     } catch {
-      this._aviso.set('Armazenamento deste navegador está indisponível (aba privada?) — os dados não serão salvos ao fechar a aba.');
+      this._aviso.set('indisponivel');
       return false;
     }
   }

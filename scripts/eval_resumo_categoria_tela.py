@@ -77,7 +77,10 @@ def check_ui_testids() -> None:
         "painel-resumo-mes-categoria": 'data-testid="painel-resumo-mes-categoria"' in texto,
         "tabela-resumo-mes-categoria": 'data-testid="tabela-resumo-mes-categoria"' in texto,
         "resumo-mes-categoria-vazio": 'data-testid="resumo-mes-categoria-vazio"' in texto,
-        "caption acessível": "Total, quantidade e percentual por categoria" in texto,
+        "caption acessível": (
+            "t().porCategoria.legenda" in texto
+            and "Total, quantidade e percentual por categoria" in (ROOT / "src/app/idioma/textos.pt.ts").read_text(encoding="utf-8")
+        ),
         "cabeçalhos scope=col": texto.count('<th scope="col">') >= 4,
         "tabela-responsiva (legibilidade 360px)": "tabela-resumo-mes-categoria tabela-responsiva" in texto,
     }

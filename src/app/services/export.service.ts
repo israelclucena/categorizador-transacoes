@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { Categoria, Transacao } from '../models/transaction';
 
 const BOM = '﻿';
@@ -89,7 +90,7 @@ export class ExportService {
     const aaaa = data.getFullYear();
     const mm = String(data.getMonth() + 1).padStart(2, '0');
     const dd = String(data.getDate()).padStart(2, '0');
-    return `transacoes-categorizadas-${aaaa}-${mm}-${dd}.csv`;
+    return `${t().lista.arquivoTransacoes}-${aaaa}-${mm}-${dd}.csv`;
   }
 
   /** Nome do arquivo do resumo mensal com a data de hoje (aaaa-mm-dd). */
@@ -97,6 +98,6 @@ export class ExportService {
     const aaaa = data.getFullYear();
     const mm = String(data.getMonth() + 1).padStart(2, '0');
     const dd = String(data.getDate()).padStart(2, '0');
-    return `resumo-mensal-categorias-${aaaa}-${mm}-${dd}.csv`;
+    return `${t().lista.arquivoResumo}-${aaaa}-${mm}-${dd}.csv`;
   }
 }

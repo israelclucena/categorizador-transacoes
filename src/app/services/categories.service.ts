@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { Categoria } from '../models/transaction';
 import { CategoriaItem, categoriasPadrao } from '../models/category';
 import { encontrarCategoria, NomesAntigos } from './nomes-categoria';
@@ -24,6 +25,18 @@ export class CategoriesService {
   readonly categoriasAtivas = computed(() => this._categorias().filter((categoria) => !categoria.arquivada));
   readonly nomesAtivos = computed(() => this.categoriasAtivas().map((categoria) => categoria.nome));
 
+  /** Nome mostrado das categorias de fábrica que ainda têm o nome de fábrica, no idioma da tela. */
+  private readonly traduzidas = computed(() => {
+    const nomes = new Map<Categoria, string>();
+    for (const categoria of this._categorias()) {
+      const traduzido = this.rotuloDe(categoria);
+      if (traduzido !== categoria.nome) {
+        nomes.set(categoria.nome, traduzido);
+      }
+    }
+    return nomes;
+  });
+
   constructor() {
     this.persistence.acompanhar('categorias', (categorias) => this._categorias.set(this.ouPadrao(categorias)));
     this.persistence.acompanhar('nomes-antigos', (nomes) => this._nomesAntigos.set(nomes));
@@ -34,15 +47,41 @@ export class CategoriesService {
     return salvas.length > 0 ? salvas : categoriasPadrao();
   }
 
+  /**
+   * Como mostrar uma categoria. Só o texto na tela muda com o idioma: o nome guardado, que é o que as
+   * transações, regras, metas, filtros e arquivos usam, continua o mesmo. Categoria criada ou renomeada
+   * pela pessoa aparece como ela escreveu.
+   */
+  rotulo(nome: Categoria): string {
+    return this.traduzidas().get(nome) ?? nome;
+  }
+
+  /** Mesmo papel de `rotulo`, a partir do item. O id de uma categoria de fábrica é o nome dela: se os dois
+   * ainda são iguais, ninguém a renomeou. Se outra já se chama como a tradução, fica o nome guardado, para
+   * não aparecerem duas iguais. */
+  rotuloDe({ id, nome }: CategoriaItem): string {
+    const padrao: Record<string, string> = t().categoriasPadrao;
+    if (id !== nome || !Object.hasOwn(padrao, nome)) {
+      return nome;
+    }
+    const traduzido = padrao[nome];
+    const usado = this._categorias().some((outra) => outra.id !== id && outra.nome.toLowerCase() === traduzido.toLowerCase());
+    return usado ? nome : traduzido;
+  }
+
   /** Nomes a oferecer num seletor: as ativas, mais a categoria atual mesmo que tenha sido arquivada (pra não quebrar a seleção já feita). */
   opcoesParaSelecao(categoriaAtual: string): string[] {
     const ativos = this.nomesAtivos();
     return ativos.includes(categoriaAtual) ? ativos : [...ativos, categoriaAtual];
   }
 
+  /** Já há uma categoria com esse nome, seja o guardado ou o que aparece na tela. */
   existeNome(nome: string, ignorarId?: string): boolean {
     const normalizado = nome.trim().toLowerCase();
-    return this._categorias().some((categoria) => categoria.id !== ignorarId && categoria.nome.toLowerCase() === normalizado);
+    return this._categorias().some(
+      (categoria) =>
+        categoria.id !== ignorarId && [categoria.nome, this.rotulo(categoria.nome)].some((usado) => usado.toLowerCase() === normalizado),
+    );
   }
 
   /** Cria uma categoria nova. Retorna null se o nome for vazio ou já existir (case-insensitive). */
@@ -65,7 +104,7 @@ export class CategoriesService {
   renomear(id: string, novoNome: string): string | null {
     const nomeLimpo = novoNome.trim();
     const atual = this._categorias().find((categoria) => categoria.id === id);
-    if (!atual || !nomeLimpo || atual.nome === nomeLimpo || this.existeNome(nomeLimpo, id)) {
+    if (!atual || !nomeLimpo || nomeLimpo === atual.nome || nomeLimpo === this.rotuloDe(atual) || this.existeNome(nomeLimpo, id)) {
       return null;
     }
     const nomeAnterior = atual.nome;

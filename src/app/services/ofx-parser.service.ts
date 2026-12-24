@@ -1,7 +1,9 @@
 import { Injectable } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { LinhaIgnorada } from './csv-parser.service';
 import { detectarFormatoNumerico, FormatoNumerico, Lido, lerValor } from './csv-valores';
-import { MOTIVO_LINHA_DE_SALDO, ehLinhaDeSaldo } from './linha-de-saldo';
+import { ehLinhaDeSaldo } from './linha-de-saldo';
+import { linhaIgnorada } from './linhas-ignoradas';
 
 export interface LinhaOfx {
   data: string;
@@ -97,19 +99,16 @@ export class OfxParserService {
     const numeroDaLinha = contadorDeLinhas(conteudo);
     for (const { texto, inicio, cortado } of blocos) {
       const lido: Lido<LinhaOfx> = cortado
-        ? { motivo: 'lançamento incompleto: o arquivo parece cortado' }
+        ? { motivo: () => t().motivos.lancamentoIncompleto }
         : this.lerBloco(texto, formato);
       if ('valor' in lido) {
         leitura.linhas.push(lido.valor);
       } else {
-        leitura.ignoradas.push({ linha: numeroDaLinha(inicio), motivo: lido.motivo });
+        leitura.ignoradas.push(linhaIgnorada(numeroDaLinha(inicio), lido.motivo));
       }
     }
     if (blocos.length > 0 && !blocos.at(-1)!.cortado && !/<\/OFX>/i.test(conteudo)) {
-      leitura.ignoradas.push({
-        linha: numeroDaLinha(conteudo.trimEnd().length),
-        motivo: 'o arquivo termina antes do fim: podem faltar lançamentos',
-      });
+      leitura.ignoradas.push(linhaIgnorada(numeroDaLinha(conteudo.trimEnd().length), () => t().motivos.arquivoTerminaAntes));
     }
     return leitura;
   }
@@ -126,11 +125,11 @@ export class OfxParserService {
   private lerBloco(bloco: string, formato: FormatoNumerico): Lido<LinhaOfx> {
     const data = normalizarDataOfx(this.campo(bloco, 'DTPOSTED') ?? '');
     if (!data) {
-      return { motivo: 'lançamento sem data reconhecida' };
+      return { motivo: () => t().motivos.lancamentoSemData };
     }
     const valorTexto = this.campo(bloco, 'TRNAMT');
     if (!valorTexto) {
-      return { motivo: 'lançamento sem valor' };
+      return { motivo: () => t().motivos.lancamentoSemValor };
     }
     const lido = lerValor(valorTexto, formato);
     if ('motivo' in lido) {
@@ -140,7 +139,7 @@ export class OfxParserService {
     const memo = this.campo(bloco, 'MEMO');
     const descricao = (nome && nome.length > 0 ? nome : memo) ?? '';
     if (ehLinhaDeSaldo(descricao)) {
-      return { motivo: MOTIVO_LINHA_DE_SALDO };
+      return { motivo: () => t().motivos.linhaDeSaldo };
     }
     const identificador = this.campo(bloco, 'FITID') ?? '';
     return { valor: { data, descricao, valor: lido.valor, identificador } };

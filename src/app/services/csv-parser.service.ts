@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { RegistroCsv, SeparadorCsv, lerRegistros } from './csv-registros';
 import {
   FormatoNumerico,
@@ -9,7 +10,8 @@ import {
   lerValor,
   pareceNumero,
 } from './csv-valores';
-import { MOTIVO_LINHA_DE_SALDO, ehLinhaDeSaldo } from './linha-de-saldo';
+import { ehLinhaDeSaldo } from './linha-de-saldo';
+import { linhaIgnorada } from './linhas-ignoradas';
 import { tirarAspasDeCampo } from './aspas';
 import { CABECALHO_EXPORTACAO, CABECALHOS_EXPORTACAO_ANTIGOS, PREFIXO_IDENTIFICADOR, desprotegerTexto } from './export.service';
 
@@ -85,15 +87,6 @@ interface ContextoLeitura {
   /** Arquivo exportado por uma versão que deixava as aspas do extrato na descrição. */
   exportadoComAspas: boolean;
 }
-
-const ROTULO_CAMPO_FALTANDO: Record<CampoCsv, string> = {
-  tipo: 'tipo',
-  data: 'data',
-  descricao: 'descrição',
-  valor: 'valor',
-  debito: 'débito',
-  credito: 'crédito',
-};
 
 const ALIASES_CAMPO: Record<CampoDaLinha, string[]> = {
   data: ['data', 'date'],
@@ -291,8 +284,9 @@ export class CsvParserService {
    * provável de ser a tabela de verdade), para a mensagem de erro ser acionável. */
   diagnosticarColunasFaltando(conteudo: string): string[] {
     const candidatos = this.candidatosCabecalho(conteudo);
+    const textos = t().importacao.faltando;
     if (candidatos.length === 0) {
-      return ['o arquivo está vazio'];
+      return [textos.arquivoVazio];
     }
     const { colunas, duvidosos } = candidatos
       .map(({ nomes }) => mapearColunasPorNomeAproximado(nomes))
@@ -302,10 +296,10 @@ export class CsvParserService {
     const campos = new Set(colunas.map((coluna) => coluna.campo));
     const faltando: string[] = [];
     if (!campos.has('data')) {
-      faltando.push(ROTULO_CAMPO_FALTANDO.data);
+      faltando.push(textos.data);
     }
     if (!campos.has('descricao')) {
-      faltando.push(ROTULO_CAMPO_FALTANDO.descricao);
+      faltando.push(textos.descricao);
     }
     const temDebito = campos.has('debito');
     const temCredito = campos.has('credito');
@@ -313,16 +307,14 @@ export class CsvParserService {
       return faltando;
     }
     if (duvidosos.length > 0) {
-      const nomes = duvidosos[0].map((coluna) => `"${coluna.nome}"`).join(' e ');
-      faltando.push(
-        `${ROTULO_CAMPO_FALTANDO[duvidosos[0][0].campo]} (há mais de uma coluna possível: ${nomes}; deixe só a que quer importar)`,
-      );
+      const nomes = duvidosos[0].map((coluna) => coluna.nome);
+      faltando.push(textos.duvidoso(textos[duvidosos[0][0].campo as CampoDaLinha], nomes));
     } else if (temDebito) {
-      faltando.push(`${ROTULO_CAMPO_FALTANDO.credito} (achei débito, mas falta a coluna de crédito)`);
+      faltando.push(textos.semCredito);
     } else if (temCredito) {
-      faltando.push(`${ROTULO_CAMPO_FALTANDO.debito} (achei crédito, mas falta a coluna de débito)`);
+      faltando.push(textos.semDebito);
     } else {
-      faltando.push('valor (ou débito e crédito separados)');
+      faltando.push(textos.valorOuDebitoECredito);
     }
     return faltando;
   }
@@ -362,7 +354,7 @@ export class CsvParserService {
       if ('valor' in lida) {
         leitura.linhas.push(lida.valor);
       } else {
-        leitura.ignoradas.push({ linha: registro.linha, motivo: lida.motivo });
+        leitura.ignoradas.push(linhaIgnorada(registro.linha, lida.motivo));
       }
     }
     return leitura;
@@ -451,11 +443,11 @@ export class CsvParserService {
   }
 
   /** Motivo para não confiar na posição dos campos da linha, ou null se ela está em ordem. */
-  private motivoDesalinhada({ campos }: RegistroCsv, contexto: ContextoLeitura): string | null {
+  private motivoDesalinhada({ campos }: RegistroCsv, contexto: ContextoLeitura): (() => string) | null {
     const posicoesDinheiro = Object.values(contexto.dinheiro);
     const necessarias = Math.max(contexto.data, contexto.descricao, ...posicoesDinheiro) + 1;
     if (campos.length < necessarias) {
-      return `faltam colunas (tem ${campos.length}, precisa de ${necessarias})`;
+      return () => t().motivos.faltamColunas(campos.length, necessarias);
     }
     if (campos.length <= contexto.largura) {
       return this.motivoCentavosSoltos(campos, contexto);
@@ -468,13 +460,13 @@ export class CsvParserService {
       contexto.separador === ',' &&
       posicoesDinheiro.some((posicao) => /^\d{1,2}$/.test(campos[posicao + 1] ?? ''));
     return (temSobra && numeroDepois) || centavosSoltos
-      ? 'tem mais colunas que o cabeçalho; valor ou descrição com separador precisa estar entre aspas'
+      ? () => t().motivos.colunasDemais
       : null;
   }
 
   /** -45,90 sem aspas num arquivo separado por vírgula vira dois campos. Se falta uma coluna no fim da
    * linha, a contagem fecha e só sobraria o -45. */
-  private motivoCentavosSoltos(campos: string[], { separador, dinheiro, comNumeroAoLado }: ContextoLeitura): string | null {
+  private motivoCentavosSoltos(campos: string[], { separador, dinheiro, comNumeroAoLado }: ContextoLeitura): (() => string) | null {
     const posicoes = Object.values(dinheiro);
     const partido = posicoes.find(
       (posicao) =>
@@ -487,7 +479,7 @@ export class CsvParserService {
     );
     return partido === undefined
       ? null
-      : `valor "${campos[partido]}" seguido de "${campos[partido + 1]}": se são os centavos, o valor precisa estar entre aspas`;
+      : () => t().motivos.centavosSoltos(campos[partido], campos[partido + 1]);
   }
 
   private lerLinha(registro: RegistroCsv, contexto: ContextoLeitura): Lido<LinhaCsv> {
@@ -505,10 +497,10 @@ export class CsvParserService {
       ? desprotegerTexto(texto)
       : (contexto.exportadoComAspas ? tirarAspasDeCampo(texto) : texto).replace(/\s*\n\s*/g, ' ');
     if (!descricao && !contexto.exportado) {
-      return { motivo: 'descrição vazia' };
+      return { motivo: () => t().motivos.descricaoVazia };
     }
     if (!contexto.exportado && ehLinhaDeSaldo(descricao)) {
-      return { motivo: MOTIVO_LINHA_DE_SALDO };
+      return { motivo: () => t().motivos.linhaDeSaldo };
     }
     const valor = this.lerDinheiro(campos, contexto);
     if ('motivo' in valor) {
@@ -531,12 +523,12 @@ export class CsvParserService {
     const { dinheiro, numeros, sinalDebito } = contexto;
     if ('valor' in dinheiro) {
       const texto = campos[dinheiro.valor];
-      return texto === '' ? { motivo: 'valor vazio' } : this.aplicarTipo(texto, lerValor(texto, numeros), campos, contexto);
+      return texto === '' ? { motivo: () => t().motivos.valorVazio } : this.aplicarTipo(texto, lerValor(texto, numeros), campos, contexto);
     }
     const textoDebito = campos[dinheiro.debito];
     const textoCredito = campos[dinheiro.credito];
     if (textoDebito === '' && textoCredito === '') {
-      return { motivo: 'débito e crédito vazios' };
+      return { motivo: () => t().motivos.debitoECreditoVazios };
     }
     const debito = lerValor(textoDebito || '0', numeros);
     if ('motivo' in debito) {
@@ -547,10 +539,10 @@ export class CsvParserService {
       return credito;
     }
     if (debito.valor !== 0 && credito.valor !== 0) {
-      return { motivo: 'débito e crédito preenchidos na mesma linha' };
+      return { motivo: () => t().motivos.debitoECreditoJuntos };
     }
     if (debito.valor < 0 && sinalDebito === 'misturado') {
-      return { motivo: `débito "${textoDebito}" negativo numa coluna que também tem positivos` };
+      return { motivo: () => t().motivos.debitoNegativo(textoDebito) };
     }
     return { valor: credito.valor - Math.abs(debito.valor) };
   }
@@ -563,20 +555,20 @@ export class CsvParserService {
     }
     const textoTipo = campos[contexto.tipo] ?? '';
     const tipo = lerTipo(textoTipo);
-    const semCerteza = { motivo: `tipo "${textoTipo}" não diz se o valor é débito ou crédito` };
+    const semCerteza = { motivo: () => t().motivos.tipoIndefinido(textoTipo) };
     if (!contexto.sinalVemDoTipo) {
       if (contexto.soMarcaCredito && textoTipo === '' && lido.valor > 0) {
         return semCerteza;
       }
       return (tipo === 'debito' || /^debitos? /.test(normalizarNomeColuna(textoTipo))) && lido.valor > 0
-        ? { motivo: `valor "${texto}" positivo marcado como débito, mas os outros débitos são negativos` }
+        ? { motivo: () => t().motivos.positivoComoDebito(texto) }
         : lido;
     }
     if (tipo === null) {
       return semCerteza;
     }
     if (lido.valor < 0) {
-      return { motivo: `valor "${texto}" negativo marcado como "${textoTipo}", mas o arquivo usa valores sem sinal` };
+      return { motivo: () => t().motivos.negativoComTipo(texto, textoTipo) };
     }
     return { valor: tipo === 'debito' ? 0 - lido.valor : lido.valor };
   }

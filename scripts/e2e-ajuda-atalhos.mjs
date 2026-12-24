@@ -160,7 +160,7 @@ async function main() {
   const executablePath = resolveChromePath();
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
-    const page = await browser.newPage({ viewport: { width: 360, height: 760 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
     await page.goto(url);
 
     // --- 1) Primeira visita: abre sozinho ---

@@ -143,7 +143,7 @@ async function main() {
       .slice(1); // sem cabeçalho
     const totalEsperado = linhasAmostra.reduce((soma, linha) => soma + Number(linha.split(',').pop()), 0);
 
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     // O painel "Como usar" abre sozinho na primeira visita e a
     // sobreposição dele intercepta os cliques deste fluxo -- marca como já
     // visto antes de navegar, igual a um usuário que já passou por ele. A
@@ -207,7 +207,7 @@ async function main() {
     await page.close();
 
     // --- Mobile 360px: clicar no exemplo e chegar ao resumo sem overflow
-    const pageMobile = await browser.newPage({ viewport: { width: 360, height: 760 } });
+    const pageMobile = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
     await pageMobile.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });

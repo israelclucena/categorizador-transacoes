@@ -150,7 +150,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
     const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     // O painel "Como usar" abre sozinho na primeira visita e
     // intercepta os clicks deste fluxo, que não testa onboarding -- marca
     // como já visto antes de navegar, igual um usuário que já passou por ele.

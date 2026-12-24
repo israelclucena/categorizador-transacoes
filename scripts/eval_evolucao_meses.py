@@ -99,7 +99,8 @@ def check_componente_proprio() -> None:
         "select-categoria-evolucao": 'data-testid="select-categoria-evolucao"' in texto_html,
         "evolucao-grafico com role=img + aria-label": 'role="img"' in texto_html and '[attr.aria-label]="descricaoAcessivel()"' in texto_html,
         "evolucao-tabela (equivalente leitor de tela)": 'data-testid="evolucao-tabela"' in texto_html,
-        "lacuna rotulada, não zero": "evolucao-lacuna-" in texto_html and "sem dados" in texto_html,
+        "lacuna rotulada, não zero": "evolucao-lacuna-" in texto_html and "t().evolucao.semDados" in texto_html
+        and "semDados: 'sem dados'" in (ROOT / "src/app/idioma/textos.pt.ts").read_text(encoding="utf-8"),
     }
     ok_estrutura = all(checks_estrutura.values())
     record("app-evolucao-meses expõe a estrutura acessível (seletor, gráfico, tabela, lacuna)", ok_estrutura, str(checks_estrutura))

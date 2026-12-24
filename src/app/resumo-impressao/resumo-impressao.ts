@@ -1,11 +1,14 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, input, output } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, inject, input, output } from '@angular/core';
+import { t } from '../idioma/idioma';
 import { ButtonComponent, SelectComponent } from 'ng-m3';
 import { Categoria, Transacao } from '../models/transaction';
 import type { ComparativoCategoria } from '../app';
-import { EstadoMeta, ROTULOS_ESTADO_META } from '../services/metas.service';
+import { EstadoMeta, ICONES_ESTADO_META } from '../services/metas.service';
+import { NomeCategoriaPipe } from '../nome-categoria/nome-categoria';
+import { CategoriesService } from '../services/categories.service';
 import { ProgressoOrcamento } from '../services/orcamento.service';
 import { OrcamentoMesComponent } from '../orcamento-mes/orcamento-mes';
-import { DataBrPipe, PercentualPipe, ReaisPipe, formatarPercentual, formatarReais } from '../formato/formato';
+import { DataPipe, PercentualPipe, ReaisPipe, formatarPercentual, formatarReais, rotuloMes } from '../formato/formato';
 
 export interface ItemCategoriaMesResumo {
   categoria: Categoria;
@@ -26,12 +29,15 @@ export interface ItemMetaMesResumo extends ItemCategoriaMesResumo {
 
 @Component({
   selector: 'app-resumo-impressao',
-  imports: [DataBrPipe, PercentualPipe, ReaisPipe, ButtonComponent, SelectComponent, OrcamentoMesComponent],
+  imports: [DataPipe, NomeCategoriaPipe, PercentualPipe, ReaisPipe, ButtonComponent, SelectComponent, OrcamentoMesComponent],
   templateUrl: './resumo-impressao.html',
   styleUrl: './resumo-impressao.css',
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class ResumoImpressaoComponent {
+  protected readonly t = t;
+  private readonly categoriesService = inject(CategoriesService);
+
   readonly progressoOrcamentoMesResumo = input.required<ProgressoOrcamento>();
   readonly mesesDisponiveis = input.required<string[]>();
   readonly mesResumoEfetivo = input.required<string | null>();
@@ -50,37 +56,28 @@ export class ResumoImpressaoComponent {
   readonly mudarMes = output<string>();
   readonly imprimir = output<void>();
 
-  /** "2026-01" -> "01/2026", para o rótulo do mês. */
-  rotuloMes(mes: string): string {
-    const [ano, mesNumero] = mes.split('-');
-    return `${mesNumero}/${ano}`;
-  }
+  protected readonly rotuloMes = rotuloMes;
 
   protected readonly abs = Math.abs;
 
-  rotuloEstadoMeta(estado: EstadoMeta): string {
-    return ROTULOS_ESTADO_META[estado].texto;
-  }
-
   iconeEstadoMeta(estado: EstadoMeta): string {
-    return ROTULOS_ESTADO_META[estado].icone;
+    return ICONES_ESTADO_META[estado];
   }
 
   /** Texto alternativo da barra de progresso da meta de uma categoria, pra leitor de tela (role="img"). */
   descricaoProgressoMeta(item: ItemMetaMesResumo): string {
+    const categoria = this.categoriesService.rotulo(item.categoria);
     if (item.meta === null || item.percentualMeta === null) {
-      return `${item.categoria}: sem meta definida.`;
+      return t().metas.barraSemMeta(categoria);
     }
-    return (
-      `${item.categoria}: gastou ${formatarReais(item.valorMesMeta)} de uma meta de ${formatarReais(item.meta)}` +
-      ` (${formatarPercentual(item.percentualMeta)} por cento). ${this.rotuloEstadoMeta(item.estadoMeta)}.`
+    return t().metas.barra(
+      categoria,
+      formatarReais(item.valorMesMeta),
+      null,
+      formatarReais(item.meta),
+      formatarPercentual(item.percentualMeta),
+      t().metas.estados[item.estadoMeta],
     );
-  }
-
-  /** Texto do sinal da comparação com o mês anterior, lido pelo leitor de tela e mostrado na tela
-   * (requisito: sinal indicado por texto, não só cor/seta). */
-  rotuloSinalComparativo(sinal: ComparativoCategoria['sinal']): string {
-    return sinal === 'subiu' ? 'subiu' : sinal === 'caiu' ? 'caiu' : 'estável';
   }
 
   /** Seta decorativa (aria-hidden no template) que acompanha o texto do sinal. */

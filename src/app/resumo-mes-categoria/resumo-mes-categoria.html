@@ -1,16 +1,16 @@
 <section
   class="cartao"
-  aria-label="Resumo por categoria do recorte"
+  [attr.aria-label]="t().porCategoria.rotulo"
   data-testid="painel-resumo-mes-categoria"
 >
-  <h2 class="titulo-cartao">Resumo por categoria — {{ titulo() }}</h2>
+  <h2 class="titulo-cartao">{{ t().porCategoria.titulo }} — {{ titulo() }}</h2>
   <p class="legenda-cartao">
-    Do maior valor para o menor, com os mesmos filtros da lista de transações.
+    {{ t().porCategoria.explicacao }}
   </p>
   <div class="recorte-corpo">
     @if (itens().length === 0) {
       <p class="resumo-mes-categoria-vazio" data-testid="resumo-mes-categoria-vazio">
-        Nenhuma transação neste recorte.
+        {{ t().porCategoria.nenhuma }}
       </p>
     } @else {
       <div data-testid="painel-grafico-categorias">
@@ -25,7 +25,7 @@
               class="barra-linha"
               [attr.data-testid]="'barra-resumo-mes-categoria-' + item.categoria"
             >
-              <span class="barra-rotulo">{{ item.categoria }}</span>
+              <span class="barra-rotulo">{{ item.categoria | nomeCategoria }}</span>
               <span class="barra-trilha">
                 <span
                   class="barra-fill"
@@ -42,32 +42,31 @@
         </div>
 
         <details class="ver-tabela" data-testid="tabela-recorte">
-          <summary>Ver como tabela, com a quantidade</summary>
+          <summary>{{ t().porCategoria.verTabela }}</summary>
           <table
             class="tabela-resumo-mes-categoria tabela-responsiva"
             data-testid="tabela-resumo-mes-categoria"
           >
             <caption class="apenas-leitor-de-tela">
-              Total, quantidade e percentual por categoria do recorte atual. Atualiza ao corrigir a
-              categoria de uma transação ou ao desfazer uma correção.
+              {{ t().porCategoria.legenda }}
             </caption>
             <thead>
               <tr>
-                <th scope="col">Categoria</th>
-                <th scope="col" class="numero">Total</th>
-                <th scope="col" class="numero">Quantidade</th>
-                <th scope="col" class="numero">% do recorte</th>
+                <th scope="col">{{ t().comum.categoria }}</th>
+                <th scope="col" class="numero">{{ t().comum.total }}</th>
+                <th scope="col" class="numero">{{ t().porCategoria.quantidade }}</th>
+                <th scope="col" class="numero">{{ t().porCategoria.percentual }}</th>
               </tr>
             </thead>
             <tbody>
               @for (item of itens(); track item.categoria) {
                 <tr [attr.data-testid]="'resumo-mes-categoria-linha-' + item.categoria">
-                  <td data-label="Categoria">{{ item.categoria }}</td>
-                  <td data-label="Total" class="numero" [class.entrada]="item.valor > 0">
+                  <td [attr.data-label]="t().comum.categoria">{{ item.categoria | nomeCategoria }}</td>
+                  <td [attr.data-label]="t().comum.total" class="numero" [class.entrada]="item.valor > 0">
                     {{ item.valor | reais }}
                   </td>
-                  <td data-label="Quantidade" class="numero">{{ item.quantidade }}</td>
-                  <td data-label="% do recorte" class="numero">
+                  <td [attr.data-label]="t().porCategoria.quantidade" class="numero">{{ item.quantidade }}</td>
+                  <td [attr.data-label]="t().porCategoria.percentual" class="numero">
                     {{ item.percentual | percentual }}%
                   </td>
                 </tr>
@@ -82,19 +81,17 @@
       <div
         class="metas-categoria"
         role="group"
-        aria-label="Metas por categoria"
+        [attr.aria-label]="t().metas.titulo"
         data-testid="metas-categoria"
       >
-        <h3 class="metas-categoria-titulo">Metas por categoria — {{ mesMeta() }}</h3>
+        <h3 class="metas-categoria-titulo">{{ t().metas.titulo }} — {{ mesMeta() }}</h3>
         <p class="legenda-cartao">
-          Quanto você já gastou da meta mensal em {{ mesMeta() }}: o mês escolhido no filtro ou, com
-          todos os meses, o mais recente. Conta o mês inteiro, mesmo com outros filtros ligados.
-          Deixe em branco para não acompanhar.
+          {{ t().metas.explicacao(mesMeta()) }}
         </p>
         @for (item of metas(); track item.categoria) {
           <div class="meta-linha" [attr.data-testid]="'meta-linha-' + item.categoria">
             <label class="meta-rotulo" [attr.for]="'meta-input-' + item.categoria">{{
-              item.categoria
+              item.categoria | nomeCategoria
             }}</label>
             <input
               type="text"
@@ -104,15 +101,15 @@
               [id]="'meta-input-' + item.categoria"
               [attr.data-testid]="'meta-input-' + item.categoria"
               [value]="paraCampo(item.meta)"
-              placeholder="Sem meta"
-              [attr.aria-label]="'Meta mensal para ' + item.categoria"
+              [placeholder]="t().metas.semMeta"
+              [attr.aria-label]="t().metas.campo(item.categoria | nomeCategoria)"
               (change)="aoMudarCampo(item.categoria, $any($event.target))"
             />
             @if (item.meta === null) {
               <span
                 class="apenas-leitor-de-tela"
                 [attr.data-testid]="'meta-estado-' + item.categoria"
-                >Sem meta definida</span
+                >{{ t().metas.estados['sem-meta'] }}</span
               >
             } @else {
               <span class="meta-trilha" role="img" [attr.aria-label]="descricaoProgressoMeta(item)">
@@ -134,8 +131,14 @@
                 <span aria-hidden="true" class="meta-icone">{{
                   iconeEstadoMeta(item.estadoMeta)
                 }}</span>
-                {{ rotuloEstadoMeta(item.estadoMeta) }}: {{ item.valorMesMeta | reais }} de
-                {{ item.meta | reais }} ({{ item.percentualMeta! | percentual }}%)
+                {{ t().metas.estados[item.estadoMeta] }}:
+                {{
+                  t().metas.situacao(
+                    item.valorMesMeta | reais,
+                    item.meta | reais,
+                    item.percentualMeta! | percentual
+                  )
+                }}
               </span>
             }
             @if (avisoMeta()?.categoria === item.categoria) {
@@ -143,7 +146,7 @@
                 class="meta-aviso"
                 role="alert"
                 [attr.data-testid]="'meta-aviso-' + item.categoria"
-                >{{ avisoMeta()!.texto }}</span
+                >{{ avisoMeta()!.texto() }}</span
               >
             }
           </div>

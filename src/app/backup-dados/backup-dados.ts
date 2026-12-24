@@ -1,10 +1,13 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { mensagem, t } from '../idioma/idioma';
 import { ButtonComponent } from 'ng-m3';
 import { AvisoParecidasComponent } from '../aviso-parecidas/aviso-parecidas';
+import { NomeCategoriaPipe } from '../nome-categoria/nome-categoria';
 import { Transacao } from '../models/transaction';
 import { RegraCategorizacao } from '../models/rule';
 import { CategoriaItem } from '../models/category';
 import { Tema } from '../services/tema.service';
+import { CategoriesService } from '../services/categories.service';
 import { BackupCompleto, BackupService, ModoRestauracao, PlanoRestauracao } from '../services/backup.service';
 
 /**
@@ -17,12 +20,14 @@ import { BackupCompleto, BackupService, ModoRestauracao, PlanoRestauracao } from
  */
 @Component({
   selector: 'app-backup-dados',
-  imports: [AvisoParecidasComponent, ButtonComponent],
+  imports: [AvisoParecidasComponent, ButtonComponent, NomeCategoriaPipe],
   templateUrl: './backup-dados.html',
   styleUrl: './backup-dados.css',
 })
 export class BackupDadosComponent {
+  protected readonly t = t;
   private readonly backupService = inject(BackupService);
+  private readonly categoriesService = inject(CategoriesService);
 
   readonly transacoes = input.required<Transacao[]>();
   readonly regras = input.required<RegraCategorizacao[]>();
@@ -35,7 +40,7 @@ export class BackupDadosComponent {
 
   readonly restaurar = output<PlanoRestauracao>();
 
-  protected readonly erro = signal<string | null>(null);
+  protected readonly erro = mensagem(null);
   private readonly backupValidado = signal<BackupCompleto | null>(null);
   protected readonly modoEscolhido = signal<ModoRestauracao>('juntar');
   /** O que a pessoa escolheu fazer com as parecidas; null enquanto ela não mexe na opção. */
@@ -101,15 +106,22 @@ export class BackupDadosComponent {
       const conteudo = await arquivo.text();
       const resultado = this.backupService.validar(conteudo);
       if (!resultado.ok) {
-        this.erro.set(resultado.erro ?? 'Arquivo de backup inválido.');
+        this.erro.set(() => resultado.erro ?? t().copia.erroFormato);
         return;
       }
       this.backupValidado.set(resultado.dados);
     } catch {
-      this.erro.set('Não foi possível ler o arquivo selecionado.');
+      this.erro.set(() => t().comum.naoFoiPossivelLer);
     } finally {
       input.value = '';
     }
+  }
+
+  /** Categoria do arquivo como aparece na tela: a de fábrica sai no idioma escolhido, mesmo que aqui ela já
+   * tenha sido renomeada. */
+  protected nomeNaCopia(nome: string): string {
+    const item = this.backupValidado()?.categorias.find((categoria) => categoria.nome === nome);
+    return item ? this.categoriesService.rotuloDe(item) : nome;
   }
 
   escolherModo(modo: ModoRestauracao): void {

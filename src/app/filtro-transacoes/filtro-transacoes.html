@@ -1,11 +1,11 @@
 <div class="filtro-transacoes">
   <div class="filtros-linha">
     <label class="campo-filtro">
-      Buscar por descrição
+      {{ t().filtros.buscar }}
       <input
         type="search"
         class="input-padrao"
-        placeholder="Ex.: uber, mercado..."
+        [placeholder]="t().filtros.exemplo"
         [value]="busca()"
         data-testid="filtro-busca"
         (input)="buscaChange.emit($any($event.target).value)"
@@ -22,11 +22,11 @@
     data-testid="mais-filtros"
   >
     <summary>
-      Filtrar por categoria{{ etiquetasDisponiveis().length > 0 ? ', etiqueta' : '' }} e valor
+      {{ t().filtros.mais(etiquetasDisponiveis().length > 0) }}
     </summary>
     <div class="filtros-campos">
       <fieldset class="campo-filtro campo-categorias" data-testid="filtro-categorias">
-        <legend>Categoria (uma ou mais; as setas andam entre elas)</legend>
+        <legend>{{ t().filtros.categoria }}</legend>
         <div
           class="lista-categorias"
           #listaCategorias
@@ -35,7 +35,7 @@
         >
           @for (categoria of categoriasDisponiveis(); track categoria) {
             <iu-checkbox
-              [label]="categoria"
+              [label]="categoria | nomeCategoria"
               [checked]="estaSelecionada(categoria)"
               [disabled]="somenteSemCategoria()"
               [attr.data-testid]="'filtro-categoria-' + categoria"
@@ -44,8 +44,8 @@
           }
           <iu-checkbox
             class="opcao-sem-categoria"
-            label="Só sem categoria"
-            ariaLabel="Só sem categoria — mostra só as transações sem categoria (Outros)"
+            [label]="t().filtros.soSemCategoria"
+            [ariaLabel]="t().filtros.soSemCategoriaDescricao"
             [checked]="somenteSemCategoria()"
             data-testid="filtro-sem-categoria"
             (change)="somenteSemCategoriaChange.emit($event)"
@@ -55,7 +55,7 @@
 
       @if (etiquetasDisponiveis().length > 0) {
         <fieldset class="campo-filtro campo-etiquetas" data-testid="filtro-etiquetas">
-          <legend>Etiqueta (uma ou mais)</legend>
+          <legend>{{ t().filtros.etiqueta }}</legend>
           <div class="lista-etiquetas-filtro">
             @for (etiqueta of etiquetasDisponiveis(); track etiqueta) {
               <iu-checkbox
@@ -70,27 +70,27 @@
       }
 
       <fieldset class="campo-filtro campo-faixa-valor">
-        <legend>Valor (saídas são negativas)</legend>
+        <legend>{{ t().filtros.valor }}</legend>
         <div class="par-valor">
           <label>
-            Mínimo
+            {{ t().filtros.minimo }}
             <input
               type="text"
               autocomplete="off"
               class="input-padrao"
-              placeholder="Sem mínimo"
+              [placeholder]="t().filtros.semMinimo"
               [value]="valorMinTexto()"
               data-testid="filtro-valor-min"
               (input)="valorMinChange.emit($any($event.target).value)"
             />
           </label>
           <label>
-            Máximo
+            {{ t().filtros.maximo }}
             <input
               type="text"
               autocomplete="off"
               class="input-padrao"
-              placeholder="Sem máximo"
+              [placeholder]="t().filtros.semMaximo"
               [value]="valorMaxTexto()"
               data-testid="filtro-valor-max"
               (input)="valorMaxChange.emit($any($event.target).value)"
@@ -103,14 +103,14 @@
 
   <div class="filtros-rodape">
     <p class="filtros-resumo" role="status" aria-live="polite" data-testid="filtros-resumo">
-      {{ contagem() }} {{ contagem() === 1 ? 'transação' : 'transações' }}, saldo de
+      {{ t().filtros.resumo(contagem()) }}
       <span>{{ total() | reais }}</span>.
     </p>
     <iu-button
       variant="text"
       size="sm"
-      label="Limpar filtros"
-      ariaLabel="Limpar filtros de busca, categoria, sem categoria, valor e mês"
+      [label]="t().filtros.limpar"
+      [ariaLabel]="t().filtros.limparDescricao"
       [disabled]="!temFiltrosAtivos()"
       data-testid="botao-limpar-filtros"
       (clicked)="limpar.emit()"

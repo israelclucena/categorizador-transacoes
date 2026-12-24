@@ -549,6 +549,11 @@
   min-width: 0;
 }
 
+/* Os nomes em inglês são mais compridos ("Entertainment"). */
+:host:lang(en) .painel-regras iu-select {
+  width: 10.5rem;
+}
+
 .nova-categoria {
   display: flex;
   gap: 0.5rem;
@@ -619,12 +624,8 @@
     padding: 1rem 1rem 3rem;
   }
 
-  .cabecalho-titulo {
-    flex-basis: 100%;
-  }
-
   .cabecalho h1 {
-    font-size: 1.375rem;
+    font-size: 1.25rem;
   }
 
   .painel-importacao,

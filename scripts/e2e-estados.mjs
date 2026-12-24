@@ -144,7 +144,7 @@ async function main() {
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
     // --- Estado 1: vazio (primeira visita) ---
-    const page = await browser.newPage({ viewport: { width: 360, height: 760 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
     // O painel "Como usar" abre sozinho na primeira visita e a
     // sobreposição dele intercepta os cliques deste fluxo -- marca como já
     // visto antes de navegar, igual a um usuário que já passou por ele. A
@@ -191,7 +191,7 @@ async function main() {
     await page.close();
 
     // --- Estado 3: erro (fetch do CSV de exemplo falha) ---
-    const pageErro = await browser.newPage({ viewport: { width: 360, height: 760 } });
+    const pageErro = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
     await pageErro.route('**/dados-exemplo.csv', (route) => route.abort('failed'));
     await pageErro.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');

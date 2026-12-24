@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Categoria } from '../models/transaction';
 import { avisoValorInvalido, lerDecimal } from '../formato/formato';
+import { t } from '../idioma/idioma';
 import { emCentavos } from './centavos';
 import { juntar } from './juntar';
 import { trocarCategorias } from './nomes-categoria';
@@ -21,14 +22,9 @@ export interface ProgressoMeta {
 /** A partir de quantos % da meta o estado vira "perto" (dentro de 80%..100% inclusive). Acima de 100% vira "acima". */
 const LIMIAR_PERTO = 80;
 
-/** Texto e ícone (caractere, não depende de fonte de ícones) de cada estado da meta --
- * nunca só a cor, pra quem não distingue cor também entender o estado. */
-export const ROTULOS_ESTADO_META: Record<EstadoMeta, { texto: string; icone: string }> = {
-  'sem-meta': { texto: 'Sem meta definida', icone: '' },
-  dentro: { texto: 'Dentro da meta', icone: '✓' },
-  perto: { texto: 'Perto da meta', icone: '⚠' },
-  acima: { texto: 'Acima da meta', icone: '✕' },
-};
+/** Ícone (caractere, não depende de fonte de ícones) de cada estado da meta. Sempre acompanha o texto de
+ * `t().metas.estados` -- nunca só a cor, pra quem não distingue cor também entender o estado. */
+export const ICONES_ESTADO_META: Record<EstadoMeta, string> = { 'sem-meta': '', dentro: '✓', perto: '⚠', acima: '✕' };
 
 /** Calcula o progresso de uma categoria contra a meta definida pra ela. Pura (sem DI), pra ser
  * testada direto. Gasto negativo (despesa) e positivo (receita) usam o valor absoluto -- a meta é
@@ -79,11 +75,12 @@ export class MetasService {
   }
 
   /** Define a meta pelo que foi digitado no campo; vazio ou zero a remove. Texto que não é um valor não
-   * muda nada: devolve o porquê, para a tela dizer. */
-  definirPeloTexto(categoria: Categoria, texto: string): string | null {
+   * muda nada: devolve o porquê, para a tela dizer com o nome que a categoria tem nela (`rotulo`). */
+  definirPeloTexto(categoria: Categoria, texto: string, rotulo = (): string => categoria): (() => string) | null {
     const valor = lerDecimal(texto);
     if (valor === null && texto.trim() !== '') {
-      return avisoValorInvalido(texto, `a meta de ${categoria}`, this.obter(categoria));
+      const atual = this.obter(categoria);
+      return () => avisoValorInvalido(texto, t().metas.noAviso(rotulo()), atual);
     }
     this.definir(categoria, valor ?? 0);
     return null;

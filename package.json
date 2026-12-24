@@ -13,6 +13,7 @@
     "verificar:ci": "npm run lint && npm test && npm run build",
     "screenshots": "node scripts/capture-screenshots.mjs",
     "screenshots:fluxo": "node scripts/capture-fluxo-completo.mjs",
+    "screenshots:en": "node scripts/capture-screenshots-en.mjs",
     "e2e": "node scripts/e2e-fluxo-completo.mjs",
     "demo": "node scripts/serve-dist.mjs",
     "demo:smoke": "node scripts/smoke-demo.mjs",

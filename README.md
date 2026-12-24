@@ -19,6 +19,11 @@ componentes da biblioteca [ng-m3](https://github.com/israelclucena/ng-m3)
 > botão **Apagar tudo** (com confirmação) remove tudo que foi salvo
 > localmente.
 
+> 🌐 **Tela em português ou inglês:** a 1ª visita segue o idioma do navegador, e
+> o seletor **PT · EN** no topo troca a qualquer momento (a escolha fica
+> salva). Os valores continuam em reais, escritos do jeito de cada idioma, e os
+> seus dados nunca são traduzidos.
+
 ## Problema
 
 Quem organiza as próprias finanças manualmente perde tempo categorizando
@@ -51,6 +56,7 @@ o CSV categorizado. Quadros individuais em
 
 ```bash
 npm run screenshots:fluxo   # sobe ng serve temporário, roda o fluxo real, monta o GIF com ffmpeg, mata o servidor no final
+npm run screenshots:en      # as mesmas telas em inglês, usadas no README.en.md
 ```
 
 | Mobile (360px) — importado | Mobile (360px) — regra aprendida | Mobile (360px) — categorias | Desktop — corrigido | Desktop — resumo mensal p/ impressão |
@@ -276,13 +282,12 @@ npm run demo:smoke    # mesma coisa, mas automático: abre a home, importa o
                       # CSV de exemplo com Playwright real e fecha tudo sozinho
 ```
 
-Tamanho do bundle de produção (`npm run build`, medido em 2026-12-23):
-**891.51 kB** raw / **167.37 kB** transferência estimada (carga inicial,
-já com o service worker da seção "Instalar como app" abaixo); o resumo para
-impressão e o painel de dividir transação ficam fora dela e só são baixados
-quando abertos; `leaflet` fica num chunk
-lazy à parte (só carrega se o mapa for usado). Acima do aviso de
-700 kB do `angular.json` e dentro do limite (`maximumError: 1MB`).
+Tamanho do bundle de produção (`npm run build`, medido em 2026-12-24):
+**652.05 kB** raw / **137.86 kB** transferência estimada na carga inicial, já com o
+service worker da seção "Instalar como app" abaixo, mais uns 25 kB dos textos
+do idioma em uso. O outro idioma, o resumo para impressão e o painel de dividir
+transação só são baixados quando precisam. Fica abaixo do aviso de 700 kB do
+`angular.json`, que `scripts/eval_pacote_inicial.py` cobra.
 
 ### Página de apresentação
 
@@ -307,6 +312,7 @@ dist/pages/
 ├── index.en.html       # apresentação (en)
 ├── apresentacao.css
 ├── screenshot-demo.png
+├── screenshot-demo.en.png
 ├── 404.html            # fallback do host estático (= index.html)
 └── app/                # build Angular completo (a demo em si)
 ```
@@ -420,6 +426,10 @@ Cobertura:
   das transações que chegaram a cada um.
 - `importar-de-novo.spec.ts` — o que é repetido, o que é só parecido e o que
   precisa continuar entrando, inclusive com dados da primeira versão.
+- `idioma/textos.spec.ts`, `tela-em-ingles.spec.ts` e `troca-de-idioma.spec.ts`
+  — os dois idiomas têm exatamente as mesmas chaves, não sobra português na
+  tela em inglês nos fluxos principais e trocar de idioma no meio não muda nada
+  do que está salvo. No navegador: `python3 scripts/eval_idioma.py`.
 - `contas-que-batem.spec.ts` — saldo, resumo, metas, orçamento, exportações e
   impressão contam o mesmo, em centavos.
 - `App` — fluxo completo importar → categorizar → corrigir categoria,
@@ -467,6 +477,12 @@ Cobertura:
   módulo vazio no importmap do `index.html`. Ao usar um componente novo da
   ng-m3, tire o módulo dele das duas listas. Divisão e resumo para impressão
   são carregados só quando abertos.
+- **O idioma muda o que se lê, nunca o que se guarda.** Os textos ficam num
+  arquivo por idioma (`src/app/idioma/`), carregado sob demanda; o inglês é
+  tipado pelo português, então chave que falta não compila. As categorias de
+  fábrica continuam guardadas com o nome em português e só são traduzidas na
+  tela: regras, metas, filtros, exportação e cópia de segurança funcionam
+  trocando de idioma.
 - **Prioridade por ordem de lista, não timestamp.** `RulesService.sugerir`
   percorre a lista em ordem e a primeira regra que casar vence; regra nova
   entra no topo. Isso dá ao usuário controle explícito (mover regra pra cima/
@@ -538,6 +554,7 @@ Toda função citada acima tem um eval com placar que a confere de verdade
 | Continuar de onde parou | `scripts/eval_persistencia_local.py`, `scripts/eval_duas_abas.py` |
 | Exportação em CSV (transações e resumo mensal) | `scripts/eval_export_resumo.py` |
 | Etiquetas e nota por transação | `scripts/eval_etiquetas_nota.py` |
+| Tela em português ou inglês | `scripts/eval_idioma.py` |
 
 ## Licença
 
