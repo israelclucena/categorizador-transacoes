@@ -67,6 +67,26 @@ async function esperarServiceWorkerAtivo(page, prazoMs = 20000) {
   );
 }
 
+/** Nomes `md-*` presentes na tela que o navegador não conhece (ficariam invisíveis, sem erro). */
+async function componentesSemRegistro(page) {
+  return page.evaluate(() => {
+    const nomes = [];
+    const visitar = (raiz) => {
+      for (const el of raiz.querySelectorAll('*')) {
+        if (el.localName.startsWith('md-') && !customElements.get(el.localName)) nomes.push(el.localName);
+        if (el.shadowRoot) visitar(el.shadowRoot);
+      }
+    };
+    visitar(document);
+    return [...new Set(nomes)];
+  });
+}
+
+async function assertComponentes(page, tela) {
+  const faltando = await componentesSemRegistro(page);
+  assert(`${tela}: todo componente do Material está registrado`, faltando.length === 0, faltando.join(', '));
+}
+
 const { server, port } = await startServer(0);
 const url = `http://localhost:${port}/`;
 
@@ -92,8 +112,13 @@ try {
     const controlado = await page.evaluate(() => !!navigator.serviceWorker.controller);
     assert('depois de recarregar (ainda online), a página fica sob controle do service worker', controlado);
 
+    const jsBaixados = () =>
+      page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.endsWith('.js')).length);
+
     // --- corta a rede de verdade (não é só "offline visual": o contexto do navegador para de responder requests) ---
     await context.setOffline(true);
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
 
     // --- recarrega offline: shell inteiro (JS/CSS/HTML/manifesto) precisa vir do cache do service worker ---
     await page.reload();
@@ -104,6 +129,8 @@ try {
     );
     assert('offline, logo após recarregar, mostra o estado vazio (app shell funcionando)', await page.locator('[data-testid="estado-vazio"]').isVisible());
 
+    await assertComponentes(page, 'estado vazio');
+
     // --- importa o exemplo offline: fetch('dados-exemplo.csv') também precisa vir do cache (ver ngsw-config.json) ---
     await page.locator('[data-testid="botao-carregar-exemplo"]').click();
     await page.waitForSelector('[data-testid="painel-resumo"]', { timeout: 10000 });
@@ -112,13 +139,39 @@ try {
     const linhasTabela = page.locator('.painel-tabela tbody tr');
     assert('offline, o resumo mostra transações importadas do exemplo', (await linhasTabela.count()) > 0, `total=${await linhasTabela.count()}`);
 
-    await context.setOffline(false);
+    // --- etiqueta e correção de categoria: mostram o chip removível e a lista de regras ---
+    const etiqueta = page.locator('app-editor-etiquetas input').first();
+    await etiqueta.fill('offline');
+    await etiqueta.press('Enter');
+    await page.locator('app-editor-etiquetas md-input-chip').first().waitFor({ timeout: 10000 });
+    await page.evaluate(() => {
+      const select = document.querySelector('.painel-tabela md-outlined-select');
+      select.value = [...select.options].find((o) => o.value !== select.value).value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.locator('.tabela-regras md-icon-button').first().waitFor({ timeout: 10000 });
+    await assertComponentes(page, 'lista, filtros e regras');
+
+    // --- partes sob demanda, nunca abertas antes: só existem no cache do service worker ---
+    let antes = await jsBaixados();
+    await page.locator('[data-testid^="dividir-"]').first().click();
+    await page.waitForSelector('[data-testid="painel-dividir-transacao"]', { timeout: 10000 });
+    assert('offline, a divisão abre pela 1ª vez com o código vindo do cache', (await jsBaixados()) > antes);
+    await assertComponentes(page, 'divisão');
+
+    antes = await jsBaixados();
+    await page.locator('[data-testid="botao-abrir-resumo-impressao"]').click();
+    await page.waitForSelector('[data-testid="folha-resumo"]', { timeout: 10000 });
+    assert('offline, o resumo para impressão abre pela 1ª vez com o código vindo do cache', (await jsBaixados()) > antes);
+    await assertComponentes(page, 'resumo para impressão');
+
+    assert('nenhum erro de página no fluxo offline inteiro', errosConsole.length === 0, errosConsole.join('; '));
     await page.close();
   } finally {
     await browser.close();
   }
 } finally {
-  await new Promise((resolve) => server.close(resolve));
+  if (server.listening) await new Promise((resolve) => server.close(resolve));
 }
 
 const total = resultados.length;

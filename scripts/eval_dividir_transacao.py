@@ -131,7 +131,7 @@ def check_agregacoes_expandidas() -> None:
     path = ROOT / "src/app/app.ts"
     texto = path.read_text(encoding="utf-8")
     checks = {
-        "totalPorCategoria usa transacoesExpandidas": "for (const transacao of this.transacoesExpandidas())" in texto,
+        "metasCategorias usa transacoesExpandidas": "this.filtroMes() === 'todos' ? this.transacoesExpandidas()" in texto,
         "resumoCategoriasRecorte usa transacoesFiltradasExpandidas": "this.agruparPorCategoria(this.transacoesFiltradasExpandidas())" in texto,
         "resumoMensalPorCategoria usa transacoesFiltradasExpandidas": "for (const transacao of this.transacoesFiltradasExpandidas())" in texto,
         "evolução dos últimos meses usa transacoesExpandidas": "for (const transacao of this.transacoesExpandidas())" in texto,

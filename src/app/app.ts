@@ -20,6 +20,7 @@ import { BackupDadosComponent } from './backup-dados/backup-dados';
 import { DividirTransacaoComponent } from './dividir-transacao/dividir-transacao';
 import { DivisaoService } from './services/divisao.service';
 import { EditorEtiquetasComponent } from './editor-etiquetas/editor-etiquetas';
+import { GradeTransacoesDirective } from './grade-transacoes/grade-transacoes';
 import { AcoesTransacoesComponent } from './acoes-transacoes/acoes-transacoes';
 import { PainelAnalisesComponent } from './painel-analises/painel-analises';
 import { PainelResumoComponent } from './painel-resumo/painel-resumo';
@@ -138,6 +139,7 @@ export interface MesValorEvolucao {
     DividirTransacaoComponent,
     EditorEtiquetasComponent,
     FiltroTransacoesComponent,
+    GradeTransacoesDirective,
     ImportarLoteComponent,
     LinhasIgnoradasComponent,
     AcoesTransacoesComponent,
@@ -343,14 +345,6 @@ export class App {
    * contar em cada categoria da sua parte, não na categoria "congelada" da linha original. */
   protected readonly transacoesExpandidas = computed(() => this.divisaoService.expandir(this.transacoes()));
 
-  protected readonly totalPorCategoria = computed(() => {
-    const totais = new Map<Categoria, number>();
-    for (const transacao of this.transacoesExpandidas()) {
-      totais.set(transacao.categoria, (totais.get(transacao.categoria) ?? 0) + transacao.valor);
-    }
-    return [...totais.entries()].sort((a, b) => b[1] - a[1]);
-  });
-
   protected readonly totalGeral = computed(() =>
     this.transacoes().reduce((soma, transacao) => soma + transacao.valor, 0),
   );
@@ -382,23 +376,7 @@ export class App {
     return maior.valor > 0 ? maior : null;
   });
 
-  /** Categorias ordenadas por valor absoluto (maior primeiro), com percentual do total e largura da barra (0-100, relativa à maior categoria). */
-  protected readonly categoriasOrdenadas = computed(() => {
-    const totais = this.totalPorCategoria();
-    const somaAbsoluta = totais.reduce((soma, [, valor]) => soma + Math.abs(valor), 0);
-    const maiorAbsoluto = totais.reduce((maior, [, valor]) => Math.max(maior, Math.abs(valor)), 0);
-    return [...totais]
-      .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
-      .map(([categoria, valor]) => ({
-        categoria,
-        valor,
-        percentual: somaAbsoluta > 0 ? (Math.abs(valor) / somaAbsoluta) * 100 : 0,
-        largura: maiorAbsoluto > 0 ? (Math.abs(valor) / maiorAbsoluto) * 100 : 0,
-      }));
-  });
-
-  /** Total e quantidade por etiqueta, de TODAS as transações (mesmo recorte do gráfico "Por
-   * categoria", não do filtro da tela) -- uma transação com 2 etiquetas entra na soma das duas.
+  /** Total e quantidade por etiqueta, de TODAS as transações (não do filtro da tela) -- uma transação com 2 etiquetas entra na soma das duas.
    * Alimenta o bloco recolhido "Por etiqueta" no resumo. */
   protected readonly totalPorEtiqueta = computed(() => {
     const totais = new Map<string, { valor: number; quantidade: number }>();
@@ -499,15 +477,6 @@ export class App {
       this.filtroMes() !== 'todos',
   );
 
-  /** Índice da linha com foco (tabindex roving) na tabela de transações; clampado ao recorte
-   * filtrado atual, pra nunca apontar pra uma linha que o filtro já escondeu. */
-  private readonly indiceLinhaFocadaBruto = signal(0);
-  protected readonly indiceLinhaFocada = computed(() => {
-    const total = this.transacoesFiltradas().length;
-    if (total === 0) return 0;
-    return Math.min(this.indiceLinhaFocadaBruto(), total - 1);
-  });
-
   /** Mês escolhido se ainda estiver entre os disponíveis; senão o mais recente (ou null, sem transações). */
   protected readonly mesResumoEfetivo = computed(() => {
     const meses = this.mesesDisponiveis();
@@ -559,8 +528,7 @@ export class App {
   protected readonly categoriasMesResumo = computed(() => this.agruparPorCategoria(this.transacoesDoMesResumo()));
 
   /** Progresso de meta por categoria do mês do resumo de impressão -- mesmo cálculo do painel da tela
-   * principal (`resumoCategoriasRecorte`), mas sobre as categorias do mês impresso em vez do recorte
-   * filtrado. Categoria sem meta definida entra com `meta: null` / estado `'sem-meta'`. */
+   * principal (`metasCategorias`), mas sobre as categorias do mês impresso. Categoria sem meta definida entra com `meta: null` / estado `'sem-meta'`. */
   protected readonly metasMesResumo = computed(() => this.compararComMetas(this.categoriasMesResumo(), this.transacoesDoMesResumo()));
 
   /** Junta a cada categoria a meta dela e o quanto `doMes` já gastou. É a mesma conta do orçamento e do
@@ -676,12 +644,16 @@ export class App {
 
   /** Total, quantidade e percentual por categoria do recorte filtrado na tela principal (busca + categoria + mês) —
    * exibido abaixo da tabela de transações; recalcula sozinho a cada correção de categoria ou desfazer, por
-   * derivar de `transacoesFiltradas`, que por sua vez deriva do signal `transacoes`. Cada item já traz a meta
-   * da categoria (se houver) e o progresso contra ela do gasto de um mês só (`mesMeta`): a meta é mensal, então
-   * com todos os meses na tela a soma deles não serve para comparar. */
-  protected readonly resumoCategoriasRecorte = computed(() => {
-    const doMes = this.transacoesFiltradasExpandidas().filter((transacao) => transacao.data.slice(0, 7) === this.mesMeta());
-    return this.compararComMetas(this.agruparPorCategoria(this.transacoesFiltradasExpandidas()), doMes);
+   * derivar de `transacoesFiltradas`, que por sua vez deriva do signal `transacoes`. */
+  protected readonly resumoCategoriasRecorte = computed(() => this.agruparPorCategoria(this.transacoesFiltradasExpandidas()));
+
+  /** Categorias que podem receber meta, com o que já gastaram dela. A meta fala do mês inteiro: dos filtros
+   * da tela só vale o mês, nunca a busca, o valor, a etiqueta ou a categoria. Com todos os meses, a lista
+   * traz todas as categorias e o gasto continua sendo o de um mês só (`mesMeta`). */
+  protected readonly metasCategorias = computed(() => {
+    const doMes = (mes: string) => this.transacoesExpandidas().filter((transacao) => transacao.data.slice(0, 7) === mes);
+    const listadas = this.filtroMes() === 'todos' ? this.transacoesExpandidas() : doMes(this.filtroMes());
+    return this.compararComMetas(this.agruparPorCategoria(listadas), doMes(this.mesMeta()));
   });
 
   /** Mês (aaaa-mm) comparado com as metas: o do filtro ou, com todos os meses, o mais recente importado. */
@@ -881,18 +853,6 @@ export class App {
     this.recorrenciaService.dispensar(item.chave);
     this.anuncio.set(`"${item.nome}" marcada como não recorrente.`);
   }
-
-  /** Texto alternativo do gráfico de barras, para leitores de tela (role="img" + aria-label). */
-  protected readonly descricaoGraficoCategorias = computed(() => {
-    const itens = this.categoriasOrdenadas();
-    if (itens.length === 0) {
-      return 'Gráfico de barras por categoria: nenhuma transação importada.';
-    }
-    const partes = itens.map(
-      (item) => `${item.categoria}: ${formatarReais(item.valor)} (${formatarPercentual(item.percentual)} por cento do total)`,
-    );
-    return `Gráfico de barras por categoria, do maior para o menor. ${partes.join('. ')}.`;
-  });
 
   async onArquivoSelecionado(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
@@ -1545,7 +1505,7 @@ export class App {
   }
 
   /** Ativado pelo link "Pular para as transações" (1ª parada de Tab da página): foca direto a
-   * linha atualmente ativa da tabela (tabindex roving — ver aoTeclaNaLinha), ou, se o filtro não
+   * linha atualmente ativa da tabela (tabindex roving — ver GradeTransacoesDirective), ou, se o filtro não
    * encontrou nenhuma, a mensagem de estado vazio do filtro -- nunca deixa o link não fazer nada. */
   protected pularParaTransacoes(): void {
     const linhaAtiva = document.querySelector<HTMLElement>('.tabela-transacoes tbody tr[tabindex="0"]');
@@ -1554,45 +1514,6 @@ export class App {
       return;
     }
     document.querySelector<HTMLElement>('[data-testid="estado-vazio-filtro"]')?.focus();
-  }
-
-  /** Navegação por teclado na linha de transação focada (tabindex roving — só a linha ativa está
-   * no tab order; as demais ficam em tabindex="-1"): ↑/↓ move o foco pra linha vizinha sem precisar
-   * de Tab, Enter abre o seletor de categoria daquela linha pra trocar. O Ctrl/Cmd+Z de desfazer
-   * continua funcionando com uma linha focada — este handler não bloqueia a propagação do evento
-   * pro listener global em `onAtalhoTeclado`. */
-  protected aoTeclaNaLinha(event: KeyboardEvent, indice: number): void {
-    const linhaAtual = event.currentTarget as HTMLTableRowElement;
-
-    // A tecla tem de ter sido pressionada com a PRÓPRIA linha focada, não um descendente (o
-    // seletor de categoria aberto por Enter, por exemplo): keydown de dentro do seletor também
-    // borbulha até aqui (a linha é ancestral dele no DOM), e sem este guard o ArrowDown que o
-    // menu do seletor usa pra navegar entre opções seria "roubado" pra mover de linha também.
-    if (event.target !== linhaAtual) {
-      return;
-    }
-
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      const vizinha = (
-        event.key === 'ArrowDown' ? linhaAtual.nextElementSibling : linhaAtual.previousElementSibling
-      ) as HTMLElement | null;
-      if (!vizinha) {
-        return;
-      }
-      event.preventDefault();
-      linhaAtual.tabIndex = -1;
-      vizinha.tabIndex = 0;
-      vizinha.focus();
-      this.indiceLinhaFocadaBruto.set(indice + (event.key === 'ArrowDown' ? 1 : -1));
-      return;
-    }
-
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      const seletor = linhaAtual.querySelector<HTMLElement>('md-outlined-select');
-      seletor?.focus();
-      seletor?.click();
-    }
   }
 
   /** Reversão do que a ação que acabou de rodar mudou nas transações desde `antes`. */

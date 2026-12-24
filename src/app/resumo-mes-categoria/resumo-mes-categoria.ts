@@ -9,6 +9,10 @@ export interface ItemResumoCategoriaRecorte {
   quantidade: number;
   percentual: number;
   largura: number;
+}
+
+export interface ItemMetaCategoria {
+  categoria: Categoria;
   meta: number | null;
   /** Quanto a categoria gastou no mês comparado com a meta, sempre positivo. */
   valorMesMeta: number;
@@ -17,6 +21,7 @@ export interface ItemResumoCategoriaRecorte {
   larguraMeta: number;
 }
 
+/** Para onde foi o dinheiro, por categoria: barras, a mesma conta em tabela com a quantidade, e as metas. */
 @Component({
   selector: 'app-resumo-mes-categoria',
   imports: [PercentualPipe, ReaisPipe],
@@ -28,6 +33,8 @@ export class ResumoMesCategoriaComponent {
 
   readonly titulo = input.required<string>();
   readonly itens = input.required<ItemResumoCategoriaRecorte[]>();
+  /** Categorias do mês com a meta de cada uma; não acompanha busca, valor, etiqueta nem categoria. */
+  readonly metas = input.required<ItemMetaCategoria[]>();
   readonly descricao = input.required<string>();
   /** Rótulo do mês comparado com as metas ("03/2026"). */
   readonly mesMeta = input.required<string>();
@@ -41,7 +48,7 @@ export class ResumoMesCategoriaComponent {
   }
 
   /** Texto alternativo da barra de progresso da meta de uma categoria, pra leitor de tela (role="img"). */
-  descricaoProgressoMeta(item: ItemResumoCategoriaRecorte): string {
+  descricaoProgressoMeta(item: ItemMetaCategoria): string {
     if (item.meta === null || item.percentualMeta === null) {
       return `${item.categoria}: sem meta definida.`;
     }

@@ -200,21 +200,30 @@ async function main() {
 
     // --- Corrigir a categoria da 1a transação SOMENTE com teclado (nenhum
     // page.mouse / .click() a partir daqui). Navega por Tab, em vez de
-    // contar um número fixo de pressões, até o foco entrar no select da
+    // contar um número fixo de pressões, até o foco entrar na linha da
     // 1a transação -- contar Tabs é frágil (depende de onde o foco estava
-    // antes), o alvo real é esse elemento específico.
+    // antes), o alvo real é esse elemento específico. Dali, Enter abre a
+    // edição da linha já na lista de categorias.
+    const linhaTestid = primeiroTestid.replace('categoria-', 'linha-transacao-');
     let chegou = false;
     for (let i = 0; i < 200 && !chegou; i++) {
       await page.keyboard.press('Tab');
       chegou = await page.evaluate(
-        (testid) => document.activeElement?.closest(`[data-testid="${testid}"]`) != null,
-        primeiroTestid,
+        (testid) => document.activeElement?.getAttribute('data-testid') === testid,
+        linhaTestid,
       );
     }
-    assert('navegação por Tab (sem mouse) chega no select de categoria da 1a transação', chegou);
+    assert('navegação por Tab (sem mouse) chega na linha da 1a transação', chegou);
 
     await page.keyboard.press('Enter'); // abre o menu do select no item atualmente selecionado
     await delay(200);
+    assert(
+      'Enter na linha põe o foco no select de categoria da 1a transação',
+      await page.evaluate(
+        (testid) => document.activeElement?.closest(`[data-testid="${testid}"]`) != null,
+        primeiroTestid,
+      ),
+    );
     await page.keyboard.press('ArrowDown'); // Transporte -> Moradia
     await delay(150);
     await page.keyboard.press('ArrowDown'); // Moradia -> Lazer

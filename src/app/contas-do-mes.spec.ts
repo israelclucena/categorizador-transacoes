@@ -54,7 +54,7 @@ describe('App: contas do mês, repetidas e renomear categoria', () => {
       app.atualizarMeta('Alimentação', '400');
       fixture.detectChanges();
 
-      const item = app['resumoCategoriasRecorte']().find((linha) => linha.categoria === 'Alimentação')!;
+      const item = app['metasCategorias']().find((linha) => linha.categoria === 'Alimentação')!;
       expect(item).toMatchObject({ valor: -900, percentualMeta: 75, estadoMeta: 'dentro' });
       const tela = fixture.nativeElement as HTMLElement;
       expect(tela.querySelector('[data-testid="metas-categoria"]')!.textContent).toContain('03/2026');
@@ -71,7 +71,7 @@ describe('App: contas do mês, repetidas e renomear categoria', () => {
       app.importarCsv('data,descricao,valor\n2026-01-05,Mercado Exemplo,-300.00\n2026-02-05,Uber Exemplo,-20.00');
       app.atualizarMeta('Alimentação', '400');
 
-      const item = app['resumoCategoriasRecorte']().find((linha) => linha.categoria === 'Alimentação')!;
+      const item = app['metasCategorias']().find((linha) => linha.categoria === 'Alimentação')!;
       expect(item.percentualMeta).toBe(0);
     });
 
@@ -81,7 +81,60 @@ describe('App: contas do mês, repetidas e renomear categoria', () => {
       app.atualizarMeta('Alimentação', '400');
       app.atualizarFiltroMes('2026-01');
 
-      expect(app['resumoCategoriasRecorte']()[0].percentualMeta).toBe(25);
+      expect(app['metasCategorias']()[0].percentualMeta).toBe(25);
+    });
+
+    describe('fala do mês inteiro', () => {
+      const CSV_DO_MES = `data,descricao,valor
+2026-01-05,Mercado Exemplo,-100.00
+2026-01-06,Mercado Bairro,-200.00
+2026-01-07,Uber Exemplo,-50.00
+2026-02-05,Mercado Exemplo,-40.00`;
+
+      function abrirEmJaneiro() {
+        const fixture = TestBed.createComponent(App);
+        const app = fixture.componentInstance;
+        app.importarCsv(CSV_DO_MES);
+        app.atualizarMeta('Alimentação', '400');
+        app.adicionarEtiqueta(app['transacoes']()[0].id, 'casa');
+        app.atualizarFiltroMes('2026-01');
+        return { fixture, app };
+      }
+
+      const FILTROS: [string, (app: App) => void][] = [
+        ['busca', (app) => app.atualizarBusca('bairro')],
+        ['busca que não acha nada', (app) => app.atualizarBusca('inexistente')],
+        ['valor mínimo', (app) => app.atualizarFiltroValorMin('-150')],
+        ['valor máximo', (app) => app.atualizarFiltroValorMax('-150')],
+        ['etiqueta', (app) => app.atualizarFiltroEtiqueta({ etiqueta: 'casa', selecionada: true })],
+        ['categoria', (app) => app.atualizarFiltroCategoria({ categoria: 'Transporte', selecionada: true })],
+        ['só sem categoria', (app) => app.atualizarFiltroSemCategoria(true)],
+      ];
+
+      it.each(FILTROS)('%s muda o resumo, não a meta', (_, filtrar) => {
+        const { fixture, app } = abrirEmJaneiro();
+        const metasAntes = app['metasCategorias']();
+        const resumoAntes = app['resumoCategoriasRecorte']();
+        expect(metasAntes.map((item) => [item.categoria, item.valorMesMeta])).toEqual([
+          ['Alimentação', 300],
+          ['Transporte', 50],
+        ]);
+
+        filtrar(app);
+        fixture.detectChanges();
+
+        expect(app['resumoCategoriasRecorte']()).not.toEqual(resumoAntes);
+        expect(app['metasCategorias']()).toEqual(metasAntes);
+        const estado = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="meta-estado-Alimentação"]')!;
+        expect(estado.textContent).toContain('300,00');
+      });
+
+      it('o mês escolhido continua valendo, com ou sem busca', () => {
+        const { app } = abrirEmJaneiro();
+        app.atualizarBusca('uber');
+        app.atualizarFiltroMes('2026-02');
+        expect(app['metasCategorias']().map((item) => [item.categoria, item.percentualMeta])).toEqual([['Alimentação', 10]]);
+      });
     });
   });
 

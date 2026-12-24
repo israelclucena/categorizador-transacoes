@@ -4,13 +4,16 @@
   data-testid="painel-resumo-mes-categoria"
 >
   <h2 class="titulo-cartao">Resumo por categoria — {{ titulo() }}</h2>
-  @if (itens().length === 0) {
-    <p class="resumo-mes-categoria-vazio" data-testid="resumo-mes-categoria-vazio">
-      Nenhuma transação neste recorte.
-    </p>
-  } @else {
-    <div class="recorte-corpo">
-      <div>
+  <p class="legenda-cartao">
+    Do maior valor para o menor, com os mesmos filtros da lista de transações.
+  </p>
+  <div class="recorte-corpo">
+    @if (itens().length === 0) {
+      <p class="resumo-mes-categoria-vazio" data-testid="resumo-mes-categoria-vazio">
+        Nenhuma transação neste recorte.
+      </p>
+    } @else {
+      <div data-testid="painel-grafico-categorias">
         <div
           class="barras-resumo-mes-categoria"
           role="img"
@@ -73,7 +76,9 @@
           </table>
         </details>
       </div>
+    }
 
+    @if (metas().length > 0) {
       <div
         class="metas-categoria"
         role="group"
@@ -83,9 +88,10 @@
         <h3 class="metas-categoria-titulo">Metas por categoria — {{ mesMeta() }}</h3>
         <p class="legenda-cartao">
           Quanto você já gastou da meta mensal em {{ mesMeta() }}: o mês escolhido no filtro ou, com
-          todos os meses, o mais recente. Deixe em branco para não acompanhar.
+          todos os meses, o mais recente. Conta o mês inteiro, mesmo com outros filtros ligados.
+          Deixe em branco para não acompanhar.
         </p>
-        @for (item of itens(); track item.categoria) {
+        @for (item of metas(); track item.categoria) {
           <div class="meta-linha" [attr.data-testid]="'meta-linha-' + item.categoria">
             <label class="meta-rotulo" [attr.for]="'meta-input-' + item.categoria">{{
               item.categoria
@@ -143,6 +149,6 @@
           </div>
         }
       </div>
-    </div>
-  }
+    }
+  </div>
 </section>

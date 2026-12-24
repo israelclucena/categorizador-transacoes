@@ -265,8 +265,8 @@ td.numero.entrada {
   color: var(--md-sys-color-sucesso);
 }
 
-/* Barra horizontal rotulada (categoria + trilha + valor), usada no gráfico de "Por categoria"
-   (app-painel-resumo) e no resumo por categoria do recorte (app-resumo-mes-categoria). */
+/* Barra horizontal rotulada (categoria + trilha + valor), usada no resumo por categoria da
+   tela (app-resumo-mes-categoria) e na folha de impressão (app-resumo-impressao). */
 .barra-linha {
   display: grid;
   grid-template-columns: 6.5rem minmax(3rem, 1fr) 11rem;
@@ -454,6 +454,8 @@ td.numero.entrada {
   .painel-tabela {
     max-height: 36rem;
     overflow: auto;
+    /* A linha focada pelo teclado não para atrás do cabeçalho fixo. */
+    scroll-padding-top: 2.75rem;
   }
 
   .tabela-transacoes thead th {

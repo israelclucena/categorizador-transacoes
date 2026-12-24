@@ -190,7 +190,7 @@ async function main() {
         lerReais(await page.locator('[data-testid="resumo-maior-gasto"]').innerText()) === 1410.6,
     );
 
-    const barras = page.locator('[data-testid="grafico-barras"] .barra-linha');
+    const barras = page.locator('[data-testid="barras-resumo-mes-categoria"] .barra-linha');
     assert('gráfico por categoria tem ao menos 1 barra', (await barras.count()) > 0);
 
     const linhasRegras = page.locator('[data-testid="painel-regras"] tbody tr');

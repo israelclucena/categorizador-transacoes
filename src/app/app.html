@@ -180,8 +180,14 @@
                 <td>Na lista de transações, mover o foco entre as linhas</td>
               </tr>
               <tr>
+                <td><kbd>←</kbd> / <kbd>→</kbd></td>
+                <td>Andar entre as colunas da linha</td>
+              </tr>
+              <tr>
                 <td><kbd>Enter</kbd></td>
-                <td>Com uma linha focada, abrir o seletor para trocar a categoria</td>
+                <td>
+                  Editar a linha e trocar a categoria; <kbd>Tab</kbd> vai para os outros campos
+                </td>
               </tr>
               <tr>
                 <td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td>
@@ -193,7 +199,7 @@
               </tr>
               <tr>
                 <td><kbd>Esc</kbd></td>
-                <td>Fechar esta ajuda</td>
+                <td>Sair da edição da linha ou fechar esta ajuda</td>
               </tr>
             </tbody>
           </table>
@@ -423,36 +429,52 @@
               Nenhuma transação encontrada com estes filtros.
             </p>
           } @else {
-            <table class="tabela-transacoes">
-              <caption class="apenas-leitor-de-tela">
-                Lista de transações. Em uma linha, use as setas para cima e para baixo para mover
-                entre linhas e Enter para abrir a troca de categoria.
+            <table
+              class="tabela-transacoes"
+              appGradeTransacoes
+              role="grid"
+              aria-label="Lista de transações"
+              aria-describedby="ajuda-tabela-transacoes"
+            >
+              <caption class="apenas-leitor-de-tela" id="ajuda-tabela-transacoes">
+                Use as setas para cima e para baixo para mover entre as linhas e para os lados para
+                ler cada coluna. Enter edita a linha, Tab anda entre os campos dela e Esc sai da
+                edição.
               </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Data</th>
-                  <th scope="col">Descrição</th>
-                  <th scope="col" class="numero">Valor</th>
-                  <th scope="col">Categoria</th>
-                  <th scope="col">Ações</th>
-                  <th scope="col">Etiquetas</th>
-                  <th scope="col">Nota</th>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">Data</th>
+                  <th role="columnheader" scope="col">Descrição</th>
+                  <th role="columnheader" scope="col" class="numero">Valor</th>
+                  <th role="columnheader" scope="col">Categoria</th>
+                  <th role="columnheader" scope="col">Ações</th>
+                  <th role="columnheader" scope="col">Etiquetas</th>
+                  <th role="columnheader" scope="col">Nota</th>
                 </tr>
               </thead>
-              <tbody>
-                @for (transacao of transacoesFiltradas(); track transacao.id; let i = $index) {
+              <tbody role="rowgroup">
+                @for (transacao of transacoesFiltradas(); track transacao.id) {
                   <tr
-                    [attr.tabindex]="i === indiceLinhaFocada() ? 0 : -1"
+                    role="row"
+                    tabindex="-1"
                     [attr.data-testid]="'linha-transacao-' + transacao.id"
                     [attr.aria-label]="descricaoLinha(transacao)"
-                    (keydown)="aoTeclaNaLinha($event, i)"
                   >
-                    <td class="data">{{ transacao.data | dataBr }}</td>
-                    <td class="descricao">{{ transacao.descricao }}</td>
-                    <td class="numero" [class.entrada]="transacao.valor > 0">
+                    <td role="gridcell" aria-readonly="true" class="data">
+                      {{ transacao.data | dataBr }}
+                    </td>
+                    <td role="gridcell" aria-readonly="true" class="descricao">
+                      {{ transacao.descricao }}
+                    </td>
+                    <td
+                      role="gridcell"
+                      aria-readonly="true"
+                      class="numero"
+                      [class.entrada]="transacao.valor > 0"
+                    >
                       {{ transacao.valor | reais }}
                     </td>
-                    <td class="coluna-categoria">
+                    <td role="gridcell" class="coluna-categoria">
                       <div class="celula-categoria">
                         @if (transacao.partes) {
                           <iu-chip
@@ -494,7 +516,7 @@
                         }
                       </div>
                     </td>
-                    <td class="transacao-acoes">
+                    <td role="gridcell" class="transacao-acoes">
                       @if (transacao.partes) {
                         <iu-button
                           variant="outlined"
@@ -515,7 +537,7 @@
                         ></iu-button>
                       }
                     </td>
-                    <td class="coluna-etiquetas">
+                    <td role="gridcell" class="coluna-etiquetas">
                       <app-editor-etiquetas
                         [transacaoId]="transacao.id"
                         [descricaoTransacao]="transacao.descricao"
@@ -525,7 +547,7 @@
                         (remover)="removerEtiquetaDaTransacao(transacao.id, $event)"
                       ></app-editor-etiquetas>
                     </td>
-                    <td class="coluna-nota">
+                    <td role="gridcell" class="coluna-nota">
                       <input
                         type="text"
                         class="input-padrao"
@@ -540,8 +562,8 @@
                   </tr>
                   @if (transacaoEmDivisao(); as transacaoDividir) {
                     @if (transacaoDividir.id === transacao.id) {
-                      <tr class="linha-divisao">
-                        <td colspan="7">
+                      <tr class="linha-divisao" role="row">
+                        <td role="gridcell" colspan="7">
                           @defer (on immediate) {
                             <app-dividir-transacao
                               [transacao]="transacaoDividir"
@@ -595,9 +617,15 @@
         </section>
       </section>
 
+      <app-resumo-mes-categoria
+        [titulo]="filtroMes() !== 'todos' ? rotuloMes(filtroMes()) : 'todos os meses'"
+        [mesMeta]="rotuloMes(mesMeta())"
+        [itens]="resumoCategoriasRecorte()"
+        [metas]="metasCategorias()"
+        [descricao]="descricaoResumoCategoriasRecorte()"
+      ></app-resumo-mes-categoria>
+
       <app-painel-analises
-        [categoriasOrdenadas]="categoriasOrdenadas()"
-        [descricaoGraficoCategorias]="descricaoGraficoCategorias()"
         [itensEvolucaoMeses]="itensEvolucaoMeses()"
         [categoriasEvolucaoMeses]="categoriasEvolucaoMeses()"
         [categoriaEvolucaoSelecionada]="categoriaEvolucaoSelecionada()"
@@ -613,13 +641,6 @@
         (renomearEtiqueta)="renomearEtiquetaGlobal($event)"
         (removerEtiqueta)="removerEtiquetaGlobal($event)"
       ></app-painel-analises>
-
-      <app-resumo-mes-categoria
-        [titulo]="filtroMes() !== 'todos' ? rotuloMes(filtroMes()) : 'todos os meses'"
-        [mesMeta]="rotuloMes(mesMeta())"
-        [itens]="resumoCategoriasRecorte()"
-        [descricao]="descricaoResumoCategoriasRecorte()"
-      ></app-resumo-mes-categoria>
     } @else {
       <section
         class="cartao estado-vazio-painel"

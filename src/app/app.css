@@ -138,11 +138,18 @@
   margin-bottom: 1rem;
 }
 
-/* Linha da tabela de transações (tabindex roving: setas movem o foco entre linhas). box-shadow
-   não renderiza de forma confiável em <tr> entre browsers — outline funciona nesse elemento. */
-.tabela-transacoes tbody tr:focus-visible {
+/* Linha ou célula da tabela de transações com o foco do teclado. box-shadow não renderiza de forma
+   confiável em <tr> entre browsers — outline funciona nesses elementos. */
+.tabela-transacoes tbody :is(tr, td):focus-visible {
   outline: 3px solid var(--md-sys-color-on-surface);
   outline-offset: -2px;
+}
+
+/* Em blocos, o texto encosta na borda da linha: o contorno fica por fora. */
+@media (max-width: 1099.98px) {
+  .tabela-transacoes tbody :is(tr, td):focus-visible {
+    outline-offset: 2px;
+  }
 }
 
 .botao-apagar-tudo {

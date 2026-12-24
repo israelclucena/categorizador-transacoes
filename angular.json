@@ -25,7 +25,33 @@
                 "input": "public"
               }
             ],
-            "styles": ["src/styles.css"]
+            "styles": ["src/styles.css"],
+            "externalDependencies": [
+              "@material/web/button/elevated-button.js",
+              "@material/web/button/filled-tonal-button.js",
+              "@material/web/iconbutton/filled-icon-button.js",
+              "@material/web/iconbutton/filled-tonal-icon-button.js",
+              "@material/web/iconbutton/outlined-icon-button.js",
+              "@material/web/fab/fab.js",
+              "@material/web/fab/branded-fab.js",
+              "@material/web/radio/radio.js",
+              "@material/web/switch/switch.js",
+              "@material/web/chips/filter-chip.js",
+              "@material/web/chips/suggestion-chip.js",
+              "@material/web/dialog/dialog.js",
+              "@material/web/divider/divider.js",
+              "@material/web/select/filled-select.js",
+              "@material/web/menu/menu-item.js",
+              "@material/web/menu/sub-menu.js",
+              "@material/web/tabs/tabs.js",
+              "@material/web/tabs/primary-tab.js",
+              "@material/web/tabs/secondary-tab.js",
+              "@material/web/slider/slider.js",
+              "@material/web/progress/linear-progress.js",
+              "@material/web/progress/circular-progress.js",
+              "@material/web/textfield/outlined-text-field.js",
+              "@material/web/textfield/filled-text-field.js"
+            ]
           },
           "configurations": {
             "production": {

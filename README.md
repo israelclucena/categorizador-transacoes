@@ -99,11 +99,13 @@ explícitos (não telas quebradas) — spec completa em
 Um painel **Como usar** (4 passos: importar, conferir, corrigir,
 exportar) abre sozinho na primeira visita e reabre pelo botão **Ajuda**
 no cabeçalho ou pelo atalho `?`. Ele documenta a **revisão por teclado**
-da lista de transações (`↑`/`↓` move o foco entre as linhas sem precisar
-de `Tab`, `Enter` na linha focada abre o seletor pra trocar a categoria)
-e o atalho de **desfazer** (`Ctrl`/`Cmd`+`Z`, desfaz a última correção de
-categoria ou edição/remoção de regra). Fecha com `Esc`, com o botão de
-fechar ou clicando fora do painel:
+da lista de transações: a tabela inteira é uma parada só de `Tab`,
+`↑`/`↓` move o foco entre as linhas, `←`/`→` entre as colunas, `Enter`
+abre a edição da linha na troca de categoria (com `Tab` pra dividir,
+etiquetar e anotar) e `Esc` sai dela. Também documenta o atalho de
+**desfazer** (`Ctrl`/`Cmd`+`Z`, desfaz a última correção de categoria ou
+edição/remoção de regra). Fecha com `Esc`, com o botão de fechar ou
+clicando fora do painel:
 
 ![Painel de ajuda mobile: 4 passos de uso e tabela de atalhos de teclado, incluindo ↑/↓ para revisão por teclado e Ctrl+Z para desfazer](docs/screenshots/mobile-360-ajuda.png)
 
@@ -111,10 +113,11 @@ fechar ou clicando fora do painel:
 
 Além do fluxo básico acima, o app cresceu nestas frentes:
 
-- **Gráfico por categoria.** Abaixo da tabela de transações, um gráfico de
-  barras mostra o peso de cada categoria no mês (valor e percentual ao lado
-  de cada barra), com uma tabela equivalente atrás de "Ver tabela" pra quem
-  prefere números a barra:
+- **Resumo por categoria.** Abaixo da tabela de transações, um gráfico de
+  barras mostra o peso de cada categoria (valor e percentual ao lado de cada
+  barra) com os mesmos filtros da lista. A tabela equivalente, com a
+  quantidade de transações, fica atrás de "Ver como tabela", e as metas ficam
+  no mesmo bloco:
 
   ![Gráfico de barras por categoria, mobile 360px](docs/screenshots/mobile-360-grafico-categoria.png)
 
@@ -179,7 +182,9 @@ Além do fluxo básico acima, o app cresceu nestas frentes:
   meta mensal; uma barra de progresso mostra quanto já foi gasto dela no mês
   e muda de estado (dentro da meta, perto do limite, estourou). O gasto é a
   mesma conta do orçamento e do maior gasto: receita não entra. Com todos os
-  meses na tela, vale o mês mais recente, e o painel diz qual é:
+  meses na tela, vale o mês mais recente, e o painel diz qual é. A meta fala
+  do mês inteiro: buscar ou filtrar por valor, etiqueta ou categoria não muda
+  o gasto dela:
 
   ![Metas por categoria com barra de progresso, mobile 360px](docs/screenshots/mobile-360-metas-categoria.png)
 
@@ -456,6 +461,12 @@ Cobertura:
   vive em `signal`/`computed`; não há `Observable` no caminho principal. Para
   um app deste tamanho, Signals evita a cerimônia de subscribe/unsubscribe e
   casa com a convenção do ng-m3.
+- **Pacote inicial só com os componentes usados.** A ng-m3 registra todos os
+  componentes do Material de uma vez; os 24 módulos que este app não usa ficam
+  fora do pacote (`externalDependencies` no `angular.json`) e apontam para um
+  módulo vazio no importmap do `index.html`. Ao usar um componente novo da
+  ng-m3, tire o módulo dele das duas listas. Divisão e resumo para impressão
+  são carregados só quando abertos.
 - **Prioridade por ordem de lista, não timestamp.** `RulesService.sugerir`
   percorre a lista em ordem e a primeira regra que casar vence; regra nova
   entra no topo. Isso dá ao usuário controle explícito (mover regra pra cima/

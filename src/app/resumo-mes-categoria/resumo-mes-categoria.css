@@ -5,13 +5,13 @@
 .recorte-corpo {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 1.5rem 2.5rem;
-  margin-top: 1rem;
 }
 
 .resumo-mes-categoria-vazio {
   color: var(--md-sys-color-on-surface-variant);
-  margin: 0.5rem 0 0;
+  margin: 0;
 }
 
 .barras-resumo-mes-categoria {

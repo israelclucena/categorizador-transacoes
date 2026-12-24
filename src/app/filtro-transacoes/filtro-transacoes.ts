@@ -70,7 +70,7 @@ export class FiltroTransacoesComponent {
   /** Tabindex roving no grupo de checkboxes de categoria (+ "Só sem categoria"): o grupo inteiro
    * vira 1 parada só de Tab (só o item ativo tem tabindex="0", o resto fica em "-1") e as setas
    * movem o foco dentro dele -- mesmo padrão já usado pra navegar entre linhas da tabela
-   * (app.ts/aoTeclaNaLinha), só que aqui os itens são `md-checkbox` (custom element do
+   * (ver GradeTransacoesDirective), só que aqui os itens são `md-checkbox` (custom element do
    * @material/web dentro de `iu-checkbox`, sem input próprio pra isso), por isso o tabIndex é
    * lido/escrito direto no DOM em vez de via binding de template. Roda de novo sempre que a lista
    * de categorias ou o estado "somente sem categoria" mudar (checkboxes somem/desabilitam).

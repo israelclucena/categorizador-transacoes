@@ -99,7 +99,7 @@ describe('o mesmo número em todo lugar', () => {
 
       const saldo = somar(lista(app).map((item) => item.valor));
       conferir('saldo', centavos(app['totalGeral']()), saldo);
-      conferir('gráfico', somar(app['categoriasOrdenadas']().map((item) => item.valor)), saldo);
+      conferir('gráfico', somar(app['resumoCategoriasRecorte']().map((item) => item.valor)), saldo);
       conferir('evolução', somar(app['itensEvolucaoMeses']().map((item) => item.valor ?? 0)), saldo);
       const filtros = [
         () => undefined,
@@ -127,7 +127,7 @@ describe('o mesmo número em todo lugar', () => {
         conferir('impressão, categorias', somar(app['categoriasMesResumo']().map((item) => item.valor)), total);
         conferir('impressão, orçamento', centavos(app['progressoOrcamentoMesResumo']().gasto), totalGasto(comPartes(doMes(app, mes))));
         for (const impressa of app['metasMesResumo']()) {
-          const naTela = app['resumoCategoriasRecorte']().find((item) => item.categoria === impressa.categoria)!;
+          const naTela = app['metasCategorias']().find((item) => item.categoria === impressa.categoria)!;
           conferir('meta impressa', impressa.percentualMeta ?? -1, naTela.percentualMeta ?? -1);
         }
       }
@@ -144,7 +144,7 @@ describe('o mesmo número em todo lugar', () => {
       montarCenario(app, sortear(semente));
       app.atualizarFiltroMes(MES);
       const esperado = gastoEsperado(comPartes(doMes(app, MES)));
-      for (const { categoria, valorMesMeta } of app['resumoCategoriasRecorte']()) {
+      for (const { categoria, valorMesMeta } of app['metasCategorias']()) {
         if (centavos(valorMesMeta) !== (esperado.get(categoria) ?? 0)) {
           falhas.push(`${semente} meta de ${categoria}: ${valorMesMeta}`);
         }
@@ -185,7 +185,7 @@ describe('o mesmo número em todo lugar', () => {
     importar(app, `data,descricao,valor\n${MES}-01,Uber,-100.00\n${MES}-02,Uber estorno,40.00\n${MES}-03,Salario,5000.00`);
     app.atualizarMeta('Transporte', '100');
     app.atualizarMeta('Salário', '100');
-    const metas = app['resumoCategoriasRecorte']().map((item) => [item.categoria, item.valorMesMeta, item.estadoMeta]);
+    const metas = app['metasCategorias']().map((item) => [item.categoria, item.valorMesMeta, item.estadoMeta]);
     expect(metas).toEqual([
       ['Salário', 0, 'dentro'],
       ['Transporte', 60, 'dentro'],
@@ -203,7 +203,7 @@ describe('o mesmo número em todo lugar', () => {
       const total = valores.reduce((soma, valor) => soma + valor, 0) / 100;
       app.atualizarMeta('Transporte', String(total));
       app['orcamentoService'].definir(total);
-      const [meta] = app['resumoCategoriasRecorte']();
+      const [meta] = app['metasCategorias']();
       const orcamento = app['progressoOrcamento']();
       if (meta.percentualMeta !== 100 || meta.estadoMeta !== 'perto' || orcamento.percentual !== 100 || orcamento.restante !== 0) {
         falhas.push(`${valores}: ${meta.percentualMeta} ${meta.estadoMeta} ${orcamento.percentual} ${orcamento.restante}`);
@@ -338,6 +338,6 @@ describe('valor digitado', () => {
       valores.map((valor, i) => ({ id: `${i}`, categoria: i < 4 ? 'Lazer' : 'Saúde', valor })),
     );
     expect(achar(app, 'Compra').partes!.map((parte) => parte.valor)).toEqual([-10, -10, -10, -10, -60]);
-    expect(somar(app['totalPorCategoria']().map(([, valor]) => valor))).toBe(centavos(app['totalGeral']()));
+    expect(somar(app['resumoCategoriasRecorte']().map((item) => item.valor))).toBe(centavos(app['totalGeral']()));
   });
 });

@@ -88,6 +88,21 @@ async function tabAte(page, testid, max = 200) {
   );
 }
 
+/** Chega a uma linha qualquer da tabela só com teclado: Tab até a linha ativa e setas até ela. */
+async function irAteLinha(page, testid) {
+  for (let i = 0; i < 150; i++) {
+    const naTabela = await page.evaluate(() => document.activeElement?.matches('.tabela-transacoes tbody tr') === true);
+    if (naTabela) break;
+    await page.keyboard.press('Tab');
+  }
+  await page.keyboard.press('Home');
+  const foco = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
+  for (let i = 0; i < 20 && (await foco()) !== testid; i++) {
+    await page.keyboard.press('ArrowDown');
+  }
+  return (await foco()) === testid;
+}
+
 const servidor = subindoServidorProprio()
   ? spawn('npx', ['ng', 'serve', '--port', String(port), '--no-live-reload', '--no-hmr'], {
       cwd: root,
@@ -249,7 +264,7 @@ async function main() {
     // --- "Agora não" fecha a oferta e não insiste de novo nesta sessão para o
     // mesmo trecho. Corrige a 2a transação de novo (ela ainda bate o mesmo
     // trecho, já que o Ctrl+Z acima desfez a reclassificação em massa).
-    await tabAte(page, idsLinhas[1], 150);
+    assert('teclado chega na linha 2', await irAteLinha(page, idsLinhas[1]));
     await page.keyboard.press('Enter');
     await delay(150);
     await page.keyboard.press('ArrowDown');
@@ -259,7 +274,7 @@ async function main() {
     await page.click('[data-testid="botao-recusar-regra-oferta"]');
     await page.waitForSelector('[data-testid="oferta-regra"]', { state: 'detached' });
 
-    await tabAte(page, idsLinhas[2], 150);
+    assert('teclado chega na linha 3', await irAteLinha(page, idsLinhas[2]));
     await page.keyboard.press('Enter');
     await delay(150);
     await page.keyboard.press('ArrowDown');

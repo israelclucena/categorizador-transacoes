@@ -183,6 +183,15 @@ async function main() {
     const estadoJaneiro = (await pageMeses.locator('[data-testid="meta-estado-Transporte"]').textContent()) ?? '';
     assert('mês 2026-01: gasto de 50.00 contra meta de 100 dá 50% ("dentro")', estadoJaneiro.includes('(50%)'), estadoJaneiro);
 
+    // A meta fala do mês inteiro: buscar outra coisa muda a tabela e o resumo, não a meta.
+    await pageMeses.fill('[data-testid="filtro-busca"]', 'mercado');
+    await pageMeses.waitForFunction(
+      () => document.querySelector('[data-testid="barra-resumo-mes-categoria-Transporte"]') == null,
+    );
+    const estadoComBusca = (await pageMeses.locator('[data-testid="meta-estado-Transporte"]').textContent()) ?? '';
+    assert('buscar "mercado" tira Transporte do resumo e não muda a meta dela', estadoComBusca === estadoJaneiro, estadoComBusca);
+    await pageMeses.fill('[data-testid="filtro-busca"]', '');
+
     await definirValorSelect(pageMeses, 'filtro-mes', '2026-02');
     await pageMeses.waitForFunction(
       () => document.querySelector('[data-testid="meta-linha-Transporte"]') == null,

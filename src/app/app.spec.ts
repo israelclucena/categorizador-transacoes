@@ -159,12 +159,12 @@ describe('App — fluxo importar → categorizar → corrigir', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="painel-resumo"]')).toBeNull();
   });
 
-  it('categoriasOrdenadas ordena por valor absoluto, maior primeiro', () => {
+  it('resumoCategoriasRecorte ordena por valor absoluto, maior primeiro', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
 
-    const itens = app['categoriasOrdenadas']();
+    const itens = app['resumoCategoriasRecorte']();
     expect(itens.map((item: { categoria: string }) => item.categoria)).toEqual([
       'Salário',
       'Alimentação',
@@ -172,34 +172,34 @@ describe('App — fluxo importar → categorizar → corrigir', () => {
     ]);
   });
 
-  it('categoriasOrdenadas calcula o percentual de cada categoria sobre o total absoluto (soma ~100%)', () => {
+  it('resumoCategoriasRecorte calcula o percentual de cada categoria sobre o total absoluto (soma ~100%)', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
 
-    const itens = app['categoriasOrdenadas']();
+    const itens = app['resumoCategoriasRecorte']();
     const somaPercentuais = itens.reduce((soma: number, item: { percentual: number }) => soma + item.percentual, 0);
     expect(somaPercentuais).toBeCloseTo(100, 5);
     expect(itens[0].percentual).toBeGreaterThan(itens[1].percentual);
   });
 
-  it('categoriasOrdenadas dá largura 100 à maior categoria e proporcional às demais', () => {
+  it('resumoCategoriasRecorte dá largura 100 à maior categoria e proporcional às demais', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
 
-    const itens = app['categoriasOrdenadas']();
+    const itens = app['resumoCategoriasRecorte']();
     expect(itens[0].largura).toBe(100);
     expect(itens[1].largura).toBeLessThan(100);
     expect(itens[1].largura).toBeGreaterThan(0);
   });
 
-  it('categoriasOrdenadas retorna lista vazia quando não há transações (zero transações)', () => {
+  it('resumoCategoriasRecorte retorna lista vazia quando não há transações (zero transações)', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
 
-    expect(app['categoriasOrdenadas']()).toEqual([]);
-    expect(app['descricaoGraficoCategorias']()).toContain('nenhuma transação');
+    expect(app['resumoCategoriasRecorte']()).toEqual([]);
+    expect(app['descricaoResumoCategoriasRecorte']()).toContain('nenhuma transação');
   });
 
   it('o painel de gráfico não aparece no DOM quando não há transações (zero transações)', () => {
@@ -216,7 +216,7 @@ describe('App — fluxo importar → categorizar → corrigir', () => {
       'data,descricao,valor\n2026-01-02,Uber Trip Centro,-18.40\n2026-01-03,Uber Outra Corrida,-20.00',
     );
 
-    const itens = app['categoriasOrdenadas']();
+    const itens = app['resumoCategoriasRecorte']();
     expect(itens.length).toBe(1);
     expect(itens[0].categoria).toBe('Transporte');
     expect(itens[0].percentual).toBeCloseTo(100, 5);
@@ -228,7 +228,7 @@ describe('App — fluxo importar → categorizar → corrigir', () => {
     fixture.componentInstance.importarCsv(CSV_EXEMPLO);
     fixture.detectChanges();
 
-    const barras = fixture.nativeElement.querySelectorAll('[data-testid="grafico-barras"] .barra-linha');
+    const barras = fixture.nativeElement.querySelectorAll('[data-testid="barras-resumo-mes-categoria"] .barra-linha');
     expect(barras.length).toBe(3);
   });
 
@@ -237,7 +237,7 @@ describe('App — fluxo importar → categorizar → corrigir', () => {
     fixture.componentInstance.importarCsv(CSV_EXEMPLO);
     fixture.detectChanges();
 
-    const grafico = fixture.nativeElement.querySelector('[data-testid="grafico-barras"]');
+    const grafico = fixture.nativeElement.querySelector('[data-testid="barras-resumo-mes-categoria"]');
     expect(grafico.getAttribute('role')).toBe('img');
     const altTexto = grafico.getAttribute('aria-label');
     expect(altTexto).toContain('Salário');
@@ -250,7 +250,7 @@ describe('App — fluxo importar → categorizar → corrigir', () => {
     fixture.componentInstance.importarCsv(CSV_EXEMPLO);
     fixture.detectChanges();
 
-    const tabela = fixture.nativeElement.querySelector('[data-testid="grafico-tabela"]');
+    const tabela = fixture.nativeElement.querySelector('[data-testid="tabela-resumo-mes-categoria"]');
     expect(tabela).toBeTruthy();
     const linhas = tabela.querySelectorAll('tbody tr');
     expect(linhas.length).toBe(3);
@@ -263,9 +263,9 @@ describe('App — fluxo importar → categorizar → corrigir', () => {
     fixture.componentInstance.importarCsv(CSV_EXEMPLO);
     fixture.detectChanges();
 
-    const barraTransporte = fixture.nativeElement.querySelector('[data-testid="barra-Transporte"] .barra-fill');
+    const barraTransporte = fixture.nativeElement.querySelector('[data-testid="barra-resumo-mes-categoria-Transporte"] .barra-fill');
     expect(barraTransporte.classList.contains('negativo')).toBe(true);
-    const barraSalario = fixture.nativeElement.querySelector('[data-testid="barra-Salário"] .barra-fill');
+    const barraSalario = fixture.nativeElement.querySelector('[data-testid="barra-resumo-mes-categoria-Salário"] .barra-fill');
     expect(barraSalario.classList.contains('negativo')).toBe(false);
   });
 
@@ -2168,7 +2168,7 @@ describe('App — meta mensal por categoria com progresso', () => {
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
 
-    const resumo = app['resumoCategoriasRecorte']() as Array<{ categoria: string; meta: number | null; estadoMeta: string }>;
+    const resumo = app['metasCategorias']() as Array<{ categoria: string; meta: number | null; estadoMeta: string }>;
     const transporte = resumo.find((item) => item.categoria === 'Transporte')!;
     expect(transporte.meta).toBeNull();
     expect(transporte.estadoMeta).toBe('sem-meta');
@@ -2180,7 +2180,7 @@ describe('App — meta mensal por categoria com progresso', () => {
     app.importarCsv(CSV_EXEMPLO);
     app.atualizarMeta('Transporte', (18.4 / 0.79).toFixed(2));
 
-    const resumo = app['resumoCategoriasRecorte']() as Array<{ categoria: string; estadoMeta: string; percentualMeta: number | null }>;
+    const resumo = app['metasCategorias']() as Array<{ categoria: string; estadoMeta: string; percentualMeta: number | null }>;
     const transporte = resumo.find((item) => item.categoria === 'Transporte')!;
     expect(transporte.estadoMeta).toBe('dentro');
     expect(transporte.percentualMeta).toBeCloseTo(79, 0);
@@ -2192,7 +2192,7 @@ describe('App — meta mensal por categoria com progresso', () => {
     app.importarCsv(CSV_EXEMPLO);
     app.atualizarMeta('Transporte', '23');
 
-    const resumo = app['resumoCategoriasRecorte']() as Array<{ categoria: string; estadoMeta: string; percentualMeta: number | null }>;
+    const resumo = app['metasCategorias']() as Array<{ categoria: string; estadoMeta: string; percentualMeta: number | null }>;
     const transporte = resumo.find((item) => item.categoria === 'Transporte')!;
     expect(transporte.percentualMeta).toBeCloseTo(80, 0);
     expect(transporte.estadoMeta).toBe('perto');
@@ -2204,7 +2204,7 @@ describe('App — meta mensal por categoria com progresso', () => {
     app.importarCsv(CSV_EXEMPLO);
     app.atualizarMeta('Transporte', '18.40');
 
-    const resumo = app['resumoCategoriasRecorte']() as Array<{ categoria: string; estadoMeta: string; percentualMeta: number | null }>;
+    const resumo = app['metasCategorias']() as Array<{ categoria: string; estadoMeta: string; percentualMeta: number | null }>;
     const transporte = resumo.find((item) => item.categoria === 'Transporte')!;
     expect(transporte.percentualMeta).toBeCloseTo(100, 0);
     expect(transporte.estadoMeta).toBe('perto');
@@ -2216,7 +2216,7 @@ describe('App — meta mensal por categoria com progresso', () => {
     app.importarCsv(CSV_EXEMPLO);
     app.atualizarMeta('Transporte', '10');
 
-    const resumo = app['resumoCategoriasRecorte']() as Array<{ categoria: string; estadoMeta: string; percentualMeta: number | null }>;
+    const resumo = app['metasCategorias']() as Array<{ categoria: string; estadoMeta: string; percentualMeta: number | null }>;
     const transporte = resumo.find((item) => item.categoria === 'Transporte')!;
     expect(transporte.estadoMeta).toBe('acima');
     expect(transporte.percentualMeta).toBeGreaterThan(100);
@@ -2230,7 +2230,7 @@ describe('App — meta mensal por categoria com progresso', () => {
 
     app.atualizarMeta('Transporte', '0');
 
-    const resumo = app['resumoCategoriasRecorte']() as Array<{ categoria: string; meta: number | null; estadoMeta: string }>;
+    const resumo = app['metasCategorias']() as Array<{ categoria: string; meta: number | null; estadoMeta: string }>;
     const transporte = resumo.find((item) => item.categoria === 'Transporte')!;
     expect(transporte.meta).toBeNull();
     expect(transporte.estadoMeta).toBe('sem-meta');
@@ -2241,7 +2241,7 @@ describe('App — meta mensal por categoria com progresso', () => {
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
     const metaDeTransporte = () =>
-      (app['resumoCategoriasRecorte']() as Array<{ categoria: string; meta: number | null }>).find(
+      (app['metasCategorias']() as Array<{ categoria: string; meta: number | null }>).find(
         (item) => item.categoria === 'Transporte',
       )!.meta;
     app.atualizarMeta('Transporte', '50');
@@ -2260,7 +2260,7 @@ describe('App — meta mensal por categoria com progresso', () => {
     app.importarCsv(CSV_EXEMPLO); // Transporte = -18.40
     app.atualizarMeta('Transporte', '36.80');
 
-    const resumo = app['resumoCategoriasRecorte']() as Array<{ categoria: string; percentualMeta: number | null }>;
+    const resumo = app['metasCategorias']() as Array<{ categoria: string; percentualMeta: number | null }>;
     expect(resumo.find((item) => item.categoria === 'Transporte')!.percentualMeta).toBeCloseTo(50, 0);
   });
 
@@ -2272,7 +2272,7 @@ describe('App — meta mensal por categoria com progresso', () => {
 
     const novaInstancia = TestBed.createComponent(App).componentInstance;
     novaInstancia.importarCsv(CSV_EXEMPLO);
-    const resumo = novaInstancia['resumoCategoriasRecorte']() as Array<{ categoria: string; meta: number | null }>;
+    const resumo = novaInstancia['metasCategorias']() as Array<{ categoria: string; meta: number | null }>;
     expect(resumo.find((item) => item.categoria === 'Transporte')!.meta).toBe(100);
   });
 
@@ -2317,11 +2317,11 @@ describe('App — meta mensal por categoria com progresso', () => {
     app.atualizarMeta('Transporte', '100');
 
     app.atualizarFiltroMes('2026-01');
-    const resumoJaneiro = app['resumoCategoriasRecorte']() as Array<{ categoria: string; percentualMeta: number | null }>;
+    const resumoJaneiro = app['metasCategorias']() as Array<{ categoria: string; percentualMeta: number | null }>;
     expect(resumoJaneiro.find((item) => item.categoria === 'Transporte')!.percentualMeta).toBeCloseTo(50, 0);
 
     app.atualizarFiltroMes('2026-02');
-    const resumoFevereiro = app['resumoCategoriasRecorte']() as Array<{ categoria: string }>;
+    const resumoFevereiro = app['metasCategorias']() as Array<{ categoria: string }>;
     expect(resumoFevereiro.find((item) => item.categoria === 'Transporte')).toBeUndefined();
   });
 
@@ -2334,7 +2334,7 @@ describe('App — meta mensal por categoria com progresso', () => {
 
     app.renomearCategoria(categoriaTransporte.id, 'Mobilidade');
 
-    const resumo = app['resumoCategoriasRecorte']() as Array<{ categoria: string; meta: number | null }>;
+    const resumo = app['metasCategorias']() as Array<{ categoria: string; meta: number | null }>;
     expect(resumo.find((item) => item.categoria === 'Mobilidade')!.meta).toBe(100);
   });
 
@@ -2347,7 +2347,7 @@ describe('App — meta mensal por categoria com progresso', () => {
     app.apagarTudo();
     app.importarCsv(CSV_EXEMPLO);
 
-    const resumo = app['resumoCategoriasRecorte']() as Array<{ categoria: string; meta: number | null }>;
+    const resumo = app['metasCategorias']() as Array<{ categoria: string; meta: number | null }>;
     expect(resumo.find((item) => item.categoria === 'Transporte')!.meta).toBeNull();
   });
 
@@ -3543,7 +3543,7 @@ describe('App — dividir uma transação em 2 a 5 categorias', () => {
     const alvo = transacaoMercado(app);
     app.confirmarDivisao(alvo.id, partesMercado());
 
-    const totais = new Map(app['totalPorCategoria']());
+    const totais = new Map(app['resumoCategoriasRecorte']().map((item) => [item.categoria, item.valor] as const));
     expect(totais.get('Alimentação')).toBeCloseTo(-100, 5);
     expect(totais.get('Saúde')).toBeCloseTo(-52.3, 5);
     // a categoria "congelada" da transação original não soma mais sozinha o valor inteiro
@@ -3570,7 +3570,7 @@ describe('App — dividir uma transação em 2 a 5 categorias', () => {
     app.confirmarDivisao(alvo.id, partesMercado());
     app.atualizarMeta('Saúde', '100');
 
-    const itemSaude = app['resumoCategoriasRecorte']().find((item: { categoria: string }) => item.categoria === 'Saúde');
+    const itemSaude = app['metasCategorias']().find((item: { categoria: string }) => item.categoria === 'Saúde');
     expect(itemSaude?.meta).toBe(100);
     expect(itemSaude?.percentualMeta).toBeCloseTo(52.3, 1);
   });

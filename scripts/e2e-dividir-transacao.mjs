@@ -71,19 +71,6 @@ function assert(nome, condicao, detalhe = '') {
   console.log(`[${status}] ${nome}${detalhe && !condicao ? ` — ${detalhe}` : ''}`);
 }
 
-/** Pressiona Tab repetidamente até o foco chegar no elemento que bate com `testid` (ou um descendente). */
-async function tabAte(page, testid, max = 80) {
-  for (let i = 0; i < max; i++) {
-    const chegou = await page.evaluate(
-      (id) => document.activeElement?.closest(`[data-testid="${id}"]`) != null,
-      testid,
-    );
-    if (chegou) return true;
-    await page.keyboard.press('Tab');
-  }
-  return false;
-}
-
 /** Lê o "Total" (number pt-BR, separador decimal vírgula ou ponto) da linha de uma categoria no
  * resumo abaixo da tabela -- 0 quando a categoria ainda não tem linha (sem transação no recorte). */
 async function lerTotalResumo(page, categoria) {
@@ -93,6 +80,24 @@ async function lerTotalResumo(page, categoria) {
     .catch(() => null);
   if (!texto) return 0;
   return lerReais(texto);
+}
+
+/** Chega ao botão "Dividir" só com teclado: Tab até a tabela, setas até a célula dele e Enter. */
+async function irAteDividir(page, id) {
+  const focoNaTabela = () => page.evaluate(() => document.activeElement?.matches('.tabela-transacoes tbody tr') === true);
+  for (let i = 0; i < 60 && !(await focoNaTabela()); i++) {
+    await page.keyboard.press('Tab');
+  }
+  await page.keyboard.press('Home');
+  const naLinha = () => page.evaluate((testid) => document.activeElement?.getAttribute('data-testid') === testid, `linha-transacao-${id}`);
+  for (let i = 0; i < 20 && !(await naLinha()); i++) {
+    await page.keyboard.press('ArrowDown');
+  }
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('ArrowRight');
+  }
+  await page.keyboard.press('Enter');
+  return page.evaluate((testid) => document.activeElement?.closest(`[data-testid="${testid}"]`) != null, `dividir-${id}`);
 }
 
 async function definirValorSelect(page, testid, valor) {
@@ -149,9 +154,9 @@ async function main() {
     const alimentacaoAntes = await lerTotalResumo(page, 'Alimentação');
     const saudeAntes = await lerTotalResumo(page, 'Saúde');
 
-    // --- Abre o painel só com teclado (Tab até o botão "Dividir" da linha, Enter pra ativar).
-    const chegouNoDividir = await tabAte(page, `dividir-${idMercado}`);
-    assert('Tab (sem mouse) chega no botão "Dividir" da linha', chegouNoDividir);
+    // --- Abre o painel só com teclado (Tab até a tabela, setas até a célula "Ações" da linha, Enter).
+    const chegouNoDividir = await irAteDividir(page, idMercado);
+    assert('teclado (sem mouse) chega no botão "Dividir" da linha', chegouNoDividir);
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-testid="painel-dividir-transacao"]');
     assert('Enter no botão "Dividir" abre o painel', true);
@@ -214,7 +219,7 @@ async function main() {
     assert('o selo "dividida" some depois de desfazer', (await page.locator(`[data-testid="selo-dividida-${idMercado}"]`).count()) === 0);
 
     // --- Divide de novo e recarrega a página: a divisão sobrevive (persistência local).
-    await tabAte(page, `dividir-${idMercado}`);
+    await irAteDividir(page, idMercado);
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-testid="painel-dividir-transacao"]');
     await page.fill('[data-testid="dividir-transacao-valor-0"]', '-100');

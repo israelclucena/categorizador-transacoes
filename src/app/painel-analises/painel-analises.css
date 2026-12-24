@@ -14,22 +14,16 @@ app-total-por-etiqueta {
   min-width: 0;
 }
 
-/* Cobrança recorrente e etiqueta só existem com dados para isso: a que estiver sozinha ocupa a
-   linha inteira, sem buraco ao lado. */
+/* Cobrança recorrente e etiqueta só existem com dados para isso. */
 app-recorrentes:empty,
 app-total-por-etiqueta:empty {
   display: none;
 }
 
-app-recorrentes:has(+ app-total-por-etiqueta:empty),
-app-recorrentes:empty + app-total-por-etiqueta {
+/* Últimos meses ocupa a linha inteira quando está só ou quando os outros dois fazem par embaixo. */
+app-evolucao-meses:has(+ app-recorrentes:empty + app-total-por-etiqueta:empty),
+app-evolucao-meses:has(+ app-recorrentes:not(:empty) + app-total-por-etiqueta:not(:empty)) {
   grid-column: 1 / -1;
-}
-
-.grafico-barras {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
 }
 
 @media (max-width: 860px) {

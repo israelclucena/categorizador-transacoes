@@ -4,6 +4,39 @@
   <meta charset="utf-8">
   <title>Categorizador de Transações</title>
   <base href="/">
+  <!-- A ng-m3 registra todos os componentes do Material de uma vez. Os que este app não usa ficam
+       fora do pacote (externalDependencies no angular.json) e aqui apontam para um módulo vazio.
+       As duas listas têm de ser iguais: scripts/eval_pacote_inicial.py confere. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "@material/web/button/elevated-button.js": "data:text/javascript,",
+        "@material/web/button/filled-tonal-button.js": "data:text/javascript,",
+        "@material/web/iconbutton/filled-icon-button.js": "data:text/javascript,",
+        "@material/web/iconbutton/filled-tonal-icon-button.js": "data:text/javascript,",
+        "@material/web/iconbutton/outlined-icon-button.js": "data:text/javascript,",
+        "@material/web/fab/fab.js": "data:text/javascript,",
+        "@material/web/fab/branded-fab.js": "data:text/javascript,",
+        "@material/web/radio/radio.js": "data:text/javascript,",
+        "@material/web/switch/switch.js": "data:text/javascript,",
+        "@material/web/chips/filter-chip.js": "data:text/javascript,",
+        "@material/web/chips/suggestion-chip.js": "data:text/javascript,",
+        "@material/web/dialog/dialog.js": "data:text/javascript,",
+        "@material/web/divider/divider.js": "data:text/javascript,",
+        "@material/web/select/filled-select.js": "data:text/javascript,",
+        "@material/web/menu/menu-item.js": "data:text/javascript,",
+        "@material/web/menu/sub-menu.js": "data:text/javascript,",
+        "@material/web/tabs/tabs.js": "data:text/javascript,",
+        "@material/web/tabs/primary-tab.js": "data:text/javascript,",
+        "@material/web/tabs/secondary-tab.js": "data:text/javascript,",
+        "@material/web/slider/slider.js": "data:text/javascript,",
+        "@material/web/progress/linear-progress.js": "data:text/javascript,",
+        "@material/web/progress/circular-progress.js": "data:text/javascript,",
+        "@material/web/textfield/outlined-text-field.js": "data:text/javascript,",
+        "@material/web/textfield/filled-text-field.js": "data:text/javascript,"
+      }
+    }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="manifest" href="manifest.webmanifest">

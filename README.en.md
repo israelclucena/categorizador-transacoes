@@ -105,13 +105,15 @@ screenshots at `docs/screenshots/mobile-360-vazio.png`,
 `mobile-360-carregando.png`, and `mobile-360-erro.png`.
 
 A **Como usar** ("How to use") panel (4 steps: import, review, correct,
-export) opens on its own on the first visit and reopens via the **Ajuda**
-("Help") button in the header or the `?` shortcut. It documents
-**keyboard review** of the transaction list (`↑`/`↓` moves focus between
-rows without needing `Tab`, `Enter` on the focused row opens the selector
-to change the category) and the **undo** shortcut (`Ctrl`/`Cmd`+`Z`, undoes
-the last category correction or rule edit/removal). It closes with `Esc`,
-the close button, or clicking outside the panel:
+export) opens on its own on the first visit and reopens via the
+**Ajuda** ("Help") button in the header or the `?` shortcut. It
+documents **keyboard review** of the transaction list: the whole table
+is a single `Tab` stop, `↑`/`↓` moves focus between rows, `←`/`→`
+between columns, `Enter` starts editing the row at the category selector
+(then `Tab` to split, tag and annotate) and `Esc` leaves it. It also
+documents the **undo** shortcut (`Ctrl`/`Cmd`+`Z`, undoes the last
+category correction or rule edit/removal). It closes with `Esc`, the
+close button, or clicking outside the panel:
 
 ![Mobile help panel: 4 usage steps and the keyboard-shortcut table, including ↑/↓ for keyboard review and Ctrl+Z for undo](docs/screenshots/mobile-360-ajuda.png)
 
@@ -119,10 +121,11 @@ the close button, or clicking outside the panel:
 
 Beyond the basic flow above, the app has grown in these directions:
 
-- **Chart by category.** Below the transaction table, a bar chart shows how
-  much each category weighs in the month (amount and percentage next to
-  each bar), with an equivalent table behind "Ver tabela" for anyone who
-  prefers numbers to a bar:
+- **Summary by category.** Below the transaction table, a bar chart shows how
+  much each category weighs (amount and percentage next to each bar), with the
+  same filters as the list. The equivalent table, with the number of
+  transactions, sits behind "Ver como tabela" ("See as a table"), and the
+  goals are in the same block:
 
   ![Bar chart by category, mobile 360px](docs/screenshots/mobile-360-grafico-categoria.png)
 
@@ -180,7 +183,8 @@ Beyond the basic flow above, the app has grown in these directions:
   month and changes state (within the goal, close to the limit, over
   budget). Spending is the same figure used by the budget and the biggest
   expense: income is left out. With all months on screen, the most recent one is used, and the
-  panel says which:
+  panel says which. A goal covers the whole month: searching or filtering by
+  amount, tag or category does not change its spending:
 
   ![Goals per category with a progress bar, mobile 360px](docs/screenshots/mobile-360-metas-categoria.png)
 
@@ -456,6 +460,12 @@ Coverage:
   in `signal`/`computed`; there's no `Observable` on the main path. For an
   app this size, Signals avoid subscribe/unsubscribe ceremony and match the
   ng-m3 convention.
+- **Initial bundle with only the components in use.** ng-m3 registers every
+  Material component at once; the 24 modules this app does not use stay out of
+  the bundle (`externalDependencies` in `angular.json`) and point to an empty
+  module in the `index.html` importmap. When you start using another ng-m3
+  component, remove its module from both lists. Splitting and the printable
+  summary are loaded only when opened.
 - **Priority by list order, not timestamp.** `RulesService.sugerir` walks
   the list in order and the first matching rule wins; new rules are inserted
   at the top. This gives the user explicit control (move a rule up/down)

@@ -65,11 +65,11 @@ describe('App — transação dividida em renomear, filtrar e exportar/reimporta
 
     app.renomearCategoria(saude.id, 'Bem-estar');
 
-    const totais = new Map(app['totalPorCategoria']());
+    const totais = new Map(app['resumoCategoriasRecorte']().map((item) => [item.categoria, item.valor] as const));
     expect(totais.has('Saúde')).toBe(false);
     expect(totais.get('Bem-estar')).toBe(-40);
     expect(totais.get('Alimentação')).toBe(-60);
-    const item = app['resumoCategoriasRecorte']().find((linha) => linha.categoria === 'Bem-estar');
+    const item = app['metasCategorias']().find((linha) => linha.categoria === 'Bem-estar');
     expect(item).toMatchObject({ valor: -40, meta: 80, percentualMeta: 50 });
     expect(app['persistence'].carregarTransacoes()[0].partes!.map((parte) => parte.categoria)).toEqual([
       'Alimentação',
