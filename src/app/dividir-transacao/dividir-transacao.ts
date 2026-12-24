@@ -1,5 +1,6 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
-import { mensagem, t } from '../idioma/idioma';
+import { idioma, mensagem, t } from '../idioma/idioma';
+import { TEXTOS_DIVISAO } from '../idioma/textos-divisao';
 import { ButtonComponent, SelectComponent } from 'ng-m3';
 import { ParteTransacao, Transacao } from '../models/transaction';
 import { emCentavos } from '../services/centavos';
@@ -29,6 +30,7 @@ interface LinhaDivisao {
 })
 export class DividirTransacaoComponent {
   protected readonly t = t;
+  protected readonly textos = computed(() => TEXTOS_DIVISAO[idioma()]);
   private readonly divisaoService = inject(DivisaoService);
   private readonly elementRef: ElementRef<HTMLElement> = inject(ElementRef);
 
@@ -99,7 +101,7 @@ export class DividirTransacaoComponent {
   protected aoConfirmar(): void {
     const editaveis = this.editaveis();
     if (editaveis.some((linha) => lerDecimal(linha.valorTexto) === null)) {
-      this.erro.set(() => t().divisao.erroValor);
+      this.erro.set(() => this.textos().erroValor);
       return;
     }
     const candidatas = [

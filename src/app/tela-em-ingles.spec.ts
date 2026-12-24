@@ -6,6 +6,7 @@ import { EN } from './idioma/textos.en';
 import { PT } from './idioma/textos.pt';
 import { formatarMes } from './services/orcamento.service';
 import { acharPortugues, lerTela, palavrasSoDoPortugues } from './testes/portugues-na-tela';
+import { TODOS_EN, TODOS_PT } from './testes/todos-os-textos';
 
 const hoje = new Date();
 const mesAtual = formatarMes(hoje);
@@ -45,7 +46,7 @@ const DADOS = [
   'extrato-de-março',
 ];
 
-const SO_DO_PORTUGUES = palavrasSoDoPortugues(PT, EN);
+const SO_DO_PORTUGUES = palavrasSoDoPortugues(TODOS_PT, TODOS_EN);
 /** Dinheiro ou data no formato brasileiro (fora de aspas: ali é a célula do arquivo, como ela está). */
 const FORMATO_BRASILEIRO = /\d,\d{2}(?!\d)|R\$\s|\b\d{2}\/\d{4}\b|\d{2}\/\d{2}\/\d{4}/;
 

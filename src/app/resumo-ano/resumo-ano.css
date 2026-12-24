@@ -1,0 +1,250 @@
+.resumo-ano {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espaco-grade);
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  /* Ao receber o foco, o título não esconde os botões que ficam acima dele. */
+  scroll-margin-top: 10rem;
+}
+
+h1:focus {
+  outline: none;
+}
+
+.destaque-rotulo {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.destaque-numero {
+  margin: 0;
+  font-size: clamp(2rem, 9vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.frase {
+  max-width: 60rem;
+  margin: 0.35rem 0 0;
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.frase + iu-button {
+  display: block;
+  width: fit-content;
+  margin-top: 1rem;
+}
+
+.rolagem {
+  position: relative;
+  overflow-x: auto;
+}
+
+.rolagem:focus-visible {
+  outline: 3px solid var(--md-sys-color-on-surface);
+  outline-offset: 2px;
+}
+
+table {
+  width: auto;
+  min-width: 60%;
+}
+
+:is(th, td) {
+  padding: 0.55rem 0.4rem;
+  font-size: 0.8rem;
+}
+
+table.cheia {
+  min-width: 100%;
+}
+
+/* Um mês só: nome e valor perto um do outro. */
+.um-mes table {
+  width: min(100%, 24rem);
+  min-width: 0;
+}
+
+thead th {
+  vertical-align: bottom;
+}
+
+thead abbr {
+  text-decoration: none;
+}
+
+/* A categoria continua à vista quando os meses rolam para o lado. */
+tr > th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+tbody th {
+  max-width: 11rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.rodape :is(th, td),
+.total {
+  font-weight: 700;
+}
+
+.rodape tr:first-child :is(th, td) {
+  border-top: 2px solid var(--md-sys-color-outline);
+}
+
+.rodape tr:last-child :is(th, td) {
+  border-bottom: none;
+}
+
+.apagado {
+  font-weight: 400;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.entrada {
+  color: var(--md-sys-color-sucesso);
+}
+
+:is(th, td).mais-caro {
+  background: var(--md-sys-color-surface-container);
+}
+
+.selo {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--md-sys-color-tertiary);
+}
+
+thead .selo {
+  display: block;
+}
+
+.lista {
+  display: none;
+}
+
+.recolhivel {
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.recolhivel:last-child {
+  border-bottom: none;
+}
+
+.recolhivel > summary {
+  padding-block: 0.6rem;
+}
+
+.lista-nome {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.lista-valor {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.lista-valor small {
+  font-size: 0.8rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+dl {
+  margin: 0 0 0.75rem;
+}
+
+dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  /* Termina embaixo do valor do resumo, e não da seta. */
+  padding: 0.3rem 1.6rem 0.3rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media screen and (max-width: 599.98px) {
+  .rolagem:not(.um-mes) {
+    display: none;
+  }
+
+  .lista {
+    display: block;
+  }
+}
+
+/* Folha deitada, para os 12 meses caberem; a tabela aparece mesmo quando se imprime do celular. */
+@media print {
+  .resumo-ano {
+    gap: 0.75rem;
+  }
+
+  .acoes {
+    display: none;
+  }
+
+  .cartao {
+    padding: 0;
+    border: none;
+  }
+
+  h1 {
+    margin-bottom: 0.4rem;
+    font-size: 1.1rem;
+  }
+
+  .destaque-numero {
+    font-size: 1.4rem;
+  }
+
+  .rolagem {
+    overflow: visible;
+  }
+
+  :is(th, td) {
+    padding: 0.25rem 0.35rem;
+    font-size: 0.7rem;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+}

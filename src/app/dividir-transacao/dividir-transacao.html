@@ -1,13 +1,13 @@
 <div
   class="dividir-transacao"
   role="group"
-  [attr.aria-label]="t().divisao.rotulo(transacao().descricao)"
+  [attr.aria-label]="textos().rotulo(transacao().descricao)"
   data-testid="painel-dividir-transacao"
   (keydown.escape)="aoCancelar()"
 >
-  <h3 class="dividir-transacao-titulo">{{ t().divisao.titulo(transacao().descricao) }}</h3>
+  <h3 class="dividir-transacao-titulo">{{ textos().titulo(transacao().descricao) }}</h3>
   <p class="dividir-transacao-total">
-    {{ t().divisao.valorTotal }}
+    {{ textos().valorTotal }}
     <strong data-testid="dividir-transacao-valor-total">{{
       transacao().valor | reais
     }}</strong>
@@ -21,14 +21,14 @@
     @for (linha of editaveis(); track $index; let i = $index) {
       <div class="dividir-transacao-linha" data-testid="dividir-transacao-linha-editavel">
         <label>
-          {{ t().divisao.valorDaParte(i + 1) }}
+          {{ textos().valorDaParte(i + 1) }}
           <input
             type="text"
             inputmode="text"
             autocomplete="off"
             class="input-padrao"
             [value]="linha.valorTexto"
-            [attr.aria-label]="t().divisao.valorDaParte(i + 1)"
+            [attr.aria-label]="textos().valorDaParte(i + 1)"
             [attr.data-testid]="'dividir-transacao-valor-' + i"
             (input)="atualizarValor(i, $any($event.target).value)"
           />
@@ -50,7 +50,7 @@
 
     <div class="dividir-transacao-linha dividir-transacao-resto" data-testid="dividir-transacao-linha-resto">
       <p>
-        {{ t().divisao.resto(quantidadePartes()) }}
+        {{ textos().resto(quantidadePartes()) }}
         <strong data-testid="dividir-transacao-valor-resto">{{ resto() | reais }}</strong>
       </p>
       <iu-select
@@ -72,18 +72,18 @@
     <iu-button
       variant="text"
       size="sm"
-      [label]="t().divisao.adicionar"
+      [label]="textos().adicionar"
       [disabled]="!podeAdicionar()"
-      [ariaLabel]="t().divisao.adicionarDescricao"
+      [ariaLabel]="textos().adicionarDescricao"
       data-testid="dividir-transacao-adicionar"
       (clicked)="adicionarParte()"
     ></iu-button>
     <iu-button
       variant="text"
       size="sm"
-      [label]="t().divisao.remover"
+      [label]="textos().remover"
       [disabled]="!podeRemover()"
-      [ariaLabel]="t().divisao.removerDescricao"
+      [ariaLabel]="textos().removerDescricao"
       data-testid="dividir-transacao-remover"
       (clicked)="removerParte()"
     ></iu-button>
@@ -93,7 +93,7 @@
     <iu-button
       variant="primary"
       size="sm"
-      [label]="t().divisao.confirmar"
+      [label]="textos().confirmar"
       data-testid="dividir-transacao-confirmar"
       (clicked)="aoConfirmar()"
     ></iu-button>

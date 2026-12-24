@@ -109,3 +109,9 @@
     font-size: 0.65rem;
   }
 }
+
+.abrir-ano {
+  display: block;
+  width: fit-content;
+  margin-top: 0.75rem;
+}

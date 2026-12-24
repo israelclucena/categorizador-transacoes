@@ -6,7 +6,7 @@ import { PlanoRestauracao } from './services/backup.service';
 import { ExportService } from './services/export.service';
 import { MetasService } from './services/metas.service';
 import { PersistenceService } from './services/persistence.service';
-import { PT } from './idioma/textos.pt';
+import { TEXTOS_IMPRESSAO } from './idioma/textos-impressao';
 
 const CSV_EXEMPLO = `data,descricao,valor
 2026-01-02,Uber Trip Centro,-18.40
@@ -2659,7 +2659,7 @@ describe('App — comparação do resumo mensal com o mês anterior', () => {
     expect(salario.diferencaPercentual).toBe(0);
     expect(salario.nova).toBe(false);
     expect(salario.sinal).toBe('estavel');
-    expect(PT.impressao.sinais[salario.sinal]).toBe('estável');
+    expect(TEXTOS_IMPRESSAO.pt.sinais[salario.sinal]).toBe('estável');
   });
 
   it('mês anterior zerado na categoria (soma líquida zero) é tratado como "nova", sem percentual infinito', () => {
@@ -2692,7 +2692,7 @@ describe('App — comparação do resumo mensal com o mês anterior', () => {
     expect(transporte.sinal).toBe('subiu');
     expect(transporte.diferencaValor).toBeCloseTo(30, 2);
     expect(transporte.diferencaPercentual).toBeCloseTo(60, 2);
-    expect(PT.impressao.sinais[transporte.sinal]).toBe('subiu');
+    expect(TEXTOS_IMPRESSAO.pt.sinais[transporte.sinal]).toBe('subiu');
   });
 
   it('categoria que caiu de valor (magnitude menor que no mês anterior) vira sinal "caiu"', () => {
@@ -2707,7 +2707,7 @@ describe('App — comparação do resumo mensal com o mês anterior', () => {
     const transporte = comparativo.find((item) => item.categoria === 'Transporte')!;
     expect(transporte.sinal).toBe('caiu');
     expect(transporte.diferencaValor).toBeCloseTo(-30, 2);
-    expect(PT.impressao.sinais[transporte.sinal]).toBe('caiu');
+    expect(TEXTOS_IMPRESSAO.pt.sinais[transporte.sinal]).toBe('caiu');
   });
 
   it('maioresAltasComparativo e maioresQuedasComparativo trazem no máximo 3 cada, nas pontas certas', () => {

@@ -1,5 +1,6 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, inject, input, output } from '@angular/core';
-import { t } from '../idioma/idioma';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, computed, inject, input, output } from '@angular/core';
+import { idioma, t } from '../idioma/idioma';
+import { TEXTOS_IMPRESSAO } from '../idioma/textos-impressao';
 import { ButtonComponent, SelectComponent } from 'ng-m3';
 import { Categoria, Transacao } from '../models/transaction';
 import type { ComparativoCategoria } from '../app';
@@ -35,7 +36,7 @@ export interface ItemMetaMesResumo extends ItemCategoriaMesResumo {
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class ResumoImpressaoComponent {
-  protected readonly t = t;
+  protected readonly t = computed(() => ({ ...t(), impressao: TEXTOS_IMPRESSAO[idioma()] }));
   private readonly categoriesService = inject(CategoriesService);
 
   readonly progressoOrcamentoMesResumo = input.required<ProgressoOrcamento>();
@@ -43,7 +44,6 @@ export class ResumoImpressaoComponent {
   readonly mesResumoEfetivo = input.required<string | null>();
   readonly totalMesResumo = input.required<number>();
   readonly categoriasMesResumo = input.required<ItemCategoriaMesResumo[]>();
-  readonly descricaoBarrasMesResumo = input.required<string>();
   readonly mesAnteriorResumo = input.required<string | null>();
   readonly comparativoCategoriasMesResumo = input.required<ComparativoCategoria[] | null>();
   readonly maioresAltasComparativo = input.required<ComparativoCategoria[]>();
@@ -59,6 +59,15 @@ export class ResumoImpressaoComponent {
   protected readonly rotuloMes = rotuloMes;
 
   protected readonly abs = Math.abs;
+
+  /** Texto alternativo das barras por categoria, para leitores de tela (role="img" + aria-label). */
+  protected readonly descricaoBarrasMesResumo = computed(() => {
+    const textos = this.t().impressao;
+    const partes = this.categoriasMesResumo().map((item) =>
+      textos.graficoItem(this.categoriesService.rotulo(item.categoria), formatarReais(item.valor), formatarPercentual(item.percentual)),
+    );
+    return partes.length === 0 ? textos.graficoVazio : textos.grafico(partes.join('. '));
+  });
 
   iconeEstadoMeta(estado: EstadoMeta): string {
     return ICONES_ESTADO_META[estado];

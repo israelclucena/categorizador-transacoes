@@ -24,6 +24,7 @@ export class PainelAnalisesComponent {
   readonly totalPorEtiqueta = input.required<ItemTotalEtiqueta[]>();
 
   readonly mudarCategoriaEvolucaoMeses = output<string>();
+  readonly abrirAno = output<void>();
   readonly dispensarRecorrente = output<ItemRecorrenteView>();
   readonly renomearEtiqueta = output<RenomearEtiquetaEvento>();
   readonly removerEtiqueta = output<string>();

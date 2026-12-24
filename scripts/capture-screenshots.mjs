@@ -20,6 +20,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHEIO } from './extrato-do-ano.mjs';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
 
 const require = createRequire(import.meta.url);
@@ -295,6 +296,24 @@ async function main() {
     await paginaDesktop.screenshot({ path: path.join(outDir, 'desktop-resumo-mensal.png') });
 
     await paginaDesktop.close();
+
+    // Resumo do ano, com 12 meses de extrato
+    for (const [nome, viewport] of [
+      ['desktop-resumo-ano.png', { width: 1440, height: 900 }],
+      ['mobile-360-resumo-ano.png', { width: 360, height: 760 }],
+    ]) {
+      const paginaAno = await browser.newPage({ locale: 'pt-BR', viewport });
+      await semAjuda(paginaAno);
+      await paginaAno.goto(url);
+      await paginaAno.setInputFiles('[data-testid="input-csv"]', { name: 'extrato.csv', mimeType: 'text/csv', buffer: Buffer.from(CHEIO) });
+      await paginaAno.click('[data-testid="botao-confirmar-importacao"]');
+      await paginaAno.click('[data-testid="botao-abrir-ano"]');
+      await paginaAno.waitForSelector('[data-testid="resumo-ano"]');
+      await paginaAno.evaluate(() => document.activeElement?.blur?.());
+      await paginaAno.waitForTimeout(400);
+      await paginaAno.screenshot({ path: path.join(outDir, nome) });
+      await paginaAno.close();
+    }
 
     console.log('Screenshots salvos em', outDir);
   } finally {

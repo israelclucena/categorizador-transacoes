@@ -9,6 +9,7 @@ import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHEIO } from './extrato-do-ano.mjs';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
 import { subirServidorCompartilhado } from './e2e-shared-server.mjs';
 
@@ -159,6 +160,14 @@ try {
   await pagina.waitForSelector('[data-testid="folha-resumo"]');
   await capturar(pagina, 'desktop-resumo-mensal.png');
   await pagina.close();
+
+  for (const [nome, viewport] of [['desktop-resumo-ano.png', COMPUTADOR], ['mobile-360-resumo-ano.png', CELULAR]]) {
+    pagina = await abrir(viewport, { csv: CHEIO });
+    await pagina.click('[data-testid="botao-abrir-ano"]');
+    await pagina.waitForSelector('[data-testid="resumo-ano"]');
+    await capturar(pagina, nome);
+    await pagina.close();
+  }
 } finally {
   await browser.close();
   servidor.derrubar();

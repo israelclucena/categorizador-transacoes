@@ -1,5 +1,5 @@
 <main class="pagina">
-  @if (transacoes().length > 0 && !modoResumoImpressao()) {
+  @if (transacoes().length > 0 && !modoResumoImpressao() && !resumoAnoAberto()) {
     <app-pular-para-tabela
       #linkPularTabela
       (ativar)="pularParaTransacoes()"
@@ -13,7 +13,6 @@
         [mesResumoEfetivo]="mesResumoEfetivo()"
         [totalMesResumo]="totalMesResumo()"
         [categoriasMesResumo]="categoriasMesResumo()"
-        [descricaoBarrasMesResumo]="descricaoBarrasMesResumo()"
         [mesAnteriorResumo]="mesAnteriorResumo()"
         [comparativoCategoriasMesResumo]="comparativoCategoriasMesResumo()"
         [maioresAltasComparativo]="maioresAltasComparativo()"
@@ -33,6 +32,12 @@
       <div class="mensagem-erro" role="alert">
         <p>{{ t().cabecalho.resumoNaoAbriu }}</p>
       </div>
+    }
+  } @else if (resumoAnoAberto()) {
+    @defer (on immediate) {
+      <app-resumo-ano [transacoes]="transacoesExpandidas()" (fechar)="fecharResumoAno()"></app-resumo-ano>
+    } @error {
+      <p class="mensagem-erro" role="alert">{{ t().cabecalho.resumoNaoAbriu }}</p>
     }
   } @else {
     <header class="cabecalho">
@@ -636,6 +641,7 @@
         [total12MesesRecorrentes]="total12MesesRecorrentes()"
         [totalPorEtiqueta]="totalPorEtiqueta()"
         (mudarCategoriaEvolucaoMeses)="atualizarCategoriaEvolucaoMeses($event)"
+        (abrirAno)="resumoAnoAberto.set(true)"
         (dispensarRecorrente)="marcarComoNaoRecorrente($event)"
         (renomearEtiqueta)="renomearEtiquetaGlobal($event)"
         (removerEtiqueta)="removerEtiquetaGlobal($event)"

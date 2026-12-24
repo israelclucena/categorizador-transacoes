@@ -220,6 +220,17 @@ Beyond the basic flow above, the app has grown in these directions:
 
   ![Comparison with the previous month, mobile 360px](docs/screenshots/en/mobile-360-comparativo-mes-anterior.png)
 
+- **Year summary.** "View the whole year", under "Recent months", opens the
+  categories month by month with total and average, each month's spending and
+  balance and, in words, which month was the highest. The figures are the same as
+  in each month's summary, the average counts only the months with transactions
+  and the screen says how many there are. You can switch years and print
+  everything on a landscape A4 sheet. On a phone, each category opens its months:
+
+  ![Year summary, categories month by month](docs/screenshots/en/desktop-resumo-ano.png)
+
+  ![Year summary, mobile 360px](docs/screenshots/en/mobile-360-resumo-ano.png)
+
 - **Recurring charges.** With 2 or more months imported, the
   summary detects subscriptions and monthly charges (same description,
   similar amount, consecutive calendar months) and shows the average amount,
@@ -292,11 +303,11 @@ npm run demo:smoke    # same, but automated: opens the home page, imports
                       # the sample CSV with real Playwright, and closes everything itself
 ```
 
-Production bundle size (`npm run build`, measured 2026-12-24): **668.66 kB**
-raw / **142.40 kB** estimated transfer for the initial load, already including the
-service worker from the "Install as an app" section below, plus about 27 kB for
-the texts of the language in use. The other language, the printable summary and
-the split-transaction panel only download when needed. That is under the 700 kB
+Production bundle size (`npm run build`, measured 2026-12-24): **673.90 kB**
+raw / **144.10 kB** estimated transfer for the initial load, already including the
+service worker from the "Install as an app" section below, plus about 26 kB for
+the texts of the language in use. The other language, the printable summary,
+the year summary and the split-transaction panel only download when needed. That is under the 700 kB
 warning in `angular.json`, which `scripts/eval_pacote_inicial.py` enforces.
 
 ### Presentation page
@@ -469,6 +480,10 @@ Coverage:
   exactly 1 page (two independent signals: counting `/Page` objects and the
   `/Count` key on the root `/Pages` dict). Scored eval:
   `python3 scripts/eval_resumo_mensal_impressao.py`.
+- **Year summary E2E (`scripts/e2e-resumo-ano.mjs`)** — every month in the table
+  against that month's printed sheet, headers in the accessibility tree, axe and
+  360px in both languages and both themes, years with 1 and 2 months, and the
+  PDF. Scored eval: `python3 scripts/eval_resumo_ano.py`.
 
 ## Architecture decisions
 
@@ -486,8 +501,8 @@ Coverage:
   Material component at once; the 24 modules this app does not use stay out of
   the bundle (`externalDependencies` in `angular.json`) and point to an empty
   module in the `index.html` importmap. When you start using another ng-m3
-  component, remove its module from both lists. Splitting and the printable
-  summary are loaded only when opened.
+  component, remove its module from both lists. Splitting, the printable
+  summary and the year summary are loaded only when opened.
 - **Language changes what you read, never what is stored.** The texts live in one
   file per language (`src/app/idioma/`), loaded on demand; English is typed
   against Portuguese, so a missing key does not compile. Built-in categories
@@ -560,6 +575,7 @@ it (see the "Tests" section above); none of them is a promise without a test.
 | Category limits | `scripts/eval_meta_categoria.py` |
 | Total monthly budget ("how much can I still spend") | `scripts/eval_orcamento_mes.py` |
 | Comparison with the previous month | `scripts/eval_comparativo_mes_anterior.py` |
+| Year summary | `scripts/eval_resumo_ano.py` |
 | Recurring charges | `scripts/eval_recorrentes.py` |
 | Pick up where you left off | `scripts/eval_persistencia_local.py`, `scripts/eval_duas_abas.py` |
 | CSV export (transactions and monthly summary) | `scripts/eval_export_resumo.py` |

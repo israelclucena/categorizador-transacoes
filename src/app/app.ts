@@ -34,6 +34,7 @@ import { RenomearEtiquetaEvento } from './total-por-etiqueta/total-por-etiqueta'
 import { NomeCategoriaPipe } from './nome-categoria/nome-categoria';
 import { PularParaTabelaComponent } from './pular-para-tabela/pular-para-tabela';
 import { HistoricoImportacoesComponent } from './historico-importacoes/historico-importacoes';
+import { ResumoAnoComponent } from './resumo-ano/resumo-ano';
 import { ResumoImpressaoComponent } from './resumo-impressao/resumo-impressao';
 import { ResumoMesCategoriaComponent } from './resumo-mes-categoria/resumo-mes-categoria';
 import { SeletorIdiomaComponent } from './seletor-idioma/seletor-idioma';
@@ -52,6 +53,7 @@ import { OfxParserService, pareceOfx, VersaoOfx } from './services/ofx-parser.se
 import { ImportacoesService, ItemHistorico, comAlteracoesDe, foiAlterada, marcarTambemEm, montarHistorico } from './services/importacoes.service';
 import { PersistenceService } from './services/persistence.service';
 import { calcularProgressoMeta, MetasService } from './services/metas.service';
+import { agruparPorCategoria } from './services/agrupar-por-categoria';
 import { calcularGasto, calcularProgressoOrcamento, formatarMes, gastoPorCategoria, OrcamentoService } from './services/orcamento.service';
 import { detectarRecorrentes, RecorrenciaService } from './services/recorrencia.service';
 import { ItemRecorrenteView } from './recorrentes/recorrentes';
@@ -160,6 +162,7 @@ export interface MesValorEvolucao {
     PainelAnalisesComponent,
     PainelResumoComponent,
     PularParaTabelaComponent,
+    ResumoAnoComponent,
     ResumoImpressaoComponent,
     ResumoMesCategoriaComponent,
     SeletorIdiomaComponent,
@@ -373,6 +376,8 @@ export class App {
 
   /** Alterna entre a tela principal e a página de resumo mensal para impressão. */
   protected readonly modoResumoImpressao = signal(false);
+  /** O resumo do ano ocupa o lugar da tela principal enquanto está aberto. */
+  protected readonly resumoAnoAberto = signal(false);
   /** Mês escolhido na página de impressão; null = segue `mesResumoEfetivo` (o mês mais recente). */
   protected readonly mesResumo = signal<string | null>(null);
 
@@ -546,28 +551,7 @@ export class App {
     this.transacoesDoMesResumo().reduce((soma, transacao) => soma + transacao.valor, 0),
   );
 
-  /** Agrupa transações por categoria: total, quantidade, percentual do total absoluto do grupo e largura da
-   * barra (0-100, relativa à maior categoria do grupo) -- maior valor absoluto primeiro. */
-  private agruparPorCategoria(
-    transacoes: Transacao[],
-  ): Array<{ categoria: Categoria; valor: number; quantidade: number; percentual: number; largura: number }> {
-    const totais = new Map<Categoria, { valor: number; quantidade: number }>();
-    for (const transacao of transacoes) {
-      const atual = totais.get(transacao.categoria) ?? { valor: 0, quantidade: 0 };
-      totais.set(transacao.categoria, { valor: atual.valor + transacao.valor, quantidade: atual.quantidade + 1 });
-    }
-    const somaAbsoluta = [...totais.values()].reduce((soma, item) => soma + Math.abs(item.valor), 0);
-    const maiorAbsoluto = [...totais.values()].reduce((maior, item) => Math.max(maior, Math.abs(item.valor)), 0);
-    return [...totais.entries()]
-      .sort((a, b) => Math.abs(b[1].valor) - Math.abs(a[1].valor))
-      .map(([categoria, { valor, quantidade }]) => ({
-        categoria,
-        valor,
-        quantidade,
-        percentual: somaAbsoluta > 0 ? (Math.abs(valor) / somaAbsoluta) * 100 : 0,
-        largura: maiorAbsoluto > 0 ? (Math.abs(valor) / maiorAbsoluto) * 100 : 0,
-      }));
-  }
+  private readonly agruparPorCategoria = agruparPorCategoria;
 
   /** Total, quantidade e percentual por categoria do mês do resumo de impressão (ordenado por valor absoluto, maior primeiro). */
   protected readonly categoriasMesResumo = computed(() => this.agruparPorCategoria(this.transacoesDoMesResumo()));
@@ -598,18 +582,6 @@ export class App {
   /** Há ao menos uma categoria com meta definida no mês do resumo -- controla se a seção "Metas do
    * mês" aparece na folha de impressão (card: metas aparecem "quando existirem", não sempre). */
   protected readonly temMetasMesResumo = computed(() => this.metasMesResumo().some((item) => item.meta !== null));
-
-  /** Texto alternativo das barras por categoria da folha de impressão, para leitores de tela (role="img" + aria-label). */
-  protected readonly descricaoBarrasMesResumo = computed(() => {
-    const itens = this.categoriasMesResumo();
-    if (itens.length === 0) {
-      return t().impressao.graficoVazio;
-    }
-    const partes = itens.map((item) =>
-      t().impressao.graficoItem(this.rotuloCategoria(item.categoria), formatarReais(item.valor), formatarPercentual(item.percentual)),
-    );
-    return t().impressao.grafico(partes.join('. '));
-  });
 
   /** Mês (aaaa-mm) imediatamente anterior ao mês do resumo, por calendário (não pelo `mesesDisponiveis`) —
    * null quando não há mês de resumo selecionado (nenhuma transação importada). */
@@ -2183,6 +2155,13 @@ export class App {
 
   fecharResumoImpressao(): void {
     this.modoResumoImpressao.set(false);
+  }
+
+  /** Volta para a tela principal com o foco no botão que abriu o ano, que está bem abaixo do topo. */
+  fecharResumoAno(): void {
+    this.resumoAnoAberto.set(false);
+    // O botão acabou de voltar à tela, e só aceita foco depois que o Material desenha o que há dentro dele.
+    afterNextRender(() => setTimeout(() => document.querySelector<HTMLElement>('.abrir-ano .iu-btn')?.focus()), { injector: this.injector });
   }
 
   atualizarMesResumo(mes: string): void {

@@ -220,6 +220,17 @@ Além do fluxo básico acima, o app cresceu nestas frentes:
 
   ![Comparação com o mês anterior, mobile 360px](docs/screenshots/mobile-360-comparativo-mes-anterior.png)
 
+- **Resumo do ano.** "Ver o ano inteiro", em "Últimos meses", abre as categorias
+  mês a mês com total e média, o gasto e o saldo de cada mês e, em texto, qual
+  foi o mês mais caro. Os números são os mesmos do resumo de cada mês, a média
+  conta só os meses com transações e a tela diz quantos são. Dá para trocar de
+  ano e imprimir tudo numa folha A4 deitada. No celular, cada categoria abre os
+  seus meses:
+
+  ![Resumo do ano, com as categorias mês a mês](docs/screenshots/desktop-resumo-ano.png)
+
+  ![Resumo do ano, mobile 360px](docs/screenshots/mobile-360-resumo-ano.png)
+
 - **Cobranças recorrentes ("Todo mês").** Com 2 ou mais meses importados, o
   resumo detecta assinaturas e cobranças mensais (mesma descrição, valor
   parecido, meses de calendário seguidos) e mostra valor médio, último mês,
@@ -290,10 +301,10 @@ npm run demo:smoke    # mesma coisa, mas automático: abre a home, importa o
 ```
 
 Tamanho do bundle de produção (`npm run build`, medido em 2026-12-24):
-**668.66 kB** raw / **142.40 kB** transferência estimada na carga inicial, já com o
-service worker da seção "Instalar como app" abaixo, mais uns 27 kB dos textos
-do idioma em uso. O outro idioma, o resumo para impressão e o painel de dividir
-transação só são baixados quando precisam. Fica abaixo do aviso de 700 kB do
+**673.90 kB** raw / **144.10 kB** transferência estimada na carga inicial, já com o
+service worker da seção "Instalar como app" abaixo, mais uns 26 kB dos textos
+do idioma em uso. O outro idioma, o resumo para impressão, o resumo do ano e o painel de
+dividir transação só são baixados quando precisam. Fica abaixo do aviso de 700 kB do
 `angular.json`, que `scripts/eval_pacote_inicial.py` cobra.
 
 ### Página de apresentação
@@ -468,6 +479,10 @@ Cobertura:
   tem exatamente 1 página (dois sinais independentes: contagem de objetos
   `/Page` e `/Count` da raiz `/Pages`). Eval com score:
   `python3 scripts/eval_resumo_mensal_impressao.py`.
+- **E2E do resumo do ano (`scripts/e2e-resumo-ano.mjs`)** — cada mês da tabela
+  contra a folha impressa daquele mês, cabeçalhos na árvore de acessibilidade,
+  axe e 360px nos 2 idiomas e 2 temas, ano com 1 e 2 meses e o PDF. Eval com
+  score: `python3 scripts/eval_resumo_ano.py`.
 
 ## Decisões de arquitetura
 
@@ -485,8 +500,8 @@ Cobertura:
   componentes do Material de uma vez; os 24 módulos que este app não usa ficam
   fora do pacote (`externalDependencies` no `angular.json`) e apontam para um
   módulo vazio no importmap do `index.html`. Ao usar um componente novo da
-  ng-m3, tire o módulo dele das duas listas. Divisão e resumo para impressão
-  são carregados só quando abertos.
+  ng-m3, tire o módulo dele das duas listas. Divisão, resumo para impressão
+  e resumo do ano são carregados só quando abertos.
 - **O idioma muda o que se lê, nunca o que se guarda.** Os textos ficam num
   arquivo por idioma (`src/app/idioma/`), carregado sob demanda; o inglês é
   tipado pelo português, então chave que falta não compila. As categorias de
@@ -561,6 +576,7 @@ Toda função citada acima tem um eval com placar que a confere de verdade
 | Metas por categoria | `scripts/eval_meta_categoria.py` |
 | Orçamento mensal total ("quanto ainda posso gastar") | `scripts/eval_orcamento_mes.py` |
 | Comparação com o mês anterior | `scripts/eval_comparativo_mes_anterior.py` |
+| Resumo do ano | `scripts/eval_resumo_ano.py` |
 | Cobranças recorrentes ("Todo mês") | `scripts/eval_recorrentes.py` |
 | Continuar de onde parou | `scripts/eval_persistencia_local.py`, `scripts/eval_duas_abas.py` |
 | Exportação em CSV (transações e resumo mensal) | `scripts/eval_export_resumo.py` |

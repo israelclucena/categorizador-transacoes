@@ -1,0 +1,128 @@
+<section class="resumo-ano" [attr.aria-label]="t().rotulo" data-testid="resumo-ano">
+  <div class="acoes">
+    <iu-button variant="outlined" [label]="t().voltar" data-testid="botao-voltar-ano" (clicked)="fechar.emit()"></iu-button>
+    @if (anos().length > 1) {
+      <iu-select
+        variant="outlined"
+        [label]="t().ano"
+        data-testid="select-ano"
+        (change)="anoEscolhido.set($any($event.target).value)"
+      >
+        @for (opcao of anos(); track opcao) {
+          <md-select-option [value]="opcao" [selected]="opcao === ano()">
+            <div slot="headline">{{ opcao }}</div>
+          </md-select-option>
+        }
+      </iu-select>
+    }
+    @if (ano()) {
+      <iu-button variant="primary" [label]="t().imprimir" data-testid="botao-imprimir-ano" (clicked)="imprimir()"></iu-button>
+    }
+  </div>
+
+  @if (ano(); as ano) {
+    <header class="cartao destaque">
+      <h1 #titulo tabindex="-1">{{ t().titulo(ano) }}</h1>
+      <p class="destaque-rotulo">{{ t().gastoNoAno }}</p>
+      <p class="destaque-numero" data-testid="ano-gasto">{{ resumo().gasto.total | reais }}</p>
+      <p class="frase" data-testid="ano-frase">{{ frase() }}</p>
+    </header>
+
+    <section class="cartao">
+      <h2 class="titulo-cartao" id="titulo-ano-meses">{{ t().porMes }}</h2>
+      <p class="legenda-cartao" id="legenda-ano">{{ t().explicacao }}</p>
+
+      <div
+        class="rolagem"
+        [class.um-mes]="umMesSo()"
+        role="region"
+        aria-labelledby="titulo-ano-meses"
+        tabindex="0"
+      >
+        <table [class.cheia]="resumo().meses.length > 6" aria-labelledby="titulo-ano-meses" aria-describedby="legenda-ano" data-testid="tabela-ano">
+          <thead>
+            <tr>
+              <th scope="col">{{ comum().categoria }}</th>
+              @for (mes of resumo().meses; track mes) {
+                <th scope="col" class="numero" [class.mais-caro]="mes === resumo().maisCaro?.mes">
+                  <abbr [title]="mesPorExtenso(mes)">{{ nomeDoMes(mes, 'short') }}</abbr>&ngsp;
+                  @if (mes === resumo().maisCaro?.mes) {
+                    <span class="selo">{{ t().seloMaisCaro }}</span>
+                  }
+                </th>
+              }
+              @if (!umMesSo()) {
+                <th scope="col" class="numero">{{ comum().total }}</th>
+                <th scope="col" class="numero">{{ t().mediaPorMes }}</th>
+              }
+            </tr>
+          </thead>
+          @for (grupo of grupos(); track $index) {
+            <tbody [class.rodape]="$last">
+              @for (linha of grupo; track linha.chave) {
+                <tr>
+                  <th scope="row">{{ linha.nome }}</th>
+                  @for (valor of linha.valores; track $index) {
+                    <td
+                      class="numero"
+                      [class.entrada]="linha.comEntrada && valor! > 0"
+                      [class.apagado]="!valor"
+                      [class.mais-caro]="resumo().meses[$index] === resumo().maisCaro?.mes"
+                    >
+                      @if (valor === null) {
+                        <span aria-hidden="true">–</span><span class="apenas-leitor-de-tela">{{ t().semDados }}</span>
+                      } @else {
+                        {{ numero(valor) }}
+                      }
+                    </td>
+                  }
+                  @if (!umMesSo()) {
+                    <td class="numero total" [class.entrada]="linha.comEntrada && linha.total > 0">{{ numero(linha.total) }}</td>
+                    <td class="numero" [class.entrada]="linha.comEntrada && linha.media > 0">{{ numero(linha.media) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          }
+        </table>
+      </div>
+
+      @if (!umMesSo()) {
+        <div class="lista" data-testid="lista-ano">
+          @for (linha of lista(); track linha.chave) {
+            <details class="recolhivel" [attr.data-testid]="'ano-lista-' + linha.chave">
+              <summary>
+                <span class="lista-nome">{{ linha.nome }}</span>
+                <span class="lista-valor">
+                  <strong [class.entrada]="linha.comEntrada && linha.total > 0">{{ linha.total | reais }}</strong>
+                  <small>{{ t().mediaDaLinha(linha.media | reais) }}</small>
+                </span>
+              </summary>
+              <dl>
+                @for (valor of linha.valores; track $index) {
+                  <div>
+                    <dt>
+                      {{ nomeDoMes(resumo().meses[$index]) }}
+                      @if (linha.chave === 'gasto' && resumo().meses[$index] === resumo().maisCaro?.mes) {
+                        <span class="selo">{{ t().seloMaisCaro }}</span>
+                      }
+                    </dt>
+                    <dd [class.apagado]="!valor" [class.entrada]="linha.comEntrada && valor! > 0">
+                      {{ valor === null ? t().semDados : (valor | reais) }}
+                    </dd>
+                  </div>
+                }
+              </dl>
+            </details>
+          }
+        </div>
+      }
+    </section>
+  } @else {
+    <section class="cartao" data-testid="ano-vazio">
+      <h1 #titulo tabindex="-1">{{ t().vazio }}</h1>
+      <p class="frase">{{ t().vazioTexto }}</p>
+      <iu-button variant="primary" [label]="t().irImportar" data-testid="botao-ano-importar" (clicked)="fechar.emit()"></iu-button>
+    </section>
+  }
+</section>

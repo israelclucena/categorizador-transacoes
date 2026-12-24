@@ -12,7 +12,7 @@ Critérios:
    falte no importmap impede o app de abrir.
 4. Todo módulo deixado de fora ainda é importado pela ng-m3 instalada -- nome
    que sobrou de uma versão antiga da biblioteca é lista morta.
-5. A divisão e o resumo para impressão continuam fora do pacote inicial.
+5. A divisão, o resumo para impressão e o resumo do ano continuam fora do pacote inicial.
 6. Os textos de cada idioma ficam num arquivo próprio, fora do pacote inicial,
    e o pacote somado ao maior deles -- o que se baixa de fato para abrir --
    também fica abaixo de 700 kB.
@@ -70,8 +70,8 @@ check("build de produção sai com exit 0", r.returncode == 0, saida[-300:] if r
 check("pacote inicial abaixo de 700 kB, sem aviso", kb < LIMITE_KB and "exceeded maximum budget" not in saida, f"{kb:.2f} kB")
 sob_demanda = saida.split("Lazy chunk files")[-1] if "Lazy chunk files" in saida else ""
 check(
-    "divisão e resumo para impressão são carregados sob demanda",
-    all(nome in sob_demanda for nome in ("dividir-transacao", "resumo-impressao")),
+    "divisão, resumo para impressão e resumo do ano são carregados sob demanda",
+    all(nome in sob_demanda for nome in ("dividir-transacao", "resumo-impressao", "resumo-ano")),
 )
 textos = [float(t) for t in re.findall(r"textos-(?:pt|en)\s*\|\s*([\d.]+) kB", sob_demanda)]
 check(

@@ -1,7 +1,6 @@
 import { acharPortugues, frases, palavrasSoDoPortugues } from '../testes/portugues-na-tela';
+import { TODOS_EN as EN, TODOS_PT as PT } from '../testes/todos-os-textos';
 import { CATEGORIAS } from '../models/transaction';
-import { EN } from './textos.en';
-import { PT } from './textos.pt';
 
 /** Texto igual nos dois idiomas de propósito. */
 const IGUAIS = ['categorias.status', 'comum.total', 'lote.total'];

@@ -7,6 +7,7 @@
     [mesMaisAlto]="mesMaisAltoEvolucaoMeses()"
     [descricaoAcessivel]="descricaoEvolucaoMeses()"
     (mudarCategoria)="mudarCategoriaEvolucaoMeses.emit($event)"
+    (abrirAno)="abrirAno.emit()"
   ></app-evolucao-meses>
   <app-recorrentes
     [itens]="itensRecorrentes()"

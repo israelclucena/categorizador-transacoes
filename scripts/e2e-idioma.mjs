@@ -11,6 +11,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TEXTOS_ANO } from '../src/app/idioma/textos-ano.ts';
+import { TEXTOS_DIVISAO } from '../src/app/idioma/textos-divisao.ts';
+import { TEXTOS_IMPRESSAO } from '../src/app/idioma/textos-impressao.ts';
 import { EN } from '../src/app/idioma/textos.en.ts';
 import { PT } from '../src/app/idioma/textos.pt.ts';
 import { acharPortugues, lerTela, palavrasSoDoPortugues } from '../src/app/testes/portugues-na-tela.ts';
@@ -45,7 +48,9 @@ function assert(nome, condicao, detalhe = '') {
 }
 
 const id = (testid) => `[data-testid="${testid}"]`;
-const SO_DO_PORTUGUES = palavrasSoDoPortugues(PT, EN);
+/** Os textos do app inteiro, somando os que só são baixados com a parte deles. */
+const todos = (textos, idioma) => ({ ...textos, ano: TEXTOS_ANO[idioma], divisao: { ...textos.divisao, ...TEXTOS_DIVISAO[idioma] }, impressao: TEXTOS_IMPRESSAO[idioma] });
+const SO_DO_PORTUGUES = palavrasSoDoPortugues(todos(PT, 'pt'), todos(EN, 'en'));
 /** Dados da pessoa: aparecem como estão, em qualquer idioma. */
 const DADOS = [...EXEMPLO, 'dados-exemplo.csv', 'Transferencia Pix', 'iFood Pedido', 'viagem', 'pagar depois', 'Presentes', 'data', 'descricao', 'valor', 'extrato-de-março', 'março'];
 

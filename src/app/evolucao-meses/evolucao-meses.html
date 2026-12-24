@@ -73,5 +73,14 @@
         </tbody>
       </table>
     </details>
+
+    <iu-button
+      class="abrir-ano"
+      variant="outlined"
+      size="sm"
+      [label]="t().evolucao.verAno"
+      data-testid="botao-abrir-ano"
+      (clicked)="abrirAno.emit()"
+    ></iu-button>
   }
 </section>

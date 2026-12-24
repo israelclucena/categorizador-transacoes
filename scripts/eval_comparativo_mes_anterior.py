@@ -85,7 +85,7 @@ def check_ui_estrutura() -> None:
         ),
         "tabela-responsiva (legibilidade 360px)": 'table class="tabela-responsiva" data-testid="tabela-comparativo-categorias"' in texto,
         "sinal em texto, não só cor/seta": "t().impressao.sinais[item.sinal]" in texto
-        and "sinais: { subiu: 'subiu', caiu: 'caiu', estavel: 'estável' }" in (ROOT / "src/app/idioma/textos.pt.ts").read_text(encoding="utf-8")
+        and "sinais: { subiu: 'subiu', caiu: 'caiu', estavel: 'estável' }" in (ROOT / "src/app/idioma/textos-impressao.ts").read_text(encoding="utf-8")
         and 'aria-hidden="true"' in texto,
         "nova (sem % infinito)": "item.nova" in texto and "nova" in texto,
     }
