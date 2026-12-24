@@ -154,6 +154,13 @@ Além do fluxo básico acima, o app cresceu nestas frentes:
   dois arquivos do mesmo lote também é descartada, não só contra o que já
   existia. Cancelar a qualquer momento (inclusive no meio do processamento)
   não soma nada parcialmente.
+- **Desfazer uma importação inteira.** O histórico lista cada arquivo importado,
+  com a hora, quantas transações entraram e quantas repetidas foram puladas.
+  "Desfazer" tira da lista só as que vieram daquele arquivo; se você já corrigiu,
+  dividiu, etiquetou ou anotou alguma, ou se outro arquivo também trazia alguma
+  delas, pergunta antes. Ctrl+Z traz tudo de volta, com as suas alterações, mesmo
+  que o arquivo já tenha sido importado de novo. Transações de antes de o histórico
+  existir continuam na lista, sem desfazer em separado.
 - **Aviso de transação repetida.** Se uma transação já importada aparecer de
   novo (mesma data, descrição e valor), um aviso aparece na tela de
   conferência antes de confirmar a importação, com a opção de pular as
@@ -283,8 +290,8 @@ npm run demo:smoke    # mesma coisa, mas automático: abre a home, importa o
 ```
 
 Tamanho do bundle de produção (`npm run build`, medido em 2026-12-24):
-**652.05 kB** raw / **137.86 kB** transferência estimada na carga inicial, já com o
-service worker da seção "Instalar como app" abaixo, mais uns 25 kB dos textos
+**668.66 kB** raw / **142.40 kB** transferência estimada na carga inicial, já com o
+service worker da seção "Instalar como app" abaixo, mais uns 27 kB dos textos
 do idioma em uso. O outro idioma, o resumo para impressão e o painel de dividir
 transação só são baixados quando precisam. Fica abaixo do aviso de 700 kB do
 `angular.json`, que `scripts/eval_pacote_inicial.py` cobra.
@@ -403,7 +410,10 @@ ng-m3 com Chromium instalado; rodam localmente com `npm run verificar`.
 Cobertura:
 - `CsvParserService` — parse de CSV válido, aspas, valores decimais e de milhar,
   datas, e o motivo de cada linha ignorada.
-- `CategorizerService` — regras de categorização por palavra-chave.
+- `CategorizerService` — regras de categorização por palavra-chave, com comércios e termos de extratos em
+  português e em inglês (EUA, Reino Unido e Irlanda). Cada palavra tem o seu modo de casar: a curta,
+  só inteira ("IMPOSTO" não é "posto"); a longa, também colada em outra, como os bancos escrevem
+  ("PARAFARMACIA", "HOSPITALDALUZ").
 - `RulesService` — regras aprendidas a partir de correção manual, prioridade,
   reordenação e persistência (recarregar mantém regras, `limpar()` apaga
   também o que está salvo).
@@ -543,6 +553,7 @@ Toda função citada acima tem um eval com placar que a confere de verdade
 | Vários formatos de extrato | `scripts/eval_importar_csv_formatos.py`, `scripts/eval_importar_formatos_extrato.py`, `scripts/eval_linhas_ignoradas.py` |
 | Importação de extrato OFX | `scripts/eval_importar_ofx.py` |
 | Importar vários arquivos de uma vez | `scripts/eval_importar_lote.py` |
+| Desfazer uma importação inteira | `scripts/eval_historico_importacoes.py` |
 | Aviso de transação repetida | `scripts/eval_avisar_transacao_repetida.py` |
 | Oferta de criar regra ao corrigir | `scripts/eval_oferta_regra.py` |
 | Salvar/carregar regras em arquivo | `scripts/eval_regras_salvar_carregar_arquivo.py` |

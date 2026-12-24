@@ -114,7 +114,7 @@ async function main() {
   const executablePath = resolveChromePath();
   const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   try {
-    const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
+    const amostraCsv = path.join(root, 'public', process.env.SCREENSHOTS_IDIOMA === 'en' ? 'sample-data.csv' : 'dados-exemplo.csv');
 
     // Um único viewport pro fluxo inteiro -- quadros do mesmo tamanho
     // simplificam o GIF final (sem precisar reescalar entre quadros).

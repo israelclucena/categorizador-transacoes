@@ -16,7 +16,7 @@ Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
    rasterização) contra os arquivos committados -- prova que a imagem
    reflete o código ATUAL da tela, não ficou desatualizada em silêncio.
 4. Sem dado real: (a) o script gerador só referencia
-   `public/dados-exemplo.csv` como fonte de dados (nenhum outro caminho de
+   `public/dados-exemplo.csv` (ou `sample-data.csv`, em inglês) como fonte de dados (nenhum outro caminho de
    CSV/arquivo de entrada); (b) esse CSV fixture não contém e-mail, CPF,
    IBAN nem padrão de segredo (mesmos padrões do eval_readme_portfolio.py).
 
@@ -128,26 +128,28 @@ def checar_arquivos_existem() -> None:
     record("os 3 PNGs existem em docs/screenshots/ e não estão vazios", ok, detalhe.strip())
 
 
+EXEMPLOS = ("dados-exemplo.csv", "sample-data.csv")
+
+
 def checar_fonte_so_fixture() -> None:
     script = (PROJ / "scripts" / "capture-fluxo-completo.mjs").read_text(encoding="utf-8")
     # Único caminho de arquivo de dados citado no script tem de ser o
     # fixture fictício -- nenhuma outra referência a .csv/.ofx/.json como
     # fonte de transações.
     caminhos_dados = re.findall(r"['\"]([^'\"]*\.(?:csv|ofx|json))['\"]", script)
-    inesperados = [c for c in caminhos_dados if "dados-exemplo.csv" not in c]
+    inesperados = [c for c in caminhos_dados if Path(c).name not in EXEMPLOS]
     record(
-        "script gerador só usa public/dados-exemplo.csv como fonte de dados",
+        "script gerador só usa os CSVs de exemplo de public/ como fonte de dados",
         not inesperados,
         f"caminhos inesperados={inesperados}" if inesperados else "",
     )
 
 
 def checar_fixture_sem_dado_real() -> None:
-    fixture = PROJ / "public" / "dados-exemplo.csv"
-    texto = fixture.read_text(encoding="utf-8")
+    texto = "\n".join((PROJ / "public" / nome).read_text(encoding="utf-8") for nome in EXEMPLOS)
     achado = SECRET_PATTERN.search(texto)
     record(
-        "fixture public/dados-exemplo.csv sem e-mail/CPF/IBAN/segredo",
+        "CSVs de exemplo de public/ sem e-mail/CPF/IBAN/segredo",
         achado is None,
         f"achado={achado.group(0)!r}" if achado else "",
     )

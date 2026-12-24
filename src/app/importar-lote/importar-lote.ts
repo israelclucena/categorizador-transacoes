@@ -5,7 +5,7 @@ import { AvisoParecidasComponent } from '../aviso-parecidas/aviso-parecidas';
 import { Transacao } from '../models/transaction';
 import { LinhasIgnoradasComponent } from '../linhas-ignoradas/linhas-ignoradas';
 import { CsvParserService, LinhaIgnorada } from '../services/csv-parser.service';
-import { ImportarLoteService, ItemLoteProcessado, LIMITE_ARQUIVOS_LOTE, LinhaLoteNova } from '../services/importar-lote.service';
+import { ArquivoLote, ImportarLoteService, ItemLoteProcessado, LIMITE_ARQUIVOS_LOTE, LinhaLoteNova } from '../services/importar-lote.service';
 
 export interface ItemFilaLote {
   nomeArquivo: string;
@@ -23,8 +23,8 @@ export interface ItemFilaLote {
  * andamento), um arquivo com erro não impede os outros, e só há UMA confirmação no fim com o
  * total -- nada é somado à lista até essa confirmação, então cancelar a qualquer momento (mesmo
  * no meio do processamento) não deixa a importação pela metade. Dumb component -- não persiste
- * nada: recebe as transações atuais por input (só pra detectar repetidas) e emite as linhas novas
- * já deduplicadas em `confirmar`; quem categoriza, soma à lista e persiste é o `App`, mesmo padrão
+ * nada: recebe as transações atuais por input (só pra detectar repetidas) e emite em `confirmar` o que
+ * leu, com a situação de cada linha; quem categoriza, soma à lista e persiste é o `App`, mesmo padrão
  * de `app-backup-dados`.
  */
 @Component({
@@ -55,6 +55,8 @@ export class ImportarLoteComponent {
     computation: (precisaAbrir) => precisaAbrir,
   });
 
+  /** Arquivos já comparados com a lista, esperando a confirmação. */
+  readonly pendente = computed(() => this.fila().length > 0);
   protected readonly finalizado = computed(() => this.fila().length > 0 && !this.processando());
   /** Começa ligada só quando todo arquivo com parecidas é, ao que tudo indica, um extrato já importado e
    * baixado de novo -- o mesmo começo da prévia de um arquivo só. */
@@ -65,7 +67,9 @@ export class ImportarLoteComponent {
   protected readonly totalIgnoradas = computed(() => this.fila().reduce((soma, item) => soma + item.ignoradas.length, 0));
   protected readonly totalErros = computed(() => this.fila().filter((item) => item.status === 'erro').length);
 
+  /** O que os arquivos já lidos trazem de novo. */
   private acumulado: LinhaLoteNova[] = [];
+  private arquivos: ArquivoLote[] = [];
   private cancelado = false;
 
   async onArquivosSelecionados(event: Event): Promise<void> {
@@ -97,10 +101,15 @@ export class ImportarLoteComponent {
     await this.processarArquivos(arquivos);
   }
 
-  /** Confirma o lote processado: emite as linhas novas acumuladas (de todos os arquivos que
-   * concluíram, já sem as repetidas) numa ÚNICA vez e volta ao estado inicial. */
+  /** Confirma o lote processado: emite numa ÚNICA vez as linhas de todos os arquivos que concluíram e volta ao
+   * estado inicial. As repetidas vão junto, marcadas (também as parecidas que a pessoa mandou pular): o
+   * histórico registra até o arquivo que não trouxe nada de novo. */
   confirmarLote(): void {
-    this.confirmar.emit(this.acumulado.filter((linha) => !(linha.parecida && this.pularParecidas())));
+    const lidas = this.arquivos.flatMap(({ linhas }) => linhas);
+    if (this.pularParecidas()) {
+      lidas.filter(({ situacao }) => situacao === 'parecida').forEach((linha) => (linha.situacao = 'repetida'));
+    }
+    this.confirmar.emit(lidas);
     this.resetar();
   }
 
@@ -115,6 +124,7 @@ export class ImportarLoteComponent {
   private async processarArquivos(lista: File[]): Promise<void> {
     this.cancelado = false;
     this.acumulado = [];
+    this.arquivos = [];
     this.pularParecidas.set(false);
     let arquivos = lista;
     if (arquivos.length > this.limite) {
@@ -148,6 +158,7 @@ export class ImportarLoteComponent {
         return;
       }
       this.acumulado.push(...resultado.linhasNovas);
+      this.arquivos.push(...(resultado.arquivo ? [resultado.arquivo] : []));
       soMesmoExtrato &&= resultado.parecidas === 0 || resultado.mesmoExtrato;
       this.fila.update((atual) =>
         atual.map((item, i) =>
@@ -199,6 +210,7 @@ export class ImportarLoteComponent {
     this.fila.set([]);
     this.processando.set(false);
     this.acumulado = [];
+    this.arquivos = [];
     this.arquivosIgnorados.set(0);
     this.anuncio.set(null);
   }

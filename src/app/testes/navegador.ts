@@ -62,6 +62,7 @@ export function painelDeCopia(app: App) {
     tema: app['tema'](),
     orcamentoMensal: app['orcamentoMensal'](),
     recorrentesDispensadas: app['recorrentesDispensadas'](),
+    importacoes: app['importacoes'](),
   };
   Object.entries(entradas).forEach(([nome, valor]) => fixture.componentRef.setInput(nome, valor));
   return fixture;

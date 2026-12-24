@@ -31,21 +31,21 @@ function resolveChromePath() {
   return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
 }
 
-const EXEMPLO = path.join(root, 'public', 'dados-exemplo.csv');
+const EXEMPLO = path.join(root, 'public', 'sample-data.csv');
 const DOIS_MESES = `date,description,amount
-2025-12-02,Uber Trip Centro,-40.00
-2025-12-05,Mercado Bom Preco,-480.00
-2025-12-09,Netflix Assinatura,-39.90
-2025-12-10,Pagamento Folha Salario,4500.00
-2026-01-02,Uber Trip Centro,-98.40
-2026-01-05,Aluguel Apartamento,-1200.00
-2026-01-07,Mercado Bom Preco,-352.30
-2026-01-08,Netflix Assinatura,-39.90
-2026-01-10,Pagamento Folha Salario,4500.00`;
+2025-12-02,Uber Trip Downtown,-40.00
+2025-12-05,Whole Foods Market,-480.00
+2025-12-09,Netflix Subscription,-39.90
+2025-12-10,Payroll Direct Deposit,4500.00
+2026-01-02,Uber Trip Downtown,-98.40
+2026-01-05,Rent Payment Apartment 4B,-1200.00
+2026-01-07,Whole Foods Market,-352.30
+2026-01-08,Netflix Subscription,-39.90
+2026-01-10,Payroll Direct Deposit,4500.00`;
 const PEDIDOS = `date,description,amount
-2026-01-07,iFood Pedido 4521,-37.90
-2026-01-09,iFood Pedido 7788,-29.90
-2026-01-11,Mercado Bom Preco,-64.00`;
+2026-01-07,DoorDash Order 4521,-37.90
+2026-01-09,DoorDash Order 7788,-29.90
+2026-01-11,Whole Foods Market,-64.00`;
 
 const CELULAR = { width: 360, height: 760 };
 const COMPUTADOR = { width: 1440, height: 900 };
@@ -124,7 +124,7 @@ try {
   await preencher(pagina, 'meta-input-Alimentação', '500');
   await preencher(pagina, 'meta-input-Transporte', '120');
   await capturar(pagina, 'mobile-360-metas-categoria.png', 'metas-categoria');
-  await corrigir(pagina, 'Transferencia', 'Lazer');
+  await corrigir(pagina, 'Bank Transfer', 'Lazer');
   await capturar(pagina, 'mobile-360-regras.png', 'painel-regras');
   await capturar(pagina, 'mobile-360-categorias.png', 'painel-categorias');
   await pagina.close();
@@ -134,7 +134,7 @@ try {
   await pagina.close();
 
   pagina = await abrir(CELULAR, { csv: PEDIDOS });
-  await corrigir(pagina, 'iFood', 'Lazer');
+  await corrigir(pagina, 'DoorDash', 'Lazer');
   await pagina.locator('[data-testid="oferta-regra"]').scrollIntoViewIfNeeded();
   await capturar(pagina, 'mobile-360-oferta-regra.png');
   await pagina.close();

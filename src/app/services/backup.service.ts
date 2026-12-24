@@ -1,12 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { t } from '../idioma/idioma';
 import { Transacao } from '../models/transaction';
+import { Importacao } from '../models/importacao';
 import { RegraCategorizacao } from '../models/rule';
 import { CategoriaItem } from '../models/category';
 import { Tema } from './tema.service';
 import { regraSemAspas, transacaoSemAspas } from './aspas';
 import { contarSituacoes, DuplicatasService } from './duplicatas.service';
-import { ehCategoriaValida, ehNomeCategoriaValido, ehRegraValida, ehTransacaoValida } from './persistence.service';
+import { ehCategoriaValida, ehImportacaoValida, ehNomeCategoriaValido, ehRegraValida, ehTransacaoValida } from './persistence.service';
 
 /** Versão do formato do arquivo de backup completo. Incrementar só quando o formato mudar de um
  * jeito incompatível (campo novo obrigatório, mudança de forma). Versões entre
@@ -30,6 +31,8 @@ export interface BackupCompleto {
   preferencias: PreferenciasBackup;
   /** Cobranças marcadas como "Não é recorrente". Ausente em cópias feitas antes de o campo existir. */
   recorrentesDispensadas?: string[];
+  /** Arquivos importados. Ausente em cópias feitas antes de o histórico existir. */
+  importacoes?: Importacao[];
 }
 
 /** Dados atuais do navegador no momento de restaurar, usados para calcular o que já existia e o
@@ -41,6 +44,7 @@ export interface DadosAtuaisBackup {
   metas: Record<string, number>;
   orcamentoMensal?: number | null;
   recorrentesDispensadas?: string[];
+  importacoes?: Importacao[];
 }
 
 export type ModoRestauracao = 'substituir' | 'juntar';
@@ -89,6 +93,7 @@ export interface PlanoRestauracao {
   orcamentoMensal: number | null;
   /** Lista final de recorrentes dispensadas; null quando a cópia não a traz (não mexer). */
   recorrentesDispensadas: string[] | null;
+  importacoes: Importacao[];
   resumo: ResumoRestauracao;
 }
 
@@ -139,7 +144,7 @@ export class BackupService {
     if (typeof bruto !== 'object' || bruto === null || Array.isArray(bruto)) {
       return recusar(() => t().copia.erroFormato);
     }
-    const { versao, transacoes, regras, categorias, metas, preferencias, recorrentesDispensadas } = bruto as Record<string, unknown>;
+    const { versao, transacoes, regras, categorias, metas, preferencias, recorrentesDispensadas, importacoes } = bruto as Record<string, unknown>;
     if (typeof versao !== 'number' || versao > VERSAO_ATUAL) {
       return recusar(() => t().copia.erroVersaoNova(JSON.stringify(versao)));
     }
@@ -161,6 +166,9 @@ export class BackupService {
     if (!ehPreferenciasValidas(preferencias)) {
       return recusar(() => t().copia.erroCampo('preferencias'));
     }
+    if (importacoes !== undefined && (!Array.isArray(importacoes) || !importacoes.every(ehImportacaoValida))) {
+      return recusar(() => t().copia.erroCampo('importacoes'));
+    }
     if (recorrentesDispensadas === undefined) {
       // Cópia de uma versão anterior: pode trazer as aspas do extrato no meio do texto.
       return {
@@ -172,7 +180,7 @@ export class BackupService {
     if (!Array.isArray(recorrentesDispensadas) || !recorrentesDispensadas.every(ehNomeCategoriaValido)) {
       return recusar(() => t().copia.erroCampo('recorrentesDispensadas'));
     }
-    return { ok: true, dados: { versao, transacoes, regras, categorias, metas, preferencias, recorrentesDispensadas }, erro: null };
+    return { ok: true, dados: { versao, transacoes, regras, categorias, metas, preferencias, recorrentesDispensadas, importacoes }, erro: null };
   }
 
   /** Calcula o que vai entrar (e o que já havia) ao restaurar `backup` sobre `atual`, no modo
@@ -197,6 +205,7 @@ export class BackupService {
         metas: backup.metas,
         preferencias: backup.preferencias,
         recorrentesDispensadas: backup.recorrentesDispensadas ?? null,
+        importacoes: backup.importacoes ?? [],
         orcamentoMensal: null,
         resumo: {
           totalTransacoesArquivo: backup.transacoes.length,
@@ -231,6 +240,12 @@ export class BackupService {
       .map((transacao) => (transacao.partes ? { ...transacao, partes: transacao.partes.map(comNomeAtual) } : transacao));
     const transacoesFinal = [...atual.transacoes, ...transacoesNovas];
 
+    // Do histórico da cópia vêm só as importações que trazem alguma transação para cá.
+    const importacoesAtuais = atual.importacoes ?? [];
+    const conhecidas = new Set(importacoesAtuais.map(({ id }) => id));
+    const queTrazem = new Set(transacoesNovas.flatMap(({ importacao, tambemEm }) => [importacao, ...(tambemEm ?? [])]));
+    const importacoesNovas = (backup.importacoes ?? []).filter(({ id }) => !conhecidas.has(id) && queTrazem.has(id));
+
     const idsDeRegras = new Set(atual.regras.map((regra) => regra.id));
     const padroesAtuais = new Set(atual.regras.map((regra) => regra.padrao.trim().toLowerCase()));
     const regrasNovas = backup.regras
@@ -264,6 +279,7 @@ export class BackupService {
       recorrentesDispensadas: backup.recorrentesDispensadas
         ? [...new Set([...(atual.recorrentesDispensadas ?? []), ...backup.recorrentesDispensadas])]
         : null,
+      importacoes: [...importacoesAtuais, ...importacoesNovas],
       resumo: {
         totalTransacoesArquivo: backup.transacoes.length,
         transacoesNovas: transacoesNovas.length,

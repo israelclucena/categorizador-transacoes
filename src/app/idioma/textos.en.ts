@@ -94,7 +94,7 @@ export const EN: Textos = {
     colunas: 'Move between columns in a row',
     editarAntesDoTab: 'Edit the row and change its category;',
     editarDepoisDoTab: 'moves to the other fields',
-    desfazer: 'Undo the last correction or rule edit',
+    desfazer: 'Undo the last correction, rule edit or removed import',
     abrirOuFechar: 'Open or close this help',
     sair: 'Stop editing the row, or close this help',
   },
@@ -227,6 +227,7 @@ export const EN: Textos = {
     colunas: 'date,description,amount',
     depoisDasColunas: 'or load the sample data to see how it all works.',
     carregarExemplo: 'Load sample data',
+    arquivoExemplo: 'sample-data.csv',
     comoFunciona: 'How it works',
     passo1: '1. Import a CSV bank statement',
     passo1Texto: 'Check the detected format before you confirm.',
@@ -328,7 +329,7 @@ export const EN: Textos = {
   filtros: {
     painel: 'Search and filter transactions',
     buscar: 'Search by description',
-    exemplo: 'e.g. uber, mercado...',
+    exemplo: 'e.g. uber, coffee...',
     todosOsMeses: 'All months',
     mais: (comEtiqueta) => `Filter by category${comEtiqueta ? ', tag' : ''} and amount`,
     categoria: 'Category (one or more; use the arrow keys to move between them)',
@@ -473,6 +474,31 @@ export const EN: Textos = {
     erroRegra: 'The file has rules in an invalid format.',
     erroMeta: 'The file has category limits in an invalid format.',
   },
+  historico: {
+    titulo: 'Import history',
+    explicacao: 'Imported the wrong file? Undo just that import. The rest of your list stays as it is.',
+    bloqueado: 'You have an import in progress. Confirm or cancel it before undoing another one.',
+    semNome: 'unnamed file',
+    contagem: (entraram, puladas) =>
+      `${entraram === 0 ? 'nothing new' : `${transactions(entraram)} added`}${puladas === 0 ? '' : ` · ${count(puladas, 'duplicate')} skipped`}`,
+    desfazer: 'Undo',
+    desfazerDescricao: (arquivo, momento) => `Undo the import of ${arquivo}, ${momento}`,
+    pergunta: (quantidade) =>
+      `Remove ${quantidade === 1 ? 'the transaction' : `all ${quantidade} transactions`} from this import?`,
+    alteradas: (quantidade) =>
+      `You edited ${quantidade} of them (category, split, tag or note), and those edits will go too.`,
+    puladasDepois:
+      'Another imported file had duplicates that may match these. To get them back later, import that file again.',
+    mudou: 'The edits in this import changed in another tab. Nothing was undone: check the question again.',
+    confirmar: 'Yes, undo',
+    desfeita: (arquivo, quantidade) =>
+      quantidade === 0
+        ? `Import of ${arquivo} removed from the history. Press Ctrl+Z to bring it back.`
+        : `Import of ${arquivo} undone: ${transactions(quantidade)} removed from the list. Press Ctrl+Z to bring ${quantidade === 1 ? 'it' : 'them'} back.`,
+    antes: 'Before import history',
+    antesTexto: (quantidade) =>
+      `${transactions(quantidade)} from before the app kept track of imports, or from an old backup. ${quantidade === 1 ? 'It' : 'They'} can’t be undone separately.`,
+  },
   copia: {
     titulo: 'Your data',
     explicacao:
@@ -567,6 +593,7 @@ export const EN: Textos = {
     removerRegra: (padrao) => `removal of rule “${padrao}”`,
     editarRegra: (padrao) => `edit to rule “${padrao}”`,
     carregarRegras: 'rules loaded from a file',
+    desfazerImportacao: (arquivo) => `removal of the import of ${arquivo}`,
     adicionarEtiqueta: (etiqueta) => `tag “${etiqueta}” added`,
     removerEtiqueta: (etiqueta) => `tag “${etiqueta}” removed`,
     renomearEtiqueta: (etiqueta) => `tag “${etiqueta}” renamed`,

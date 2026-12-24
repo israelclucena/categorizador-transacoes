@@ -101,7 +101,7 @@ export const PT = {
     colunas: 'Andar entre as colunas da linha',
     editarAntesDoTab: 'Editar a linha e trocar a categoria;',
     editarDepoisDoTab: 'vai para os outros campos',
-    desfazer: 'Desfazer a última correção ou edição de regra',
+    desfazer: 'Desfazer a última correção, edição de regra ou retirada de uma importação',
     abrirOuFechar: 'Abrir ou fechar esta ajuda',
     sair: 'Sair da edição da linha ou fechar esta ajuda',
   },
@@ -241,6 +241,8 @@ export const PT = {
     colunas: 'data,descricao,valor',
     depoisDasColunas: 'ou use os dados de exemplo para ver o fluxo completo.',
     carregarExemplo: 'Carregar dados de exemplo',
+    /** Em `public/`. */
+    arquivoExemplo: 'dados-exemplo.csv',
     comoFunciona: 'Como funciona',
     passo1: '1. Importe um CSV de extrato',
     passo1Texto: 'Confira o formato detectado antes de confirmar.',
@@ -496,6 +498,31 @@ export const PT = {
     erroRegra: 'Arquivo contém regra(s) em formato inválido.',
     erroMeta: 'Arquivo contém meta(s) em formato inválido.',
   },
+  historico: {
+    titulo: 'Histórico de importações',
+    explicacao: 'Importou o arquivo errado? Desfaça só aquela importação. O resto da lista fica como está.',
+    bloqueado: 'Há uma importação aberta. Confirme ou cancele antes de desfazer outra.',
+    semNome: 'arquivo sem nome',
+    contagem: (entraram: number, puladas: number) =>
+      `${entraram === 0 ? 'nenhuma transação nova' : entraram === 1 ? '1 transação entrou' : `${entraram} transações entraram`}${puladas === 0 ? '' : puladas === 1 ? ' · 1 repetida pulada' : ` · ${puladas} repetidas puladas`}`,
+    desfazer: 'Desfazer',
+    desfazerDescricao: (arquivo: string, momento: string) => `Desfazer a importação de ${arquivo}, ${momento}`,
+    pergunta: (quantidade: number) =>
+      `Tirar da lista ${quantidade === 1 ? 'a transação' : `as ${quantidade} transações`} desta importação?`,
+    alteradas: (quantidade: number) =>
+      `Você mexeu em ${quantidade} delas (categoria, divisão, etiqueta ou nota), e isso sai junto.`,
+    puladasDepois:
+      'Outro arquivo importado trazia repetidas que podem ser destas. Para tê-las de volta depois, importe aquele arquivo de novo.',
+    mudou: 'As alterações desta importação mudaram em outra aba. Nada foi desfeito: confira a pergunta de novo.',
+    confirmar: 'Sim, desfazer',
+    desfeita: (arquivo: string, quantidade: number) =>
+      quantidade === 0
+        ? `Importação de ${arquivo} saiu do histórico. Ctrl+Z traz de volta.`
+        : `Importação de ${arquivo} desfeita: ${quantidade === 1 ? '1 transação saiu' : `${quantidade} transações saíram`} da lista. Ctrl+Z traz de volta.`,
+    antes: 'Antes do histórico',
+    antesTexto: (quantidade: number) =>
+      `${transacoes(quantidade)} de antes de o app guardar as importações, ou de uma cópia de segurança antiga. Não dá para desfazer em separado.`,
+  },
   copia: {
     titulo: 'Seus dados',
     explicacao:
@@ -597,6 +624,7 @@ export const PT = {
     removerRegra: (padrao: string) => `Remoção da regra "${padrao}"`,
     editarRegra: (padrao: string) => `Edição da regra "${padrao}"`,
     carregarRegras: 'Carregar regras de arquivo',
+    desfazerImportacao: (arquivo: string) => `Remoção da importação de ${arquivo}`,
     adicionarEtiqueta: (etiqueta: string) => `Adicionar etiqueta "${etiqueta}"`,
     removerEtiqueta: (etiqueta: string) => `Remover etiqueta "${etiqueta}"`,
     renomearEtiqueta: (etiqueta: string) => `Renomear etiqueta "${etiqueta}"`,

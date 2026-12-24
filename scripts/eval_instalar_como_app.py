@@ -10,7 +10,7 @@ Critérios (Protocolo Gerador-Avaliador, definidos antes de medir):
 2. `src/index.html` linka o manifesto e declara `theme-color` pros 2 temas
    (claro e escuro, via `media="(prefers-color-scheme: ...)"`).
 3. `@angular/service-worker` é dependência declarada, `ngsw-config.json`
-   existe e cobre o manifesto + o exemplo embutido (`dados-exemplo.csv`,
+   existe e cobre o manifesto + o exemplo embutido (`dados-exemplo.csv` e `sample-data.csv`,
    necessário pra "Carregar dados de exemplo" funcionar offline), e
    `app.config.ts` liga `provideServiceWorker`.
 4. `npm run build` sai com exit 0 e o dist/ gerado contém
@@ -95,7 +95,7 @@ ngsw_config_ok = False
 if ngsw_config_path.is_file():
     ngsw_config = json.loads(ngsw_config_path.read_text(encoding="utf-8"))
     arquivos_app = ngsw_config["assetGroups"][0]["resources"]["files"]
-    ngsw_config_ok = "/manifest.webmanifest" in arquivos_app and "/dados-exemplo.csv" in arquivos_app
+    ngsw_config_ok = "/manifest.webmanifest" in arquivos_app and {"/dados-exemplo.csv", "/sample-data.csv"} <= set(arquivos_app)
 app_config_ts = (PROJ / "src" / "app" / "app.config.ts").read_text(encoding="utf-8")
 provide_sw_ok = "provideServiceWorker" in app_config_ts
 check(

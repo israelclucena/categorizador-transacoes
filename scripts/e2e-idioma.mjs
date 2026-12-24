@@ -192,6 +192,9 @@ try {
   await abrirRecolhido(page, 'painel-total-por-etiqueta');
   await abrirRecolhido(page, 'painel-importar-lote');
   await abrirRecolhido(page, 'painel-backup-dados');
+  await abrirRecolhido(page, 'painel-historico-importacoes');
+  await page.click('[data-testid^="desfazer-importacao-"] .iu-btn');
+  await page.waitForSelector(id('confirmacao-desfazer-importacao'));
   await page.locator('[data-testid^="dividir-"]').first().click();
   await page.waitForSelector(id('painel-dividir-transacao'));
   await page.fill(id('dividir-transacao-valor-0'), '-10.40');
@@ -247,6 +250,22 @@ try {
   await assertAxe(page, 'resumo para impressão em inglês');
   await page.context().close();
 
+  // --- Dados de exemplo: descrições no idioma da tela, e as mesmas categorias e valores nos dois.
+  const exemplos = [];
+  for (const [locale, arquivo, descricao] of [['pt-BR', 'dados-exemplo.csv', 'Mercado Bom Preco'], ['en-US', 'sample-data.csv', 'Whole Foods Market']]) {
+    const exemplo = await visitante(locale);
+    await exemplo.goto(url);
+    const [baixado] = await Promise.all([exemplo.waitForEvent('download'), exemplo.click('.estado-vazio-acoes .link-exemplo')]);
+    await exemplo.click(id('botao-carregar-exemplo'));
+    await exemplo.waitForSelector('.painel-tabela table');
+    const salvas = await exemplo.evaluate(() => JSON.parse(localStorage.getItem('categorizador-transacoes:transacoes')).dados);
+    exemplos.push(JSON.stringify(salvas.map(({ data, valor, categoria }) => [data, valor, categoria])));
+    assert(`dados de exemplo em ${locale}: ${arquivo}`, baixado.suggestedFilename() === arquivo && salvas.some((item) => item.descricao === descricao), baixado.suggestedFilename());
+    assert(`dados de exemplo em ${locale}: só a transferência fica sem categoria`, salvas.filter((item) => item.categoria === 'Outros').length === 1);
+    await exemplo.context().close();
+  }
+  assert('o exemplo em inglês tem as mesmas datas, valores e categorias do exemplo em português', exemplos[0] === exemplos[1], exemplos.join(' x '));
+
   // --- axe e 360px, nos 2 idiomas e nos 2 temas.
   for (const [locale, nome] of [['pt-BR', 'português'], ['en-US', 'inglês']]) {
     for (const tema of ['claro', 'escuro']) {
@@ -262,6 +281,7 @@ try {
       await corrigir(celular, 'Uber', 'Lazer');
       await abrirRecolhido(celular, 'mais-filtros');
       await abrirRecolhido(celular, 'painel-backup-dados');
+      await abrirRecolhido(celular, 'painel-historico-importacoes');
       await celular.locator('[data-testid^="dividir-"]').first().click();
       await celular.waitForSelector(id('painel-dividir-transacao'));
       await assertAxe(celular, `tela principal, ${onde}`);

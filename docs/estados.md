@@ -12,7 +12,7 @@ nunca em branco.
 que fazer ("Nenhuma transação importada ainda. Importe um CSV com as
 colunas `data,descricao,valor` ou use os dados de exemplo...") + um botão
 **"Carregar dados de exemplo"** (`data-testid="botao-carregar-exemplo"`)
-que busca `public/dados-exemplo.csv` e importa direto, sem precisar baixar
+que busca `public/dados-exemplo.csv` (`sample-data.csv` com a tela em inglês) e importa direto, sem precisar baixar
 e selecionar manualmente. O link "Baixar CSV de exemplo" no cabeçalho
 continua disponível como segunda via (baixa o arquivo para quem preferir
 inspecionar antes de importar, ou se o fetch do botão falhar).

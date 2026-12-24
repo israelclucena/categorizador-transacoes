@@ -123,7 +123,7 @@ def check_app_roteia_e_mostra_erro() -> None:
     checks = {
         "detecta OFX pelo conteúdo no onArquivoSelecionado": "pareceOfx(conteudo)" in texto,
         "prepara prévia de OFX": "prepararImportacaoOfx" in texto,
-        "importa OFX reaproveitando o fluxo de repetidas": "importarOfx" in texto and "duplicatasService.detectarRepetidas" in texto,
+        "importa OFX reaproveitando o fluxo de repetidas": "importarOfx" in texto and "duplicatasService.parear" in texto,
         "erro claro pra OFX sem transações": "arquivo OFX" in texto or "transações no arquivo OFX" in texto,
     }
     record(

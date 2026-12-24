@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, computed, signal } from '@angular/core';
 import { t } from '../idioma/idioma';
 import type { Textos } from '../idioma/textos.pt';
 import { Categoria, Transacao } from '../models/transaction';
+import { Importacao } from '../models/importacao';
 import { RegraCategorizacao } from '../models/rule';
 import { chaveRecorrenteSemAspas, regraSemAspas, transacaoSemAspas } from './aspas';
 import { CategoriaItem, categoriasPadrao } from '../models/category';
@@ -24,6 +25,7 @@ interface DadosSalvos extends DadosComCategoria {
   'filtro-mes': string;
   'recorrentes-dispensadas': string[];
   'orcamento-mensal': number | null;
+  importacoes: Importacao[];
 }
 type Dominio = keyof DadosSalvos;
 
@@ -55,6 +57,7 @@ const VAZIOS: DadosSalvos = {
   metas: {},
   'recorrentes-dispensadas': [],
   'orcamento-mensal': null,
+  importacoes: [],
 };
 const DOMINIOS = Object.keys(VAZIOS) as Dominio[];
 const COM_CATEGORIA: readonly (keyof DadosComCategoria)[] = ['transacoes', 'regras', 'metas'];
@@ -201,6 +204,15 @@ export class PersistenceService implements OnDestroy {
 
   salvarRecorrentesDispensadas(chaves: string[]): void {
     this.salvar('recorrentes-dispensadas', chaves);
+  }
+
+  /** Arquivos já importados (ver `ImportacoesService`). */
+  carregarImportacoes(): Importacao[] {
+    return this.carregar('importacoes');
+  }
+
+  salvarImportacoes(importacoes: Importacao[]): void {
+    this.salvar('importacoes', importacoes);
   }
 
   /** Apaga todos os dados persistidos, inclusive as cópias de dado que não pôde ser lido. */
@@ -439,6 +451,9 @@ export class PersistenceService implements OnDestroy {
         return this.filtrar(dados, ehCategoriaValida, 'categoriasInvalidas');
       case 'recorrentes-dispensadas':
         return this.filtrar(dados, ehNomeCategoriaValido);
+      case 'importacoes':
+        // Registro inválido sai sem aviso: as transações dele continuam na lista, sem importação registrada.
+        return this.filtrar(dados, ehImportacaoValida);
       case 'nomes-antigos': {
         if (dados === null || typeof dados !== 'object' || Array.isArray(dados)) {
           return null;
@@ -511,6 +526,10 @@ export class PersistenceService implements OnDestroy {
     }
     if (atual !== recebido) {
       this.ouvintes.get(dominio)?.(atual);
+    }
+    if (!this._naoSalvos().has(dominio)) {
+      // Voltou a caber: grava também o que tinha ficado de fora.
+      this._naoSalvos().forEach((outro) => this.salvar(outro, this.estados.get(outro)!.atual as never));
     }
   }
 
@@ -585,7 +604,7 @@ export function ehTransacaoValida(item: unknown): item is Transacao {
   if (typeof item !== 'object' || item === null) {
     return false;
   }
-  const { id, data, descricao, valor, categoria, categoriaCorrigida, partes, etiquetas, nota } = item as Record<string, unknown>;
+  const { id, data, descricao, valor, categoria, categoriaCorrigida, partes, etiquetas, nota, tambemEm } = item as Record<string, unknown>;
   if (partes !== undefined && (!Array.isArray(partes) || partes.length < 2 || partes.length > 5 || !partes.every(ehParteValida))) {
     return false;
   }
@@ -597,7 +616,7 @@ export function ehTransacaoValida(item: unknown): item is Transacao {
     Number.isFinite(valor) &&
     typeof categoriaCorrigida === 'boolean' &&
     ehNomeCategoriaValido(categoria) &&
-    (etiquetas === undefined || (Array.isArray(etiquetas) && etiquetas.every((item) => typeof item === 'string'))) &&
+    [etiquetas, tambemEm].every((lista) => lista === undefined || (Array.isArray(lista) && lista.every((item) => typeof item === 'string'))) &&
     (nota === undefined || typeof nota === 'string')
   );
 }
@@ -616,4 +635,20 @@ export function ehCategoriaValida(item: unknown): item is CategoriaItem {
   }
   const { id, nome, arquivada } = item as Record<string, unknown>;
   return typeof id === 'string' && ehNomeCategoriaValido(nome) && typeof arquivada === 'boolean';
+}
+
+export function ehImportacaoValida(item: unknown): item is Importacao {
+  if (typeof item !== 'object' || item === null) {
+    return false;
+  }
+  const { id, momento, arquivo, puladas } = item as Record<string, unknown>;
+  return (
+    typeof id === 'string' &&
+    typeof momento === 'string' &&
+    !Number.isNaN(Date.parse(momento)) &&
+    typeof arquivo === 'string' &&
+    typeof puladas === 'number' &&
+    Number.isInteger(puladas) &&
+    puladas >= 0
+  );
 }

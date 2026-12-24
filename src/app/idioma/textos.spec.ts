@@ -27,7 +27,7 @@ describe('textos em português e em inglês', () => {
 
   it('o inglês não tem português, e só repete o português onde é de propósito', () => {
     const soDoPortugues = palavrasSoDoPortugues(PT, EN);
-    expect(acharPortugues(en.filter(({ chave }) => chave !== 'filtros.exemplo').flatMap(({ textos }) => textos), soDoPortugues, [])).toEqual([]);
+    expect(acharPortugues(en.flatMap(({ textos }) => textos), soDoPortugues, [])).toEqual([]);
     const repetidos = en.filter(({ textos }, indice) => textos.join() === pt[indice].textos.join()).map(({ chave }) => chave);
     expect(repetidos.sort()).toEqual(IGUAIS);
   });

@@ -68,7 +68,7 @@ def check_model() -> None:
 def check_persistence_validation() -> None:
     texto = (ROOT / "src/app/services/persistence.service.ts").read_text(encoding="utf-8")
     checks = {
-        "ehTransacaoValida aceita etiquetas ausente ou array de string": "etiquetas === undefined" in texto,
+        "ehTransacaoValida aceita etiquetas ausente ou array de string": re.search(r"\[etiquetas\b[^\]]*\]\.every\(\(lista\) => lista === undefined \|\| \(Array\.isArray\(lista\)", texto) is not None,
         "ehTransacaoValida aceita nota ausente ou string": "nota === undefined" in texto,
     }
     record("persistence.service.ts: validação cobre os campos novos (dado antigo continua válido)", all(checks.values()), str(checks))

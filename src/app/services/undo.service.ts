@@ -4,7 +4,7 @@ import { iguais } from './juntar';
 import { trocarCategoria } from './nomes-categoria';
 
 /** Tipo da ação desfazível, usado só para a mensagem de aviso exibida ao desfazer. */
-export type TipoAcaoDesfazer = 'correcao' | 'regra' | 'categoria' | 'divisao' | 'etiqueta' | 'nota';
+export type TipoAcaoDesfazer = 'correcao' | 'regra' | 'categoria' | 'divisao' | 'etiqueta' | 'nota' | 'importacao';
 
 export interface AcaoDesfazer {
   readonly tipo: TipoAcaoDesfazer;

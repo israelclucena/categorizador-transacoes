@@ -131,6 +131,12 @@ export function contarSituacoes(situacoes: SituacaoLinha[]): { totalRepetidas: n
   return { totalRepetidas: contar('repetida'), totalParecidas: contar('parecida') };
 }
 
+/** Situação de uma linha nova e as existentes que a tornam repetida ou parecida. */
+export interface ParDeLinha<T extends LinhaImportavel = LinhaImportavel> {
+  situacao: SituacaoLinha;
+  existentes: T[];
+}
+
 /** Linhas que já existem, agrupadas por uma chave. Cada uma só serve de par para uma linha nova. */
 class Existentes {
   private readonly livres: Set<LinhaImportavel>;
@@ -218,7 +224,7 @@ class Existentes {
 @Injectable({ providedIn: 'root' })
 export class DuplicatasService {
   /**
-   * Para cada linha de `novas`, diz se ela já está em `existentes`. Compara só contra o que JÁ
+   * Para cada linha de `novas`, diz se ela já está em `existentes`, e em qual. Compara só contra o que JÁ
    * ESTAVA na lista, nunca uma linha nova contra outra do mesmo arquivo, e cada existente serve de
    * par para uma linha só: com 1 compra na lista e 2 iguais no arquivo, a segunda entra.
    *
@@ -236,12 +242,12 @@ export class DuplicatasService {
    * identificador e data com outro valor, nome que talvez seja o começo do outro, sinal trocado ou o que
    * pode ser só uma parte de uma transação dividida.
    */
-  classificar(existentes: LinhaImportavel[], novas: LinhaImportavel[]): SituacaoLinha[] {
+  parear<T extends LinhaImportavel>(existentes: T[], novas: LinhaImportavel[]): ParDeLinha<T>[] {
     const base = new Existentes(existentes, identificadoresSemValor(existentes, novas));
-    const situacoes = new Map<LinhaImportavel, SituacaoLinha>();
+    const situacoes = new Map<LinhaImportavel, ParDeLinha<T>>();
     const marcar = (linhas: LinhaImportavel[], pares: LinhaImportavel[], situacao: SituacaoLinha): void => {
       if (pares.length > 0 && !linhas.some((linha) => situacoes.has(linha))) {
-        linhas.forEach((linha) => situacoes.set(linha, situacao));
+        linhas.forEach((linha) => situacoes.set(linha, { situacao, existentes: pares as T[] }));
         base.usar(pares);
       }
     };
@@ -278,11 +284,12 @@ export class DuplicatasService {
     paraCadaNova((linha) => [...base.iguais(linha), ...base.daOrigem(linha)].slice(0, 1), 'parecida');
     paraCadaNova((linha) => base.mesmaCompra(linha).filter((existente) => podeSerParte(linha, existente)).slice(0, 1), 'parecida');
     paraCadaNova((linha) => [...base.comNomeCortado(linha, false), ...base.comSinalTrocado(linha)].slice(0, 1), 'parecida');
-    return linhas.map((linha) => situacoes.get(linha) ?? 'nova');
+    return linhas.map((linha) => situacoes.get(linha) ?? { situacao: 'nova', existentes: [] });
   }
 
-  detectarRepetidas(existentes: LinhaImportavel[], novas: LinhaImportavel[]): boolean[] {
-    return this.classificar(existentes, novas).map((situacao) => situacao === 'repetida');
+  /** Só a situação de cada linha (ver `parear`). */
+  classificar(existentes: LinhaImportavel[], novas: LinhaImportavel[]): SituacaoLinha[] {
+    return this.parear(existentes, novas).map(({ situacao }) => situacao);
   }
 
   /**

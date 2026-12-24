@@ -659,7 +659,7 @@
               data-testid="botao-carregar-exemplo"
               (clicked)="carregarExemplo()"
             ></iu-button>
-            <a class="link-exemplo" href="dados-exemplo.csv" download>{{
+            <a class="link-exemplo" [href]="t().vazio.arquivoExemplo" download>{{
               t().comum.baixarCsvExemplo
             }}</a>
           </div>
@@ -950,11 +950,19 @@
           (confirmar)="confirmarLoteImportacao($event)"
         >
           @if (transacoes().length > 0) {
-            <a class="link-exemplo" href="dados-exemplo.csv" download>{{
+            <a class="link-exemplo" [href]="t().vazio.arquivoExemplo" download>{{
               t().comum.baixarCsvExemplo
             }}</a>
           }
         </app-importar-lote>
+
+        @if (transacoes().length > 0) {
+          <app-historico-importacoes
+            [historico]="historico()"
+            [bloqueado]="importacaoAberta()"
+            (desfazer)="desfazerImportacao($event)"
+          ></app-historico-importacoes>
+        }
 
         <app-backup-dados
           #backupDados
@@ -966,6 +974,7 @@
           [tema]="tema()"
           [orcamentoMensal]="orcamentoMensal()"
           [recorrentesDispensadas]="recorrentesDispensadas()"
+          [importacoes]="importacoes()"
           (restaurar)="restaurarBackup($event)"
         >
           @if (existeAlgoParaApagar()) {

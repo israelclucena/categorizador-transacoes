@@ -9,6 +9,7 @@ function formatosDe(locale: string) {
     decimal: new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     percentual: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }),
     data: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }),
+    momento: new Intl.DateTimeFormat(locale, { dateStyle: locale === LOCALES.pt ? 'short' : 'medium', timeStyle: 'short' }),
     mesCurto: new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }),
     mesLongo: new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }),
   };
@@ -55,6 +56,11 @@ export function formatarData(data: string): string {
   }
   const [ano, mes, dia] = data.split('-');
   return dia ? `${dia}/${mes}/${ano}` : data;
+}
+
+/** Data e hora em ISO -> "05/01/2026, 14:30" ou "Jan 5, 2026, 2:30 PM", no fuso da pessoa. */
+export function formatarMomento(iso: string): string {
+  return FORMATOS[idioma()].momento.format(new Date(iso));
 }
 
 /** "2026-01" -> "01/2026" ou "Jan 2026". */
@@ -151,4 +157,9 @@ export class PercentualPipe extends PipeDeFormato<number> implements PipeTransfo
 @Pipe({ name: 'data', pure: false })
 export class DataPipe extends PipeDeFormato<string> implements PipeTransform {
   protected readonly formatar = formatarData;
+}
+
+@Pipe({ name: 'momento', pure: false })
+export class MomentoPipe extends PipeDeFormato<string> implements PipeTransform {
+  protected readonly formatar = formatarMomento;
 }

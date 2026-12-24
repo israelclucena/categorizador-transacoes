@@ -13,6 +13,7 @@
           "/manifest.webmanifest",
           "/manifest.en.webmanifest",
           "/dados-exemplo.csv",
+          "/sample-data.csv",
           "/*.css",
           "/*.js"
         ]

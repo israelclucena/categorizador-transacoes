@@ -37,6 +37,11 @@ export interface Transacao {
   /** Só quando veio de um CSV exportado pelo app: identificador da transação de onde a linha saiu.
    * Fica separado do anterior porque as partes de uma dividida trazem todas o mesmo. */
   identificadorOriginal?: string;
+  /** Id da importação que a trouxe (ver `Importacao`). Ausente no que entrou antes de o histórico existir. */
+  importacao?: string;
+  /** Ids das outras importações cujo arquivo também a trazia, e que a pularam por já estar na lista. Pode
+   * citar uma importação desfeita, que não conta mais. Ausente no que foi salvo antes de o campo existir. */
+  tambemEm?: string[];
   /** Presente quando a transação foi dividida (DivisaoService) em 2 a 5 partes que somam `valor`.
    * A linha original continua na tabela (marcada "dividida"); `categoria`/`categoriaCorrigida` da
    * transação ficam congeladas no valor de antes da divisão e não são usadas enquanto `partes`

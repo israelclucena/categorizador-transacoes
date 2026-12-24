@@ -4,6 +4,7 @@ import { ButtonComponent } from 'ng-m3';
 import { AvisoParecidasComponent } from '../aviso-parecidas/aviso-parecidas';
 import { NomeCategoriaPipe } from '../nome-categoria/nome-categoria';
 import { Transacao } from '../models/transaction';
+import { Importacao } from '../models/importacao';
 import { RegraCategorizacao } from '../models/rule';
 import { CategoriaItem } from '../models/category';
 import { Tema } from '../services/tema.service';
@@ -37,6 +38,7 @@ export class BackupDadosComponent {
   readonly tema = input.required<Tema>();
   readonly orcamentoMensal = input.required<number | null>();
   readonly recorrentesDispensadas = input.required<ReadonlySet<string>>();
+  readonly importacoes = input.required<Importacao[]>();
 
   readonly restaurar = output<PlanoRestauracao>();
 
@@ -61,6 +63,7 @@ export class BackupDadosComponent {
         metas: this.metas(),
         orcamentoMensal: this.orcamentoMensal(),
         recorrentesDispensadas: [...this.recorrentesDispensadas()],
+        importacoes: this.importacoes(),
       },
       backup,
       this.modoEscolhido(),
@@ -85,6 +88,7 @@ export class BackupDadosComponent {
       metas: this.metas(),
       preferencias: { filtroMes: this.filtroMes(), tema: this.tema(), orcamentoMensal: this.orcamentoMensal() },
       recorrentesDispensadas: [...this.recorrentesDispensadas()],
+      importacoes: this.importacoes(),
     });
     this.backupService.baixarJson(conteudo, this.backupService.nomeArquivo());
   }

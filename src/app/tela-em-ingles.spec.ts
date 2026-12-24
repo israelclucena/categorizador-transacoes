@@ -198,6 +198,24 @@ describe('tela em inglês', () => {
     await conferir('estado-vazio-filtro', 'resumo-mes-categoria-vazio');
   });
 
+  it('histórico de importações: contagens, pergunta e aviso de importação aberta', async () => {
+    app.importarCsv('data,descricao,valor\n2024-01-05,Escola Exemplo,-7.00\n2024-01-06,Mercado Exemplo,-8.00', true, false, 'extrato-de-março.csv');
+    app.importarCsv(CSV, true, false, 'extrato-de-março.csv');
+    app.importarCsv(`${CSV}\n2025-03-01,Mercado Exemplo,-3.00`, true, false, '');
+    app.adicionarEtiqueta(app['transacoes']()[0].id, 'férias');
+    app['importacoesService'].restaurar(app['importacoes']().slice(1));
+    fixture.detectChanges();
+    clicar(`desfazer-importacao-${app['importacoes']()[0].id}`);
+    const trechos = await conferir('painel-historico-importacoes', 'confirmacao-desfazer-importacao', 'historico-sem-registro');
+    expect(trechos.join(' ')).toMatch(/1 transaction added · \d+ duplicates skipped/);
+    app.prepararImportacao(CSV, 'extrato-de-março.csv');
+    await conferir('historico-bloqueado');
+    app.cancelarImportacao();
+    app.desfazerImportacao(app['historico']().itens[0]);
+    await conferir('painel-historico-importacoes');
+    expect(app['anuncio']()).toContain('undone: 1 transaction removed from the list. Press Ctrl+Z to bring it back.');
+  });
+
   it('resumo do mês para impressão, com comparação e metas', async () => {
     app.importarCsv(CSV);
     fixture.detectChanges();

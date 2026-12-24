@@ -446,14 +446,17 @@ describe('Armazenamento cheio', () => {
     outraAbaGrava((lista) => [...lista, transacao('b1')]);
     avisarAbas('transacoes');
     expect(app['transacoes']()).toHaveLength(5);
-    app.atualizarFiltroMes('2026-01');
+    const cheioAinda = encherArmazenamento();
+    app.atualizarFiltroMes('2026-01'); // esse coube, o resto não
     fixture.detectChanges();
     expect(botao(fixture.nativeElement)).toBeTruthy();
+    cheioAinda.mockRestore();
 
     app.adicionarEtiqueta('b1', 'viagem');
     fixture.detectChanges();
     expect(gravado('transacoes')).toHaveLength(5);
     expect(botao(fixture.nativeElement)).toBeNull();
     expect(app['avisoArmazenamento']()).toBeNull();
+    expect(gravado('importacoes')).toHaveLength(2);
   });
 });

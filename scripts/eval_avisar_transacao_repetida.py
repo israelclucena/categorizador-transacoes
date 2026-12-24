@@ -2,7 +2,7 @@
 """Eval: avisar quando o extrato importado repete transações que já estão na lista.
 
 Critérios (definidos antes de implementar):
-1. DuplicatasService existe e expõe `detectarRepetidas`, comparando data+valor+descrição
+1. DuplicatasService existe e expõe `parear`, comparando data+valor+descrição
    normalizada (trim/minúsculas/espaços colapsados) só contra transações já existentes.
 2. Spec unitário cobre sobreposição parcial, arquivo idêntico, duas compras legítimas iguais no
    MESMO arquivo (não viram repetição uma da outra) e descrição com espaços/maiúsculas diferentes.
@@ -53,15 +53,15 @@ def record(name: str, ok: bool, detail: str = "") -> None:
 def check_servico_duplicatas() -> None:
     path = PROJECT / "src/app/services/duplicatas.service.ts"
     if not path.exists():
-        record("DuplicatasService existe com detectarRepetidas (data+valor+descrição normalizada)", False, "arquivo ausente")
+        record("DuplicatasService existe com parear (data+valor+descrição normalizada)", False, "arquivo ausente")
         return
     texto = path.read_text(encoding="utf-8")
     checks = {
-        "expõe detectarRepetidas": "detectarRepetidas" in texto,
+        "expõe parear": "parear<" in texto,
         "normaliza descrição (trim/lowercase/colapsa espaços)": "normalizarDescricao" in texto and ".trim()" in texto and ".toLowerCase()" in texto,
         "chave usa data+valor+descrição": "data" in texto and "valor" in texto,
     }
-    record("DuplicatasService existe com detectarRepetidas (data+valor+descrição normalizada)", all(checks.values()), str(checks))
+    record("DuplicatasService existe com parear (data+valor+descrição normalizada)", all(checks.values()), str(checks))
 
 
 def check_spec_unitario() -> None:
@@ -90,7 +90,7 @@ def check_app_acumula_e_avisa() -> None:
         return
     texto = path.read_text(encoding="utf-8")
     checks = {
-        "importarCsv soma à lista existente (não substitui)": "...existentes" in texto and "...novas" in texto,
+        "importarCsv soma à lista existente (não substitui)": "...lista.map(" in texto and "...novas.map(" in texto,
         "detecta repetidas via DuplicatasService": "duplicatasService.classificar" in texto,
         "prévia expõe totalRepetidas": "totalRepetidas" in texto,
         "escolha pular (padrão) vs importar todas": "modoImportacaoRepetidas" in texto and "'pular'" in texto and "'todas'" in texto,

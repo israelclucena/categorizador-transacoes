@@ -1,0 +1,82 @@
+<details class="recolhivel cartao" data-testid="painel-historico-importacoes">
+  <summary>
+    <h2 class="titulo-cartao">{{ t().historico.titulo }}</h2>
+  </summary>
+  <p class="legenda-cartao">{{ t().historico.explicacao }}</p>
+
+  @if (bloqueado()) {
+    <p class="historico-aviso" role="status" data-testid="historico-bloqueado">
+      {{ t().historico.bloqueado }}
+    </p>
+  }
+
+  <ul class="historico-lista" data-testid="historico-lista">
+    @for (item of historico().itens; track item.id) {
+      <li class="historico-item" data-testid="historico-item">
+        <div class="historico-info">
+          <span class="historico-nome">{{ nome(item) }}</span>
+          <span class="historico-detalhe">{{ item.momento | momento }}</span>
+          <span class="historico-detalhe" data-testid="historico-contagem">
+            {{ t().historico.contagem(item.quantidade, item.puladas) }}
+          </span>
+        </div>
+        @if (confirmando() !== item.id) {
+          <iu-button
+            variant="outlined"
+            size="sm"
+            [label]="t().historico.desfazer"
+            [ariaLabel]="t().historico.desfazerDescricao(nome(item), item.momento | momento)"
+            [disabled]="bloqueado()"
+            [attr.data-testid]="'desfazer-importacao-' + item.id"
+            (clicked)="pedir(item)"
+          ></iu-button>
+        } @else {
+          <div
+            class="historico-confirmacao"
+            role="group"
+            tabindex="-1"
+            [attr.aria-labelledby]="'pergunta-' + item.id"
+            data-testid="confirmacao-desfazer-importacao"
+          >
+            <p [id]="'pergunta-' + item.id">
+              <strong>{{ t().historico.pergunta(item.quantidade) }}</strong>
+              @if (item.alteradas > 0) {
+                {{ t().historico.alteradas(item.alteradas) }}
+              }
+              @if (item.puladasDepois) {
+                {{ t().historico.puladasDepois }}
+              }
+            </p>
+            <div class="historico-acoes">
+              <iu-button
+                variant="primary"
+                size="sm"
+                [label]="t().historico.confirmar"
+                [disabled]="bloqueado()"
+                data-testid="botao-confirmar-desfazer-importacao"
+                (clicked)="desfazer.emit(item)"
+              ></iu-button>
+              <iu-button
+                variant="outlined"
+                size="sm"
+                [label]="t().comum.cancelar"
+                data-testid="botao-cancelar-desfazer-importacao"
+                (clicked)="cancelar(item)"
+              ></iu-button>
+            </div>
+          </div>
+        }
+      </li>
+    }
+    @if (historico().semRegistro > 0) {
+      <li class="historico-item" data-testid="historico-sem-registro">
+        <div class="historico-info">
+          <span class="historico-nome">{{ t().historico.antes }}</span>
+          <span class="historico-detalhe">{{
+            t().historico.antesTexto(historico().semRegistro)
+          }}</span>
+        </div>
+      </li>
+    }
+  </ul>
+</details>

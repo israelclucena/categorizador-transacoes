@@ -151,6 +151,7 @@ describe('desfazer depois de outra mudança', () => {
       preferencias: { filtroMes: 'todos', tema: 'claro', orcamentoMensal: 9 },
       orcamentoMensal: null,
       recorrentesDispensadas: null,
+      importacoes: [],
       resumo: {} as never,
     });
     avisarAbas();

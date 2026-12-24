@@ -260,6 +260,8 @@ def _sem_jargao_interno() -> None:
             continue
         if p.name == "sem_cards_internos.py":
             continue  # é o próprio verificador desses termos
+        if p.parent.name == "testes" and p.name.startswith("descricoes-"):
+            continue  # texto de extrato bancário ("METRO CARD TOPUP"), não prosa do projeto
         texto = p.read_text(encoding="utf-8", errors="ignore")
         for i, linha in enumerate(texto.splitlines(), 1):
             if "iu-card" in linha:

@@ -1,11 +1,13 @@
 import {
   Component,
+  Injector,
   CUSTOM_ELEMENTS_SCHEMA,
   ElementRef,
   HostBinding,
   HostListener,
   Signal,
   computed,
+  afterNextRender,
   afterRenderEffect,
   effect,
   inject,
@@ -16,6 +18,7 @@ import {
 import { ButtonComponent, ChipComponent, IconButtonComponent, ListComponent, ListItemComponent, SelectComponent } from 'ng-m3';
 import { Idioma, escolherIdioma, mensagem, t } from './idioma/idioma';
 import { CATEGORIAS, Categoria, ParteTransacao, Transacao } from './models/transaction';
+import { Importacao } from './models/importacao';
 import { RegraCategorizacao } from './models/rule';
 import { AlternarCategoriaEvento, AlternarEtiquetaEvento, FiltroTransacoesComponent } from './filtro-transacoes/filtro-transacoes';
 import { AvisoParecidasComponent } from './aviso-parecidas/aviso-parecidas';
@@ -30,6 +33,7 @@ import { PainelResumoComponent } from './painel-resumo/painel-resumo';
 import { RenomearEtiquetaEvento } from './total-por-etiqueta/total-por-etiqueta';
 import { NomeCategoriaPipe } from './nome-categoria/nome-categoria';
 import { PularParaTabelaComponent } from './pular-para-tabela/pular-para-tabela';
+import { HistoricoImportacoesComponent } from './historico-importacoes/historico-importacoes';
 import { ResumoImpressaoComponent } from './resumo-impressao/resumo-impressao';
 import { ResumoMesCategoriaComponent } from './resumo-mes-categoria/resumo-mes-categoria';
 import { SeletorIdiomaComponent } from './seletor-idioma/seletor-idioma';
@@ -40,11 +44,12 @@ import { CategoriesService } from './services/categories.service';
 import { CsvParserService, FormatoDetectado, LinhaIgnorada } from './services/csv-parser.service';
 import { resumirIgnoradas } from './services/linhas-ignoradas';
 import { LinhasIgnoradasComponent } from './linhas-ignoradas/linhas-ignoradas';
-import { contarSituacoes, DuplicatasService, LinhaImportavel } from './services/duplicatas.service';
+import { contarSituacoes, DuplicatasService, LinhaImportavel, SituacaoLinha } from './services/duplicatas.service';
 import { ExportService } from './services/export.service';
 import { ImportarLoteComponent } from './importar-lote/importar-lote';
-import { LinhaLoteNova } from './services/importar-lote.service';
+import { ArquivoLote, LinhaLoteNova } from './services/importar-lote.service';
 import { OfxParserService, pareceOfx, VersaoOfx } from './services/ofx-parser.service';
+import { ImportacoesService, ItemHistorico, comAlteracoesDe, foiAlterada, marcarTambemEm, montarHistorico } from './services/importacoes.service';
 import { PersistenceService } from './services/persistence.service';
 import { calcularProgressoMeta, MetasService } from './services/metas.service';
 import { calcularGasto, calcularProgressoOrcamento, formatarMes, gastoPorCategoria, OrcamentoService } from './services/orcamento.service';
@@ -57,7 +62,7 @@ import { SugestaoRegraService } from './services/sugestao-regra.service';
 import { TemaService } from './services/tema.service';
 import { AtualizacaoService } from './services/atualizacao.service';
 import { prepararReversao, UndoService } from './services/undo.service';
-import { iguais } from './services/juntar';
+import { iguais, juntar } from './services/juntar';
 import { trocarCategorias } from './services/nomes-categoria';
 import {
   DataPipe,
@@ -83,6 +88,7 @@ function normalizarTextoBusca(texto: string): string {
 
 export interface PreviaImportacao {
   conteudo: string;
+  nomeArquivo: string;
   /** Mapeamento de colunas do CSV detectado; null quando a prévia é de um arquivo OFX (que não tem colunas). */
   formato: FormatoDetectado | null;
   /** Versão do OFX detectada (1.x SGML ou 2.x XML); null quando a prévia é de um CSV. */
@@ -147,6 +153,7 @@ export interface MesValorEvolucao {
     EditorEtiquetasComponent,
     FiltroTransacoesComponent,
     GradeTransacoesDirective,
+    HistoricoImportacoesComponent,
     ImportarLoteComponent,
     LinhasIgnoradasComponent,
     AcoesTransacoesComponent,
@@ -177,6 +184,8 @@ export class App {
   private readonly categoriesService = inject(CategoriesService);
   private readonly divisaoService = inject(DivisaoService);
   private readonly exportService = inject(ExportService);
+  private readonly importacoesService = inject(ImportacoesService);
+  private readonly injector = inject(Injector);
   private readonly persistence = inject(PersistenceService);
   private readonly undoService = inject(UndoService);
   private readonly temaService = inject(TemaService);
@@ -256,6 +265,7 @@ export class App {
       // Lista que chega de outra aba não é a 1ª carga desta: não rouba o foco.
       this.tinhaTransacoesAntes ||= transacoes.length > 0;
       this.transacoes.set(transacoes);
+      this.soltarFiltrosSemDados();
     });
     this.persistence.acompanharApagarTudo(() => {
       this.undoService.limpar();
@@ -263,6 +273,7 @@ export class App {
       this.filtroMes.set('todos');
     });
     this.persistence.conferirCategorias();
+    this.soltarFiltrosSemDados();
   }
 
   /** O select do Material guarda o texto da opção escolhida e não percebe que ele mudou: ao trocar de
@@ -294,7 +305,8 @@ export class App {
       this.regras().length > 0 ||
       this.categorias().length !== CATEGORIAS.length ||
       this.categorias().some((categoria) => categoria.arquivada || !CATEGORIAS.includes(categoria.nome as (typeof CATEGORIAS)[number])) ||
-      Object.keys(this.metasService.metas()).length > 0,
+      Object.keys(this.metasService.metas()).length > 0 ||
+      this.importacoes().length > 0,
   );
   /** Mensagem lida pelo leitor de tela (região aria-live) ao corrigir uma categoria. */
   protected readonly anuncio = mensagem('');
@@ -363,6 +375,15 @@ export class App {
   protected readonly modoResumoImpressao = signal(false);
   /** Mês escolhido na página de impressão; null = segue `mesResumoEfetivo` (o mês mais recente). */
   protected readonly mesResumo = signal<string | null>(null);
+
+  protected readonly importacoes = this.importacoesService.importacoes;
+  protected readonly historico = computed(() => montarHistorico(this.importacoes(), this.transacoes()));
+  private readonly importarLoteEl = viewChild(ImportarLoteComponent);
+  /** Um arquivo aberto já foi comparado com a lista. Desfazer outra importação agora deixaria de fora o que
+   * ele tem de repetido com ela. */
+  protected readonly importacaoAberta = computed(
+    () => this.previaImportacao() !== null || this.carregando() || !!this.importarLoteEl()?.pendente(),
+  );
 
   /** Transações com `this.transacoes()` expandidas pelas partes de cada divisão (DivisaoService) --
    * base de todo cálculo agregado (totais, gráfico, evolução por mês), pra uma transação dividida
@@ -889,9 +910,9 @@ export class App {
       const buffer = await arquivo.arrayBuffer();
       const conteudo = this.csvParser.decodificarConteudo(buffer);
       if (pareceOfx(conteudo)) {
-        this.prepararImportacaoOfx(conteudo);
+        this.prepararImportacaoOfx(conteudo, arquivo.name);
       } else {
-        this.prepararImportacao(conteudo);
+        this.prepararImportacao(conteudo, arquivo.name);
       }
     } catch {
       this.erro.set(() => t().importacao.arquivoIlegivel);
@@ -901,17 +922,18 @@ export class App {
     }
   }
 
-  /** Busca `public/dados-exemplo.csv` e importa direto, sem exigir download manual (estado vazio). */
+  /** Busca o CSV de exemplo do idioma da tela e importa direto, sem exigir download manual (estado vazio). */
   async carregarExemplo(): Promise<void> {
     this.carregando.set(true);
     this.erro.set(null);
+    const nomeArquivo = t().vazio.arquivoExemplo;
     try {
-      const resposta = await fetch('dados-exemplo.csv');
+      const resposta = await fetch(nomeArquivo);
       if (!resposta.ok) {
         throw new Error(`fetch falhou com status ${resposta.status}`);
       }
       const conteudo = await resposta.text();
-      this.importarCsv(conteudo);
+      this.importarCsv(conteudo, true, false, nomeArquivo);
     } catch {
       this.erro.set(() => t().importacao.exemploNaoCarregou);
     } finally {
@@ -920,7 +942,7 @@ export class App {
   }
 
   /** Detecta o formato do CSV e monta a prévia de conferência, sem importar ainda. */
-  prepararImportacao(conteudo: string): void {
+  prepararImportacao(conteudo: string, nomeArquivo = ''): void {
     const formato = this.csvParser.detectarFormato(conteudo);
     if (!formato) {
       this.erro.set(() => {
@@ -942,6 +964,7 @@ export class App {
     this.pularParecidas.set(this.duplicatasService.pareceMesmoExtrato(this.transacoes(), amostra, situacoes));
     this.previaImportacao.set({
       conteudo,
+      nomeArquivo,
       formato,
       versaoOfx: null,
       amostra: amostra.slice(0, 5),
@@ -954,7 +977,7 @@ export class App {
 
   /** Mesmo papel de `prepararImportacao`, mas para um arquivo OFX (1.x SGML ou 2.x XML) em vez de
    * CSV: detecta a versão, extrai as transações e monta a mesma prévia de conferência. */
-  prepararImportacaoOfx(conteudo: string): void {
+  prepararImportacaoOfx(conteudo: string, nomeArquivo = ''): void {
     const { linhas, ignoradas } = this.ofxParser.ler(conteudo);
     if (linhas.length === 0) {
       this.erro.set(() => `${t().importacao.ofxSemTransacoes} ${resumirIgnoradas(ignoradas)}`.trim());
@@ -967,6 +990,7 @@ export class App {
     this.pularParecidas.set(this.duplicatasService.pareceMesmoExtrato(this.transacoes(), linhas, situacoes));
     this.previaImportacao.set({
       conteudo,
+      nomeArquivo,
       formato: null,
       versaoOfx: this.ofxParser.detectarVersao(conteudo),
       amostra: linhas.slice(0, 5),
@@ -986,9 +1010,9 @@ export class App {
     }
     const pularRepetidas = this.modoImportacaoRepetidas() === 'pular';
     if (previa.formato) {
-      this.importarCsv(previa.conteudo, pularRepetidas, this.pularParecidas());
+      this.importarCsv(previa.conteudo, pularRepetidas, this.pularParecidas(), previa.nomeArquivo);
     } else {
-      this.importarOfx(previa.conteudo, pularRepetidas, this.pularParecidas());
+      this.importarOfx(previa.conteudo, pularRepetidas, this.pularParecidas(), previa.nomeArquivo);
     }
     this.previaImportacao.set(null);
   }
@@ -1003,103 +1027,207 @@ export class App {
     this.modoImportacaoRepetidas.set(modo);
   }
 
-  /** Tira do arquivo o que a prévia mandou pular. */
-  private linhasAImportar<T extends LinhaImportavel>(linhas: T[], pularRepetidas: boolean, pularParecidas: boolean): T[] {
-    const situacoes = this.duplicatasService.classificar(this.transacoes(), linhas);
-    return linhas.filter(
-      (_, indice) => !(pularRepetidas && situacoes[indice] === 'repetida') && !(pularParecidas && situacoes[indice] === 'parecida'),
-    );
-  }
-
   /** Importa as transações do CSV, somando-as às já existentes (um extrato de novembro seguido
    * de um extrato 15/11-15/12 não apaga o primeiro). `pularRepetidas` (padrão true) descarta as
    * linhas que já estão na lista (mesma data, valor e descrição normalizada) antes de somar --
    * uma reimportação do mesmo período não dobra o resumo mensal. */
-  importarCsv(conteudo: string, pularRepetidas = true, pularParecidas = false): void {
+  importarCsv(conteudo: string, pularRepetidas = true, pularParecidas = false, nomeArquivo = ''): void {
     const linhas = this.csvParser.parse(conteudo);
     if (linhas.length === 0) {
       this.erro.set(() => t().importacao.csvVazio);
       return;
     }
     this.erro.set(null);
-    const existentes = this.transacoes();
-    const novas: Transacao[] = this.linhasAImportar(linhas, pularRepetidas, pularParecidas).map((linha, indice) => ({
-      id: `${Date.now()}-${indice}-${Math.random().toString(36).slice(2, 8)}`,
-      data: linha.data,
-      descricao: linha.descricao,
-      valor: linha.valor,
-      identificadorOriginal: linha.identificadorOriginal,
-      categoria: this.rulesService.sugerir(linha.descricao) ?? this.categorizer.sugerir(linha.descricao),
-      categoriaCorrigida: false,
-    }));
-    const lista = [...existentes, ...novas];
-    this.transacoes.set(lista);
-    this.persistence.salvarTransacoes(lista);
-    this.limparFiltros();
+    this.adicionarImportadas(
+      [{ nome: nomeArquivo, linhas }],
+      (situacao) => (situacao === 'repetida' && pularRepetidas) || (situacao === 'parecida' && pularParecidas),
+    );
   }
 
   /** Mesmo papel de `importarCsv` (acumula sem substituir, mesma escolha de pular/importar
    * repetidas), mas pra um arquivo OFX. Guarda o identificador (FITID) em cada transação nova --
    * é ele que detecta a repetição numa reimportação mesmo que a descrição mude levemente. */
-  importarOfx(conteudo: string, pularRepetidas = true, pularParecidas = false): void {
+  importarOfx(conteudo: string, pularRepetidas = true, pularParecidas = false, nomeArquivo = ''): void {
     const linhas = this.ofxParser.parse(conteudo);
     if (linhas.length === 0) {
       this.erro.set(() => t().importacao.ofxVazio);
       return;
     }
     this.erro.set(null);
-    const existentes = this.transacoes();
-    const novas: Transacao[] = this.linhasAImportar(linhas, pularRepetidas, pularParecidas).map((linha, indice) => ({
-      id: `${Date.now()}-${indice}-${Math.random().toString(36).slice(2, 8)}`,
-      data: linha.data,
-      descricao: linha.descricao,
-      valor: linha.valor,
-      identificador: linha.identificador || undefined,
-      categoria: this.rulesService.sugerir(linha.descricao) ?? this.categorizer.sugerir(linha.descricao),
-      categoriaCorrigida: false,
-    }));
-    const lista = [...existentes, ...novas];
-    this.transacoes.set(lista);
-    this.persistence.salvarTransacoes(lista);
-    this.limparFiltros();
+    this.adicionarImportadas(
+      [{ nome: nomeArquivo, linhas }],
+      (situacao) => (situacao === 'repetida' && pularRepetidas) || (situacao === 'parecida' && pularParecidas),
+    );
   }
 
   /** Confirma a importação em lote (vários arquivos CSV/OFX de uma vez -- ver
-   * `ImportarLoteComponent`, que já leu, classificou e deduplicou cada arquivo, inclusive entre
-   * arquivos do mesmo lote). Só compara de novo com o que entrou na lista enquanto o lote esperava
-   * a confirmação. Soma tudo numa ÚNICA atualização (uma gravação, não uma por arquivo) -- mesma categorização automática do
-   * `importarCsv`/`importarOfx`. */
+   * `ImportarLoteComponent`, que já leu e classificou cada arquivo). A lista pode ter mudado enquanto o lote
+   * esperava, então cada arquivo é comparado de novo por inteiro: o que entrou por outra aba não dobra, e o
+   * que saiu volta a contar como novo. Soma tudo numa ÚNICA atualização (uma gravação, não uma por arquivo),
+   * com a mesma categorização automática do `importarCsv`/`importarOfx`. */
   confirmarLoteImportacao(linhas: LinhaLoteNova[]): void {
     if (linhas.length === 0) {
       return;
     }
-    this.persistence.sincronizarTudo();
-    const existentes = this.transacoes();
-    const conferidas = linhas[0].conferidaCom;
-    const entraramDepois = conferidas ? existentes.filter((transacao) => !conferidas.has(transacao.id)) : [];
-    const repetidas = this.duplicatasService.detectarRepetidas(entraramDepois, linhas);
-    const linhasAImportar = linhas.filter((_, indice) => !repetidas[indice]);
-    const puladas = linhas.length - linhasAImportar.length;
+    const semArquivo: ArquivoLote = { nome: '', linhas: linhas.filter(({ arquivo }) => !arquivo) };
+    const arquivos = [...new Set(linhas.map(({ arquivo }) => arquivo ?? semArquivo))];
+    const entraram = this.adicionarImportadas(
+      arquivos,
+      (situacao, linha: LinhaLoteNova) => situacao === 'repetida' || (situacao === 'parecida' && linha.situacao === 'repetida'),
+    );
+    const puladas = linhas.filter((linha) => linha.situacao !== 'repetida' && !entraram.has(linha)).length;
     if (puladas > 0) {
       this.anuncio.set(() => t().importacao.lotePuladas(puladas));
     }
-    if (linhasAImportar.length === 0) {
-      return;
+  }
+
+  /** Soma à lista, já categorizado, o que cada arquivo traz de novo, e registra todos no histórico. A
+   * transação que um arquivo trazia repetida guarda que também estava nele. Devolve as linhas que entraram. */
+  private adicionarImportadas<T extends LinhaImportavel>(
+    arquivos: { nome: string; linhas: T[] }[],
+    pular: (situacao: SituacaoLinha, linha: T) => boolean,
+  ): Set<T> {
+    this.persistence.sincronizarTudo();
+    const agora = new Date();
+    const criarId = (indice: number) => `${agora.getTime()}-${indice}-${Math.random().toString(36).slice(2, 8)}`;
+    const importacoes: Importacao[] = [];
+    const entraram = new Set<T>();
+    let lista = this.transacoes();
+    for (const { nome, linhas } of arquivos) {
+      const importacao = criarId(importacoes.length);
+      const pares = this.duplicatasService.parear(lista, linhas);
+      const pulou = linhas.map((linha, indice) => pular(pares[indice].situacao, linha));
+      const novas = linhas.filter((_, indice) => !pulou[indice]);
+      const jaEstavam = new Set(pares.filter((_, indice) => pulou[indice]).flatMap(({ existentes }) => existentes));
+      importacoes.push({ id: importacao, momento: agora.toISOString(), arquivo: nome, puladas: linhas.length - novas.length });
+      lista = [
+        ...lista.map((transacao) => (jaEstavam.has(transacao) ? marcarTambemEm(transacao, [importacao]) : transacao)),
+        ...novas.map((linha, indice) => ({
+          id: criarId(entraram.size + indice),
+          data: linha.data,
+          descricao: linha.descricao,
+          valor: linha.valor,
+          identificador: linha.identificador || undefined,
+          identificadorOriginal: linha.identificadorOriginal,
+          categoria: this.rulesService.sugerir(linha.descricao) ?? this.categorizer.sugerir(linha.descricao),
+          categoriaCorrigida: false,
+          importacao,
+        })),
+      ];
+      novas.forEach((linha) => entraram.add(linha));
     }
-    const novas: Transacao[] = linhasAImportar.map((linha, indice) => ({
-      id: `${Date.now()}-${indice}-${Math.random().toString(36).slice(2, 8)}`,
-      data: linha.data,
-      descricao: linha.descricao,
-      valor: linha.valor,
-      identificador: linha.identificador || undefined,
-      identificadorOriginal: linha.identificadorOriginal,
-      categoria: this.rulesService.sugerir(linha.descricao) ?? this.categorizer.sugerir(linha.descricao),
-      categoriaCorrigida: false,
-    }));
-    const lista = [...existentes, ...novas];
+    this.importacoesService.registrar(importacoes);
     this.transacoes.set(lista);
     this.persistence.salvarTransacoes(lista);
     this.limparFiltros();
+    return entraram;
+  }
+
+  /** Tira da lista só as transações que vieram desta importação. `pedida` é o que a tela mostrava no clique:
+   * se outra aba alterou outras transações desde então, não desfaz, avisa, e a pergunta passa a mostrar o que
+   * há agora. Ctrl+Z traz tudo de volta, com as correções. */
+  desfazerImportacao(pedida: ItemHistorico): void {
+    this.persistence.sincronizarTudo();
+    const antes = this.transacoes();
+    const atual = this.historico().itens.find(({ id }) => id === pedida.id);
+    if (this.importacaoAberta() || !atual) {
+      return;
+    }
+    if (atual.idsAlteradas.some((id) => !pedida.idsAlteradas.includes(id)) || (atual.puladasDepois && !pedida.puladasDepois)) {
+      this.anuncio.set(() => t().historico.mudou);
+      return;
+    }
+    const removidas = antes.filter((transacao) => transacao.importacao === pedida.id);
+    const depois = antes.filter((transacao) => transacao.importacao !== pedida.id);
+    this.transacoes.set(depois);
+    this.persistence.salvarTransacoes(depois);
+    const devolverRegistro = this.importacoesService.remover(pedida.id);
+    this.ofertaRegra.set(null);
+    this.soltarFiltrosSemDados();
+    this.persistence.salvarFiltroMes(this.filtroMes());
+
+    const nome = () => pedida.arquivo || t().historico.semNome;
+    this.anuncio.set(() => t().historico.desfeita(nome(), removidas.length));
+    const nomeAtual = this.categoriesService.prepararTradutor();
+    this.undoService.empilhar({
+      tipo: 'importacao',
+      get descricao() {
+        return t().desfazer.desfazerImportacao(nome());
+      },
+      restaurar: () => this.devolverImportadas(antes, depois, removidas, nomeAtual, devolverRegistro),
+    });
+    afterNextRender(
+      {
+        read: () =>
+          ['app-historico-importacoes summary', '[data-testid="input-csv"]']
+            .map((seletor) => document.querySelector<HTMLElement>(seletor))
+            .find((elemento) => elemento)
+            ?.focus(),
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Devolve as transações de uma importação desfeita ao lugar onde estavam. A que outro arquivo trouxe de
+   * novo nesse meio-tempo não volta em dobro: continua sendo dele, com o que a pessoa tinha alterado nela. */
+  private devolverImportadas(
+    antes: Transacao[],
+    depois: Transacao[],
+    removidas: Transacao[],
+    nomeAtual: (nome: Categoria) => Categoria,
+    devolverRegistro: (puladas: number) => void,
+  ): void {
+    const conhecidas = new Set(antes.map(({ id }) => id));
+    const entraramDepois = this.transacoes().filter(({ id }) => !conhecidas.has(id));
+    const pares = this.duplicatasService.parear(entraramDepois, removidas);
+    const situacoes = pares.map(({ situacao }) => situacao);
+    // Uma compra sozinha, igual a uma de um arquivo com mais coisas, pode ser de outro banco.
+    const umaSoEmComum = removidas.length === 1 && entraramDepois.length > 1;
+    const mesmoExtrato = !umaSoEmComum && this.duplicatasService.pareceMesmoExtrato(entraramDepois, removidas, situacoes);
+    const parDe = new Map(
+      removidas.flatMap(({ id }, indice) =>
+        mesmoExtrato || situacoes[indice] === 'repetida' ? [[id, pares[indice].existentes] as const] : [],
+      ),
+    );
+    const voltaOArquivo = removidas.length === 0 || parDe.size < removidas.length;
+    if (voltaOArquivo) {
+      devolverRegistro(parDe.size);
+    }
+
+    const hoje = (lista: Transacao[]) => trocarCategorias('transacoes', lista, nomeAtual);
+    const substituidas = new Set<string>();
+    const tambemEm = new Map<string, string[]>();
+    const devolvidas = hoje(antes).flatMap((velha) => {
+      const novas = parDe.get(velha.id);
+      if (!novas) {
+        return [velha];
+      }
+      const arquivos = [...(velha.tambemEm ?? []), ...(voltaOArquivo && velha.importacao ? [velha.importacao] : [])];
+      if (novas.length === 1 && foiAlterada(velha)) {
+        substituidas.add(novas[0].id);
+        return [marcarTambemEm(comAlteracoesDe(velha, novas[0]), arquivos)];
+      }
+      novas.forEach(({ id }) => tambemEm.set(id, arquivos));
+      return [];
+    });
+    this.reverterTransacoes((atual) =>
+      juntar(
+        hoje(depois),
+        devolvidas,
+        atual.filter(({ id }) => !substituidas.has(id)).map((item) => marcarTambemEm(item, tambemEm.get(item.id) ?? [])),
+      ),
+    );
+  }
+
+  /** Mês e etiqueta que não têm mais nenhuma transação saem do filtro: a tela não teria como desmarcá-los. */
+  private soltarFiltrosSemDados(): void {
+    if (this.filtroMes() !== 'todos' && !this.mesesDisponiveis().includes(this.filtroMes())) {
+      this.filtroMes.set('todos');
+    }
+    const conhecidas = this.etiquetasConhecidas();
+    if ([...this.filtroEtiquetas()].some((etiqueta) => !conhecidas.includes(etiqueta))) {
+      this.filtroEtiquetas.update((atual) => new Set([...atual].filter((etiqueta) => conhecidas.includes(etiqueta))));
+    }
   }
 
   atualizarBusca(valor: string): void {
@@ -1690,6 +1818,7 @@ export class App {
     this.rulesService.limpar();
     this.categoriesService.restaurarPadrao();
     this.metasService.restaurar({});
+    this.importacoesService.restaurar([]);
     this.orcamentoService.remover();
     this.erro.set(null);
     this.confirmandoApagarTudo.set(false);
@@ -1705,6 +1834,7 @@ export class App {
   restaurarBackup(plano: PlanoRestauracao): void {
     // Categorias primeiro: ao gravar o resto, os nomes são conferidos contra elas.
     this.categoriesService.restaurarCategorias(plano.categorias);
+    this.importacoesService.restaurar(plano.importacoes);
     this.transacoes.set(plano.transacoes);
     this.persistence.salvarTransacoes(plano.transacoes);
     this.rulesService.restaurarRegras(plano.regras);

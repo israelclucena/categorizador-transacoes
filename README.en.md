@@ -68,7 +68,7 @@ npm run screenshots:fluxo   # the same flow with the screen in Portuguese, used 
 | --- | --- | --- | --- | --- |
 | ![Mobile 360px, CSV imported](docs/screenshots/en/mobile-360-tema-claro.png) | ![Mobile 360px, rules panel](docs/screenshots/en/mobile-360-regras.png) | ![Mobile 360px, categories panel](docs/screenshots/en/mobile-360-categorias.png) | ![Desktop, corrected transaction](docs/screenshots/en/desktop-corrigido.png) | ![Desktop, monthly summary ready to print](docs/screenshots/en/desktop-resumo-mensal.png) |
 
-Flow shown: import `public/dados-exemplo.csv` → automatic keyword-based
+Flow shown: import `public/sample-data.csv` → automatic keyword-based
 categorization → a **summary by category** with the grand total front and
 center (one big number, the biggest expense right below it, per-category
 detail after the transaction list) → correct one category
@@ -163,6 +163,12 @@ Beyond the basic flow above, the app has grown in these directions:
   files in the same batch is also discarded, not just against what already
   existed. Canceling at any point (including mid-processing) never applies a
   partial import.
+- **Undo a whole import.** The history lists every imported file with the time,
+  how many transactions came in and how many duplicates were skipped. "Undo"
+  removes only the ones that came from that file; if you already corrected,
+  split, tagged or annotated any of them, or if another file had some of them too,
+  it asks first. Ctrl+Z brings everything back, edits included, even if you have
+  imported the file again since. Transactions from before the history existed stay in the list and can't be undone separately.
 - **Duplicate transaction warning.** If a transaction that was already
   imported shows up again (same date, description and amount), a warning
   appears on the review screen before confirming the import, with the option
@@ -268,7 +274,7 @@ npm install
 npm start           # ng serve — http://localhost:4200
 ```
 
-In the app, click **Import CSV or OFX** and select `public/dados-exemplo.csv`
+In the app, click **Import CSV or OFX** and select `public/sample-data.csv`
 (or download it via the "Download sample CSV" link on the page itself).
 
 ## Static build / local demo
@@ -286,9 +292,9 @@ npm run demo:smoke    # same, but automated: opens the home page, imports
                       # the sample CSV with real Playwright, and closes everything itself
 ```
 
-Production bundle size (`npm run build`, measured 2026-12-24): **652.05 kB**
-raw / **137.86 kB** estimated transfer for the initial load, already including the
-service worker from the "Install as an app" section below, plus about 25 kB for
+Production bundle size (`npm run build`, measured 2026-12-24): **668.66 kB**
+raw / **142.40 kB** estimated transfer for the initial load, already including the
+service worker from the "Install as an app" section below, plus about 27 kB for
 the texts of the language in use. The other language, the printable summary and
 the split-transaction panel only download when needed. That is under the 700 kB
 warning in `angular.json`, which `scripts/eval_pacote_inicial.py` enforces.
@@ -409,7 +415,10 @@ Chromium installed; they run locally with `npm run verificar`.
 Coverage:
 - `CsvParserService` — parsing valid CSV, quotes, decimal and thousands values,
   dates, and the reason for each ignored line.
-- `CategorizerService` — keyword-based categorization rules.
+- `CategorizerService` — keyword-based categorization rules, covering merchants and terms from Portuguese
+  and English (US, UK and Irish) statements. Each word has its own way of matching: short ones only
+  as whole words ("CURRENT" is not "rent"); long ones also when banks glue them to another word
+  ("HOSPITALDALUZ").
 - `RulesService` — rules learned from manual corrections, priority,
   reordering, and persistence (reload keeps rules, `limpar()` also clears
   what's saved).
@@ -544,6 +553,7 @@ it (see the "Tests" section above); none of them is a promise without a test.
 | Several statement formats | `scripts/eval_importar_csv_formatos.py`, `scripts/eval_importar_formatos_extrato.py`, `scripts/eval_linhas_ignoradas.py` |
 | OFX statement import | `scripts/eval_importar_ofx.py` |
 | Import several files at once | `scripts/eval_importar_lote.py` |
+| Undo a whole import | `scripts/eval_historico_importacoes.py` |
 | Duplicate transaction warning | `scripts/eval_avisar_transacao_repetida.py` |
 | Offer to create a rule when correcting | `scripts/eval_oferta_regra.py` |
 | Save/load rules as a file | `scripts/eval_regras_salvar_carregar_arquivo.py` |

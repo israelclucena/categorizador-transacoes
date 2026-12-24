@@ -4176,6 +4176,7 @@ describe('App — desfazer preserva o que mudou depois da ação', () => {
       preferencias: null,
       orcamentoMensal: null,
       recorrentesDispensadas: null,
+      importacoes: [],
       resumo: {
         totalTransacoesArquivo: 1,
         transacoesNovas: 1,

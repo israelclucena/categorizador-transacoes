@@ -4,7 +4,7 @@ import { Transacao } from '../models/transaction';
 import { CsvParserService, LinhaIgnorada } from './csv-parser.service';
 import { resumirIgnoradas } from './linhas-ignoradas';
 import { OfxParserService, pareceOfx } from './ofx-parser.service';
-import { contarSituacoes, DuplicatasService, LinhaImportavel } from './duplicatas.service';
+import { contarSituacoes, DuplicatasService, LinhaImportavel, SituacaoLinha } from './duplicatas.service';
 
 /** Acima deste número de arquivos escolhidos/soltos de uma vez, o lote recusa processar e pede
  * pra escolher menos (evita travar a aba com dezenas de arquivos num parse síncrono). */
@@ -12,15 +12,20 @@ export const LIMITE_ARQUIVOS_LOTE = 12;
 
 export type OrigemLinhaLote = 'csv' | 'ofx';
 
-/** Uma linha nova (já sabida não-repetida) pronta pra virar `Transacao`, com o formato de
- * origem -- só o OFX carrega `identificador` (FITID). */
+/** O arquivo de onde a linha veio, o mesmo objeto em todas as linhas dele. */
+export interface ArquivoLote {
+  nome: string;
+  /** Tudo que foi lido, inclusive o que não vai entrar: a lista pode mudar até a confirmação, e aí o
+   * arquivo é comparado de novo por inteiro. */
+  linhas: LinhaLoteNova[];
+}
+
+/** Uma linha lida, com o formato de origem -- só o OFX carrega `identificador` (FITID). */
 export interface LinhaLoteNova extends LinhaImportavel {
   origem: OrigemLinhaLote;
-  /** Ids das transações com que a linha já foi comparada. O que entrar na lista até a confirmação do
-   * lote fica de fora daqui e precisa ser comparado de novo. */
-  conferidaCom?: ReadonlySet<string>;
-  /** Pode já estar na lista, sem certeza: quem confirma o lote decide se entra. */
-  parecida?: boolean;
+  arquivo?: ArquivoLote;
+  /** O que a comparação com a lista disse. 'parecida': quem confirma o lote decide se entra. */
+  situacao?: SituacaoLinha;
 }
 
 export interface ItemLoteProcessado {
@@ -34,6 +39,8 @@ export interface ItemLoteProcessado {
   mesmoExtrato: boolean;
   erro: string | null;
   linhasNovas: LinhaLoteNova[];
+  /** null quando o arquivo não pôde ser lido. */
+  arquivo: ArquivoLote | null;
   /** Linhas do arquivo que não viraram transação, com o motivo. */
   ignoradas: LinhaIgnorada[];
 }
@@ -99,10 +106,9 @@ export class ImportarLoteService {
     const base = [...existentes, ...acumuladoNoLote];
     const situacoes = this.duplicatasService.classificar(base, linhas);
     const { totalRepetidas, totalParecidas } = contarSituacoes(situacoes);
-    const conferidaCom = new Set(existentes.map((transacao) => transacao.id));
-    const linhasNovas: LinhaLoteNova[] = linhas
-      .map((linha, indice) => ({ ...linha, origem, conferidaCom, parecida: situacoes[indice] === 'parecida' }))
-      .filter((_, indice) => situacoes[indice] !== 'repetida');
+    const arquivo: ArquivoLote = { nome: nomeArquivo, linhas: [] };
+    arquivo.linhas = linhas.map((linha, indice) => ({ ...linha, origem, arquivo, situacao: situacoes[indice] }));
+    const linhasNovas = arquivo.linhas.filter(({ situacao }) => situacao !== 'repetida');
 
     return {
       nomeArquivo,
@@ -113,6 +119,7 @@ export class ImportarLoteService {
       mesmoExtrato: this.duplicatasService.pareceMesmoExtrato(base, linhas, situacoes),
       erro: null,
       linhasNovas,
+      arquivo,
       ignoradas,
     };
   }
@@ -130,6 +137,7 @@ export class ImportarLoteService {
         return erro();
       },
       linhasNovas: [],
+      arquivo: null,
       ignoradas: [],
     };
   }
