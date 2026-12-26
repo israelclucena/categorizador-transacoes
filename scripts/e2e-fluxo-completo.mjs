@@ -218,8 +218,10 @@ async function main() {
     );
     const categoriaAntesMouse = await valorSelect(page, segundoTestid);
     await escolherCategoriaComMouse(page, segundoTestid, 'Lazer');
+    // A lista mostra o valor novo um instante antes de o app gravar a troca. Só depois do selo "editada" o Ctrl+Z
+    // tem o que desfazer (numa máquina lenta, apertar antes se perdia).
     await page.waitForFunction(
-      (t) => document.querySelector(`[data-testid="${t}"] :is(md-outlined-select, .botao-categoria)`)?.value === 'Lazer',
+      (t) => !!document.querySelector(`[data-testid="${t}"]`)?.closest('tr')?.querySelector('.selo-corrigida'),
       segundoTestid,
     );
     assert(
