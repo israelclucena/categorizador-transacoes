@@ -256,6 +256,8 @@ describe('tela do ano', () => {
       { id: 'b', categoria: 'Saúde', valor: -40 },
     ]);
     app.detectChanges();
+    await app.whenStable();
+    app.detectChanges();
     const raiz = app.nativeElement as HTMLElement;
     raiz.querySelector<HTMLElement>('[data-testid="botao-abrir-ano"] .iu-btn')!.click();
     app.detectChanges();

@@ -5,7 +5,7 @@ arquivo -- o critério antigo de pre-publicacao.sh comparava git log de
 src/ vs docs/screenshots/ e dava falso vermelho num commit só-comentário,
 sem efeito visual nenhum.
 
-Critérios (Protocolo Gerador-Avaliador, definidos antes de rodar):
+Critérios (definidos antes de rodar):
 1. Dois PNGs com pixels idênticos -> EQUIVALENTE, exit 0.
 2. Dois PNGs com jitter mínimo de poucos pixels (ex.: anti-aliasing de
    fonte, a diferença real observada ao regenerar screenshots sem nenhuma

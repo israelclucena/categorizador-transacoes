@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: importar CSV em formatos comuns de banco.
 
-Critérios (definidos antes de implementar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de implementar):
 1. CsvParserService detecta separador (`,`/`;`), data (dd/mm/aaaa ou ISO),
    valor com vírgula decimal e colunas débito/crédito separadas, com
    detecção automática (detectarFormato / parse).
@@ -25,6 +25,7 @@ import struct
 import subprocess
 import sys
 from pathlib import Path
+from codigo_da_tela import codigo_da_tela  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SECRET_PATTERN = re.compile(
@@ -96,7 +97,7 @@ def check_tela_conferencia() -> None:
         record("tela de conferência de colunas existe com confirmar/cancelar", False, "arquivo ausente")
         return
     texto_html = html.read_text(encoding="utf-8")
-    texto_ts = ts.read_text(encoding="utf-8")
+    texto_ts = codigo_da_tela(ROOT)
     checks = {
         "painel-conferencia no template": 'data-testid="painel-conferencia"' in texto_html,
         "tabela de mapeamento de colunas": 'data-testid="tabela-mapeamento-colunas"' in texto_html,

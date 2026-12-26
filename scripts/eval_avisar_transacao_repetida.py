@@ -26,9 +26,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
-
-exigir_playwright_ou_pular(PROJECT, __file__)
+from codigo_da_tela import codigo_da_tela  # noqa: E402
 
 SCRIPT_E2E = PROJECT / "scripts" / "e2e-avisar-transacao-repetida.mjs"
 FIXTURES_DIR = PROJECT / "fixtures" / "repetidas"
@@ -88,7 +86,7 @@ def check_app_acumula_e_avisa() -> None:
     if not path.exists():
         record("App acumula transações entre importações e avisa repetidas com escolha pular/todas", False, "arquivo ausente")
         return
-    texto = path.read_text(encoding="utf-8")
+    texto = codigo_da_tela(PROJECT)
     checks = {
         "importarCsv soma à lista existente (não substitui)": "...lista.map(" in texto and "...novas.map(" in texto,
         "detecta repetidas via DuplicatasService": "duplicatasService.classificar" in texto,

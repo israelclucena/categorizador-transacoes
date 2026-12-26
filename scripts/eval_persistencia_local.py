@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: persistência local (IndexedDB/localStorage) + "apagar tudo".
 
-Critérios (definidos antes de implementar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de implementar):
 1. `PersistenceService` existe com carregar/salvar de transações, regras,
    categorias e mês do filtro, `apagarTudo()` e um `aviso()` exposto para
    avisar a UI quando um dado é ignorado ou uma escrita falha.
@@ -35,10 +35,8 @@ import sys
 import time
 from pathlib import Path
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-exigir_playwright_ou_pular(ROOT, __file__)
 E2E_SCRIPT = ROOT / "scripts" / "e2e-persistencia-local.mjs"
 E2E_PORT = 4330
 SECRET_PATTERN = re.compile(

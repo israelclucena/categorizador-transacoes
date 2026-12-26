@@ -2,45 +2,15 @@
 // abrir a página de resumo -> emular mídia de impressão -> gerar PDF real
 // com page.pdf() -> confere que o PDF tem exatamente 1 página. Sobe
 // `ng serve` temporariamente e mata o servidor ao final (zero-serving).
-//
-// Playwright/Chromium: mesma convenção de scripts/capture-screenshots.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { abrirNavegador } from './navegador.mjs';
 import { portaCompartilhada, subindoServidorProprio, matarServidorProprio } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-// Resolve já no topo: sem Playwright o script falha (ou pula, só com
-// EVALS_PERMITIR_PULO=1) antes de subir qualquer servidor.
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_PORT ?? 4323);
 const url = `http://localhost:${port}`;
@@ -88,7 +58,7 @@ function valorSelect(page, testid) {
 }
 
 /** Confere, sob mídia de impressão, o que soma (ações da tela) e o que aparece (conteúdo da folha),
- * mais a cor de fundo/texto fixa (clara) mesmo com o tema escuro ativo -- os critérios do card
+ * mais a cor de fundo/texto fixa (clara) mesmo com o tema escuro ativo -- os critérios
  * ("sem botões, sem navegação, fundo branco e texto escuro mesmo no tema escuro"), repetido nos 2
  * temas pelo chamador. */
 async function checarApareceESome(page, rotuloTema) {
@@ -144,12 +114,9 @@ const servidor = subindoServidorProprio()
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
-    const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
+    const amostraCsv = path.join(root, 'fixtures', 'extrato-de-um-mes.csv');
     const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     // O painel "Como usar" abre sozinho na primeira visita e
     // intercepta os clicks deste fluxo, que não testa onboarding -- marca
@@ -236,7 +203,7 @@ async function main() {
     const chamouPrintViaTeclado = await page.evaluate(() => window.__printCalls > 0);
     assert('Enter no botão "Imprimir" focado dispara window.print (ativação só por teclado)', chamouPrintViaTeclado);
 
-    // --- Geração real do PDF (o critério do card: e2e gera PDF por page.pdf() e confere 1 página)
+    // --- Geração real do PDF (e2e gera PDF por page.pdf() e confere 1 página)
     await page.emulateMedia({ media: 'print' });
     const pdfBuffer = await page.pdf({ format: 'A4' });
 

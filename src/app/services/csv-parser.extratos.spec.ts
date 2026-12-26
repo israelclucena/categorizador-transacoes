@@ -223,7 +223,7 @@ describe('CsvParserService: aspas, quebras de linha e colunas a mais', () => {
 
   it('BOM antes de cabeçalho entre aspas e quebra de linha do Windows', () => {
     const csv = '\uFEFF"data";"descricao";"valor"\r\n"01/03/2026";"Mercado\r\nExemplo";"-1,50"\r\n';
-    expect(service.ler(csv)).toEqual({
+    expect(service.ler(csv)).toMatchObject({
       linhas: [{ data: '2026-03-01', descricao: 'Mercado Exemplo', valor: -1.5 }],
       ignoradas: [],
     });
@@ -303,7 +303,7 @@ describe('CsvParserService: valor decidido pela coluna inteira', () => {
       ['−45,90', '+10,00', '- 3,00', ',50'],
       [-45.9, 10, -3, 0.5],
     ],
-    [['12.34,56', '1 23,00', '1e3', '10,00-', '(10,00)', '--1', '10,00 D'], Array(7).fill(null)],
+    [['12.34,56', '1 23,00', '1e3', '--1', '10,00 D'], Array(5).fill(null)],
     [
       ['', '0,00'],
       [null, 0],
@@ -345,12 +345,12 @@ describe('CsvParserService: datas e nomes de coluna', () => {
     expect(service.parse(csv).map((linha) => linha.data)).toEqual(Array(4).fill('2026-01-05'));
   });
 
-  it('mês antes do dia: ignora com aviso em vez de trocar dia por mês', () => {
+  it('mês antes do dia: lê assim quando uma data prova, e diz qual', () => {
     const csv = 'date,description,amount\n01/02/2026,Store,-1.00\n01/15/2026,Store,-2.00';
-    const { linhas, ignoradas } = service.ler(csv);
-    expect(linhas).toEqual([]);
-    expect(ignoradas.length).toBe(2);
-    expect(ignoradas[0].motivo).toContain('mês/dia/ano');
+    const { linhas, ignoradas, datas } = service.ler(csv);
+    expect(linhas.map(({ data }) => data)).toEqual(['2026-01-02', '2026-01-15']);
+    expect(ignoradas).toEqual([]);
+    expect(datas).toMatchObject({ ordem: 'mes-dia', certeza: 'provada', exemplo: '01/15/2026', de: '2026-01-02', ate: '2026-01-15' });
   });
 
   it('nome exato ganha de nome aproximado, em qualquer ordem', () => {

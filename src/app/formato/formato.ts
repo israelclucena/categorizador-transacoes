@@ -7,8 +7,10 @@ function formatosDe(locale: string) {
   return {
     reais: new Intl.NumberFormat(locale, { style: 'currency', currency: 'BRL' }),
     decimal: new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    inteiro: new Intl.NumberFormat(locale),
     percentual: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }),
     data: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }),
+    dataLonga: new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }),
     momento: new Intl.DateTimeFormat(locale, { dateStyle: locale === LOCALES.pt ? 'short' : 'medium', timeStyle: 'short' }),
     mesCurto: new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }),
     mesLongo: new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }),
@@ -30,6 +32,11 @@ const semZeroNegativo = (valor: number, casas: number): number => (Math.abs(valo
 /** 2054.6 -> "R$ 2.054,60" em português, "R$2,054.60" em inglês. */
 export function formatarReais(valor: number): string {
   return FORMATOS[idioma()].reais.format(semZeroNegativo(valor, 2));
+}
+
+/** 5000 -> "5.000" ou "5,000". */
+export function formatarInteiro(valor: number): string {
+  return FORMATOS[idioma()].inteiro.format(valor);
 }
 
 /** 64.83 -> "64,8" ou "64.8" (até uma casa, sem o sinal de porcento). */
@@ -56,6 +63,12 @@ export function formatarData(data: string): string {
   }
   const [ano, mes, dia] = data.split('-');
   return dia ? `${dia}/${mes}/${ano}` : data;
+}
+
+/** "2026-04-03" -> "3 de abril de 2026" ou "April 3, 2026": sem dúvida entre dia e mês. */
+export function formatarDataLonga(data: string): string {
+  const lida = lerIso(data);
+  return lida ? FORMATOS[idioma()].dataLonga.format(lida) : data;
 }
 
 /** Data e hora em ISO -> "05/01/2026, 14:30" ou "Jan 5, 2026, 2:30 PM", no fuso da pessoa. */

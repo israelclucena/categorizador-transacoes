@@ -1,4 +1,4 @@
-export type SeparadorCsv = ',' | ';';
+export type SeparadorCsv = ',' | ';' | '\t';
 
 /** Um registro do CSV. Pode ocupar mais de uma linha do arquivo quando um campo entre aspas tem
  * quebra de linha. */
@@ -55,8 +55,9 @@ function lerCampoEntreAspas(
   inicio: number,
   separador: SeparadorCsv,
 ): { valor: string; fim: number } | null {
+  const emBranco = (letra: string) => letra === ' ' || (letra === '\t' && separador !== '\t');
   let abre = inicio;
-  while (texto[abre] === ' ' || texto[abre] === '\t') {
+  while (emBranco(texto[abre])) {
     abre++;
   }
   if (texto[abre] !== '"') {
@@ -70,7 +71,7 @@ function lerCampoEntreAspas(
     return null;
   }
   let fim = fecha + 1;
-  while (texto[fim] === ' ' || texto[fim] === '\t' || texto[fim] === '\r') {
+  while (emBranco(texto[fim]) || texto[fim] === '\r') {
     fim++;
   }
   if (fim < texto.length && texto[fim] !== separador && texto[fim] !== '\n') {

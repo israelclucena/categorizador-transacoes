@@ -5,7 +5,9 @@
   (toggle)="aberto.set($any($event.target).open)"
   data-testid="painel-importar-lote"
 >
-  <summary><h2 class="titulo-cartao">{{ t().lote.titulo }}</h2></summary>
+  <summary>
+    <h2 class="titulo-cartao">{{ t().lote.titulo }}</h2>
+  </summary>
   <p class="apenas-leitor-de-tela" role="status" aria-live="polite" data-testid="anuncio-lote">
     {{ anuncio() }}
   </p>
@@ -23,7 +25,7 @@
         <input
           type="file"
           multiple
-          accept=".csv,text/csv,.ofx,application/x-ofx"
+          accept=".csv,.tsv,.txt,text/csv,text/plain,.ofx,application/x-ofx"
           (change)="onArquivosSelecionados($event)"
           data-testid="input-lote"
         />
@@ -51,13 +53,17 @@
           @if (item.status === 'processando') {
             <span class="item-fila-status">{{ t().lote.processando }}</span>
           } @else if (item.status === 'erro') {
-            <span class="item-fila-status item-fila-status-erro">{{ t().lote.erro(item.erro ?? '') }}</span>
+            <span class="item-fila-status item-fila-status-erro">{{
+              t().lote.erro(item.erro ?? '')
+            }}</span>
           } @else {
             <span class="item-fila-status"
-              >{{ t().lote.item(queEntram(item), item.repetidas) }}{{
-                trechoParecidas(item.parecidas)
-              }}</span
+              >{{ t().lote.item(queEntram(item), item.repetidas)
+              }}{{ trechoParecidas(item.parecidas) }}</span
             >
+            @if (avisoDasDatas(item); as aviso) {
+              <p class="item-fila-datas" data-testid="datas-lote">{{ aviso }}</p>
+            }
             <app-linhas-ignoradas [ignoradas]="item.ignoradas"></app-linhas-ignoradas>
           }
         </li>
@@ -68,8 +74,8 @@
       <p class="resumo-lote" data-testid="resumo-lote">
         {{ t().lote.total }} <strong>{{ totalNovas() }}</strong> {{ t().lote.novas(totalNovas()) }}
         <strong>{{ totalRepetidas() }}</strong> {{ t().lote.repetidas(totalRepetidas()) }}
-        <strong>{{ totalErros() }}</strong> {{ t().lote.comErro(totalErros()) }}{{ trechoParecidas(totalParecidas())
-        }}{{ trechoIgnoradas(totalIgnoradas()) }}.
+        <strong>{{ totalErros() }}</strong> {{ t().lote.comErro(totalErros())
+        }}{{ trechoParecidas(totalParecidas()) }}{{ trechoIgnoradas(totalIgnoradas()) }}.
       </p>
       @if (totalParecidas() > 0) {
         <app-aviso-parecidas

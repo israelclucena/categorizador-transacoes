@@ -33,7 +33,7 @@ describe('teclado da tabela de transações', () => {
   const tabela = () => fixture.nativeElement.querySelector('.tabela-transacoes') as HTMLElement;
   const linhas = () => [...tabela().querySelectorAll<HTMLElement>('tbody tr:not(.linha-divisao)')];
   const controles = (linha: HTMLElement) => [
-    ...linha.querySelectorAll<HTMLElement>('input, md-outlined-select, md-outlined-button'),
+    ...linha.querySelectorAll<HTMLElement>('input, .botao-categoria, md-outlined-select, md-outlined-button'),
   ];
   const noTab = (elementos: HTMLElement[]) =>
     elementos.filter((elemento) => elemento.getAttribute('tabindex') !== '-1');

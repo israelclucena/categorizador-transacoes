@@ -14,7 +14,7 @@ interface LinhaDivisao {
 }
 
 /**
- * Painel "Dividir transação" (card: mercado com comida e farmácia na mesma compra): repartir o
+ * Painel "Dividir transação" (mercado com comida e farmácia na mesma compra): repartir o
  * valor de uma transação em 2 a 5 partes, cada uma com sua categoria. Todas as partes menos a
  * última são editáveis (valor + categoria); a última é sempre "o resto" -- calculado automático
  * pra soma fechar exatamente com o total, sem o usuário precisar acertar os centavos na mão.
@@ -54,7 +54,7 @@ export class DividirTransacaoComponent {
   protected readonly podeRemover = computed(() => this.quantidadePartes() > MIN_PARTES);
 
   private readonly somaEditaveisCentavos = computed(() =>
-    this.editaveis().reduce((soma, linha) => soma + emCentavos(lerDecimal(linha.valorTexto) ?? 0), 0),
+    this.editaveis().reduce((soma, linha) => soma + emCentavos(this.lerParte(linha) ?? 0), 0),
   );
 
   /** Última parte: o que sobra do valor total depois de somar as partes editáveis -- em centavos
@@ -70,6 +70,12 @@ export class DividirTransacaoComponent {
     afterNextRender(() => {
       this.elementRef.nativeElement.querySelector<HTMLElement>('input')?.focus();
     });
+  }
+
+  /** Numa despesa, todas as partes são negativas: "100" quer dizer -100, sem precisar do sinal de menos. */
+  private lerParte({ valorTexto }: LinhaDivisao): number | null {
+    const valor = lerDecimal(valorTexto);
+    return valor !== null && this.transacao().valor < 0 ? -Math.abs(valor) : valor;
   }
 
   protected atualizarValor(indice: number, texto: string): void {
@@ -100,12 +106,12 @@ export class DividirTransacaoComponent {
 
   protected aoConfirmar(): void {
     const editaveis = this.editaveis();
-    if (editaveis.some((linha) => lerDecimal(linha.valorTexto) === null)) {
+    if (editaveis.some((linha) => this.lerParte(linha) === null)) {
       this.erro.set(() => this.textos().erroValor);
       return;
     }
     const candidatas = [
-      ...editaveis.map((linha) => ({ categoria: linha.categoria, valor: lerDecimal(linha.valorTexto)! })),
+      ...editaveis.map((linha) => ({ categoria: linha.categoria, valor: this.lerParte(linha)! })),
       { categoria: this.categoriaResto(), valor: this.resto() },
     ];
     const resultado = this.divisaoService.validar(this.transacao().valor, candidatas);

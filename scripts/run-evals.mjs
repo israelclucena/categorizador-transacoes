@@ -71,6 +71,7 @@ const USO = {
   'eval_dados_exemplo.py': { prints: 'grava' },
   'eval_desfazer_apos_importar.py': NAVEGADOR,
   'eval_desfazer_correcao.py': NAVEGADOR,
+  'eval_detalhes_da_tela.py': { dist: 'usa' },
   'eval_dividir_transacao.py': { testes: 'usa', dist: 'usa' },
   'eval_duas_abas.py': NAVEGADOR,
   'eval_e2e_fluxo_completo.py': NAVEGADOR,
@@ -78,6 +79,7 @@ const USO = {
   'eval_etiquetas_nota.py': { testes: 'usa' },
   'eval_evolucao_meses.py': { testes: 'usa', dist: 'usa', prints: 'grava' },
   'eval_export_resumo.py': { testes: 'usa', dist: 'usa', prints: 'grava' },
+  'eval_extrato_grande.py': { dist: 'usa' },
   'eval_filtro_busca_teclado.py': NAVEGADOR,
   'eval_historico_importacoes.py': NAVEGADOR,
   'eval_idioma.py': { dist: 'usa', projeto: 'le' },
@@ -166,11 +168,7 @@ async function rodarTodos(fila) {
   resultados.sort((x, y) => x.nome.localeCompare(y.nome));
 }
 
-// Marca o eval como pulado quando a saída dele traz "PULADO" (evals que
-// dependem do ng-m3 só pulam com EVALS_PERMITIR_PULO=1 explícito, pra
-// quem clona sem o ng-m3 ao lado -- isso NUNCA é silencioso:
-// o eval aparece como PULADO em vez de OK e o placar final SEMPRE mostra
-// quantos pularam, inclusive 0).
+// Um eval que diz ter pulado algo ("PULADO" na saída) nunca aparece como OK, e o placar conta quantos foram.
 function rodar(nome, comando, args) {
   return new Promise((resolve) => {
     const inicio = Date.now();
@@ -237,7 +235,7 @@ try {
 }
 
 // Prova de zero-serving do servidor compartilhado: nenhum processo/porta
-// vivo no fim da bateria (sucesso explícito do card, não só "não travou").
+// vivo no fim da bateria (não basta ela não ter travado).
 async function portaLivreDepoisDeDerrubar(port, tentativas = 10) {
   for (let i = 0; i < tentativas; i++) {
     const { stdout } = await new Promise((resolve) => {
@@ -268,7 +266,7 @@ for (const r of resultados) {
 console.log(
   `\nScore: ${passou}/${resultados.length} evals OK em ${(duracaoTotalMs / 1000).toFixed(1)}s -- ` +
     `${totalPulados} pulado(s)` +
-    (totalPulados ? ' (EVALS_PERMITIR_PULO=1: evals pulados NÃO verificaram nada)' : ''),
+    (totalPulados ? ' (evals pulados NÃO verificaram nada)' : ''),
 );
 
 process.exitCode = passou === resultados.length && servidorCompartilhadoLiberado ? 0 : 1;

@@ -5,32 +5,18 @@
 // Uso: node scripts/capture-screenshots-en.mjs   (chamado por `npm run screenshots:en`)
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
-import os from 'node:os';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHEIO } from './extrato-do-ano.mjs';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { subirServidorCompartilhado } from './e2e-shared-server.mjs';
+import { abrirNavegador } from './navegador.mjs';
+import { subirServidorCompartilhado, trocarCategoria } from './e2e-shared-server.mjs';
 
 const require = createRequire(import.meta.url);
 const scripts = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(scripts);
 const outDir = path.join(root, 'docs', 'screenshots', 'en');
 mkdirSync(outDir, { recursive: true });
-const { chromium } = require(resolvePlaywrightModule(root));
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) throw new Error(`nenhum chromium-* encontrado em ${pwCache}; defina PW_EXECUTABLE`);
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const EXEMPLO = path.join(root, 'public', 'sample-data.csv');
 const DOIS_MESES = `date,description,amount
@@ -52,7 +38,7 @@ const CELULAR = { width: 360, height: 760 };
 const COMPUTADOR = { width: 1440, height: 900 };
 
 const servidor = await subirServidorCompartilhado(root);
-const browser = await chromium.launch({ executablePath: resolveChromePath(), args: ['--no-sandbox'] });
+const browser = await abrirNavegador();
 
 /** Abre o app em inglês; com `csv` (caminho ou conteúdo), já importado. */
 async function abrir(viewport, { csv, tema = 'claro', ajuda = false } = {}) {
@@ -94,15 +80,7 @@ async function preencher(pagina, testid, valor) {
 }
 
 async function corrigir(pagina, trecho, categoria) {
-  await pagina.evaluate(
-    ([texto, valor]) => {
-      const linha = [...document.querySelectorAll('.tabela-transacoes tbody tr')].find((tr) => tr.getAttribute('aria-label')?.includes(texto));
-      const select = linha.querySelector('md-outlined-select');
-      select.value = valor;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    },
-    [trecho, categoria],
-  );
+  await trocarCategoria(pagina, pagina.locator(`.tabela-transacoes tbody tr[aria-label*="${trecho}"]`).first(), categoria);
   await pagina.waitForSelector('.selo-corrigida');
 }
 
@@ -112,6 +90,7 @@ try {
   await pagina.close();
 
   pagina = await abrir(CELULAR, { ajuda: true });
+  await pagina.click('[data-testid="botao-ajuda"]');
   await pagina.waitForSelector('[data-testid="painel-ajuda"]');
   await capturar(pagina, 'mobile-360-ajuda.png');
   await pagina.close();

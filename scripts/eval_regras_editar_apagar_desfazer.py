@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: editar e apagar regras aprendidas (painel "Regras aprendidas").
 
-Critérios (definidos antes de avaliar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de avaliar):
 1. `node scripts/e2e-regras-editar-apagar-desfazer.mjs` cobre, em Chromium
    real e só com teclado (Tab/Enter/ArrowDown/Ctrl+Z, sem mouse):
    - editar: trocar a categoria de uma regra pelo seletor dela reclassifica
@@ -10,7 +10,7 @@ Critérios (definidos antes de avaliar, Protocolo Gerador-Avaliador):
      direto); confirmar apaga a regra e reclassifica a transação de volta
      à categoria automática;
    - desfazer: Ctrl+Z depois de apagar restaura a regra E a categoria da
-     transação, com aviso "desfeito" na região aria-live.
+     transação, com aviso "desfeita" na região aria-live.
 2. Roda verde (todas as asserções OK).
 3. Zero-serving: a porta usada pelo e2e (padrão 4327) fica livre depois.
 4. `ng test` (specs de app.ts e rules.service.ts) passa 100% -- cobertura
@@ -29,10 +29,8 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 from testes_unidade import testes_passam  # noqa: E402
 
-exigir_playwright_ou_pular(PROJECT, __file__)
 SCRIPT = PROJECT / "scripts" / "e2e-regras-editar-apagar-desfazer.mjs"
 PORT = 4327
 MINIMO_ASSERTS = 15

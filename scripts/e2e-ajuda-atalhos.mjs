@@ -2,52 +2,23 @@
 // teclado. Verifica abertura automática na primeira visita, não-reabertura
 // depois de fechado (persistência local), reabertura pelo botão "Ajuda" e
 // pelo atalho "?", fechamento por "Esc"/clique fora/botão de fechar, o
-// guard que ignora "?" com foco num campo editável, contraste AA e
-// ausência de overflow em 360px. Sobe `ng serve` temporariamente e mata o
-// servidor ao final (zero-serving).
-//
-// Playwright/Chromium: mesma convenção dos demais scripts/e2e-*.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
+// guard que ignora "?" com foco num campo editável, contraste AA,
+// ausência de overflow em 360px e que em dispositivo touch (sem teclado
+// físico) o painel NÃO abre sozinho (a tabela de atalhos não se aplica).
+// Sobe `ng serve` temporariamente e mata o servidor ao final (zero-serving).
 import { spawn } from 'node:child_process';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { abrirNavegador } from './navegador.mjs';
 import { apareceu, matarServidorProprio, portaCompartilhada, subindoServidorProprio } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const outDir = process.env.SCREENSHOTS_OUT_DIR
   ? path.resolve(process.env.SCREENSHOTS_OUT_DIR)
   : path.join(root, 'docs', 'screenshots');
 mkdirSync(outDir, { recursive: true });
-
-// Resolve já no topo: sem Playwright o script falha (ou pula, só com
-// EVALS_PERMITIR_PULO=1) antes de subir qualquer servidor.
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_AJUDA_PORT ?? 4325);
 const url = `http://localhost:${port}`;
@@ -155,17 +126,15 @@ const servidor = subindoServidorProprio()
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
-    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
+    const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1280, height: 800 } });
     await page.goto(url);
 
-    // --- 1) Primeira visita: abre sozinho ---
+    // --- 1) Primeira visita no computador: abre sozinho ---
     await page.waitForSelector('[data-testid="painel-ajuda"]');
     assert('primeira visita: painel de ajuda abre sozinho', await apareceu(page, '[data-testid="painel-ajuda"]'));
+    await page.setViewportSize({ width: 360, height: 760 });
 
     const textoPainel = await page.locator('[data-testid="painel-ajuda"]').innerText();
     for (const passo of ['1. Importe', '2. Confira', '3. Corrija', '4. Exporte']) {
@@ -225,6 +194,38 @@ async function main() {
     );
 
     await page.close();
+
+    // --- 9) Em dispositivo touch (celular de verdade, sem teclado), NÃO abre sozinho ---
+    const paginaTouch = await browser.newPage({
+      locale: 'pt-BR',
+      viewport: { width: 360, height: 760 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    await paginaTouch.goto(url);
+    await delay(500);
+    assert(
+      'em dispositivo touch (celular), o painel de ajuda NÃO abre sozinho na primeira visita',
+      !(await paginaTouch.locator(SELETOR_PAINEL_AJUDA).isVisible()),
+    );
+    await paginaTouch.locator('[data-testid="botao-ajuda"]').click();
+    assert(
+      'em dispositivo touch, o botão "Ajuda" ainda abre o painel manualmente',
+      await esperarPainelAjuda(paginaTouch, true),
+    );
+    await paginaTouch.close();
+
+    for (const [aparelho, opcoes] of [
+      ['tablet', { viewport: { width: 1024, height: 768 }, hasTouch: true }],
+      ['janela estreita', { viewport: { width: 360, height: 760 } }],
+    ]) {
+      const pagina = await browser.newPage({ locale: 'pt-BR', ...opcoes });
+      await pagina.goto(url);
+      await delay(500);
+      assert(`${aparelho}: a ajuda não abre sozinha`, !(await pagina.locator(SELETOR_PAINEL_AJUDA).isVisible()));
+      await pagina.close();
+    }
+
     console.log('Screenshot do painel de ajuda (360px) salvo em', outDir);
   } finally {
     await browser.close();

@@ -153,7 +153,7 @@
 }
 
 .botao-apagar-tudo {
-  min-height: 40px;
+  min-height: 44px;
   margin-top: 0.75rem;
   padding: 0 1.5rem;
   border-radius: 20px;
@@ -169,7 +169,7 @@
 .botao-baixar-copia {
   justify-self: start;
   align-self: flex-start;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 1.5rem;
   border-radius: 20px;
   font: inherit;
@@ -636,4 +636,13 @@
   .estado-vazio-painel {
     padding: 1.25rem;
   }
+}
+
+/* Guardam o lugar do que chega logo depois da primeira tela, para o resto não pular. */
+.lugar-das-analises {
+  min-height: 24rem;
+}
+
+.lugar-do-lote {
+  min-height: 62px;
 }

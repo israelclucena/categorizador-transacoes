@@ -3,21 +3,15 @@
 // junta num GIF curto com ffmpeg, pra README.md/README.en.md. Também gera
 // uma 5ª captura (resumo mensal pra impressão, mesmo estado corrigido) que
 // NÃO entra no GIF (ficaria longo demais) mas alimenta a sequência rápida
-// de 3 quadros (importar/corrigir/resumo) do topo do README. Mesma
-// convenção de zero-serving e reuso do Playwright do ng-m3 de
-// capture-screenshots.mjs -- ver ali o porquê de nunca instalar
-// Playwright/Chromium neste projeto.
-import { createRequire } from 'node:module';
+// de 3 quadros (importar/corrigir/resumo) do topo do README.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { matarServidorProprio, portaCompartilhada, subindoServidorProprio } from './e2e-shared-server.mjs';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { matarServidorProprio, portaCompartilhada, subindoServidorProprio, trocarCategoria } from './e2e-shared-server.mjs';
+import { abrirNavegador } from './navegador.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 // SCREENSHOTS_IDIOMA=en faz o mesmo fluxo com a tela em inglês (ver capture-screenshots-en.mjs).
 const emIngles = process.env.SCREENSHOTS_IDIOMA === 'en';
@@ -26,26 +20,6 @@ const outDir = process.env.SCREENSHOTS_OUT_DIR
   ? path.resolve(process.env.SCREENSHOTS_OUT_DIR)
   : path.join(root, 'docs', 'screenshots', ...(emIngles ? ['en'] : []));
 mkdirSync(outDir, { recursive: true });
-
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 function resolveFfmpegPath() {
   return process.env.FFMPEG_PATH || 'ffmpeg';
@@ -93,12 +67,7 @@ async function rolarAteOTopo(pagina, selector) {
 }
 
 async function corrigirPrimeiraCategoria(pagina, categoria) {
-  await pagina.waitForSelector('.painel-tabela md-outlined-select');
-  await pagina.evaluate((valor) => {
-    const select = document.querySelector('.painel-tabela md-outlined-select');
-    select.value = valor;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  }, categoria);
+  await trocarCategoria(pagina, pagina.locator('.tabela-transacoes tbody tr').first(), categoria);
 }
 
 const FRAMES = [
@@ -113,10 +82,7 @@ const FRAME_RESUMO = 'fluxo-completo-5-resumo.png';
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
     const amostraCsv = path.join(root, 'public', process.env.SCREENSHOTS_IDIOMA === 'en' ? 'sample-data.csv' : 'dados-exemplo.csv');
 
@@ -142,25 +108,6 @@ async function main() {
     // do quadro, senão a captura mostra só o resumo.
     await pagina.click('[data-testid="botao-confirmar-importacao"]');
     await pagina.waitForSelector('.painel-tabela table');
-    // O <md-outlined-select> (Material Web) já tem `.value` certo
-    // (categoria sugerida) assim que a tabela aparece, mas a caixa
-    // visível só pinta o texto da opção selecionada depois de abrir/
-    // fechar UM select -- sem esse toque, a captura sai com todas as
-    // caixas em branco mesmo já categorizadas por baixo. Abre e fecha a
-    // primeira (Esc, sem mudar nada) só pra disparar esse render inicial
-    // do grupo inteiro de selects da tabela, e tira o foco por JS (sem
-    // clicar em outro lugar da tela, que reabre um resquício do popup).
-    const primeiroSelect = pagina.locator('.painel-tabela md-outlined-select').first();
-    await primeiroSelect.click();
-    await pagina.keyboard.press('Escape');
-    await pagina.waitForFunction(() => {
-      const sel = document.querySelector('.painel-tabela md-outlined-select');
-      return Boolean(sel?.value) && (sel.shadowRoot?.textContent ?? '').includes(sel.displayText);
-    });
-    // Espera a animação de fechamento do menu (~padrão MD3) terminar de
-    // verdade antes do quadro -- sem isso sobra um resquício do popup
-    // visível mesmo com o atributo "open" já removido.
-    await pagina.waitForTimeout(400);
     await pagina.locator('h1').click();
     await rolarAteOTopo(pagina, '.painel-tabela');
     await pagina.screenshot({ path: path.join(outDir, FRAMES[1].arquivo) });
@@ -199,39 +146,27 @@ async function main() {
     await browser.close();
   }
 
+  // Cada quadro entra inteiro (diff_mode=none e sem -offsetting/-transdiff) e com uma paleta tirada das próprias
+  // telas, sem pontilhado: aproveitar pedaços do quadro anterior com a paleta genérica deixava manchas amarelas e
+  // letras apagadas. scripts/eval_readme_fluxo_sequencia.py compara cada quadro do GIF com a captura dele.
   const gifPath = path.join(outDir, 'fluxo-completo.gif');
-  // ffmpeg não aceita glob nativo no -i; monta a lista explícita na ordem
-  // certa via um arquivo de concat em vez de um padrão %d-*.png.
-  const listaFrames = FRAMES.map((f) => path.join(outDir, f.arquivo));
-  const concatFile = path.join(outDir, '.fluxo-completo-concat.txt');
-  const { writeFileSync, unlinkSync } = await import('node:fs');
-  const duracaoPorQuadroSeg = 1.4;
-  const conteudoConcat = listaFrames
-    .map((f) => `file '${f}'\nduration ${duracaoPorQuadroSeg}`)
-    .join('\n')
-    .concat(`\nfile '${listaFrames[listaFrames.length - 1]}'\n`);
-  writeFileSync(concatFile, conteudoConcat);
-
-  const ffmpeg = resolveFfmpegPath();
+  const segundosPorQuadro = 1.4;
+  const entradas = FRAMES.flatMap(({ arquivo }) => ['-framerate', String(1 / segundosPorQuadro), '-i', path.join(outDir, arquivo)]);
+  const juntos = `${FRAMES.map((_, indice) => `[${indice}:v]`).join('')}concat=n=${FRAMES.length}:v=1,settb=1/100,setpts=N*${segundosPorQuadro * 100}`;
   const resultado = spawnSync(
-    ffmpeg,
+    resolveFfmpegPath(),
     [
-      '-y',
-      '-f', 'concat',
-      '-safe', '0',
-      '-i', concatFile,
-      '-vf', 'scale=960:-1:flags=lanczos',
+      '-y', '-loglevel', 'error', ...entradas,
+      '-filter_complex',
+      `${juntos},split[a][b];[a]palettegen=max_colors=255:stats_mode=full:reserve_transparent=0[p];[b][p]paletteuse=dither=none:diff_mode=none`,
+      '-fps_mode', 'passthrough', '-gifflags', '-offsetting-transdiff', '-final_delay', String(segundosPorQuadro * 100),
       '-loop', '0',
       gifPath,
     ],
     { stdio: 'inherit' },
   );
-  unlinkSync(concatFile);
   if (resultado.status !== 0) {
-    throw new Error(
-      `ffmpeg falhou ao montar ${gifPath} (status ${resultado.status}) -- ` +
-        'defina FFMPEG_PATH se o binário não estiver em PATH como "ffmpeg".',
-    );
+    throw new Error(`ffmpeg falhou ao montar ${gifPath} (status ${resultado.status}). Defina FFMPEG_PATH se ele não estiver no PATH.`);
   }
   console.log('GIF do fluxo completo salvo em', gifPath);
 }

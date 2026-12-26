@@ -2,7 +2,7 @@
 """Eval: orçamento mensal total com "quanto ainda posso gastar no mês", no
 topo do resumo da tela principal (e, só leitura, no resumo de impressão).
 
-Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de rodar):
 1. A UI expõe o bloco (`data-testid="orcamento-mes"`) com um campo de
    orçamento mensal total opcional, e quando há orçamento definido: gasto
    até agora, quanto falta (ou "Estourou em"), quanto dá por dia até o fim
@@ -47,9 +47,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-exigir_playwright_ou_pular(ROOT, __file__)
 E2E_SCRIPT = ROOT / "scripts" / "e2e-orcamento-mes.mjs"
 PORT = 4333
 MINIMO_ASSERTS = 18

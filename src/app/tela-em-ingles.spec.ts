@@ -138,7 +138,6 @@ describe('tela em inglês', () => {
       'data,descricao,crédito\n2025-01-01,Mercado Exemplo,1',
       'data,descricao,valor (US$),valor (R$)\n2025-01-01,Mercado Exemplo,1,5',
       'data,descricao,valor\n2025-01-01,Mercado Exemplo,abc',
-      'data,descricao,valor\n01/15/2025,Mercado Exemplo,-1.00',
       'data,descricao,valor\n2025-01-01,Mercado Exemplo,1.234',
       'data,descricao,valor,tipo\n2025-01-01,Mercado Exemplo,10.00,Débito automático',
       'data,descricao,débito,crédito\n2025-01-01,Mercado Exemplo,10.00,5.00',

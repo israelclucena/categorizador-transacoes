@@ -34,10 +34,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-# Sem Playwright este eval FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(PROJECT, __file__)
 SCRIPT = PROJECT / "scripts" / "e2e-filtro-busca-teclado.mjs"
 PORT = 4328
 MINIMO_ASSERTS = 15

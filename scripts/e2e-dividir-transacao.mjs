@@ -1,4 +1,4 @@
-// E2E de "dividir uma transação em 2 a 5 categorias" (card: compra de
+// E2E de "dividir uma transação em 2 a 5 categorias" (compra de
 // mercado com comida e farmácia na mesma nota). Abre o painel só com
 // teclado, confere que o resto é calculado, confirma, checa que o resumo
 // por categoria passa a contar cada parte separadamente, desfaz pelo botão
@@ -6,43 +6,14 @@
 // (persistência local). Também checa 360px sem overflow com o painel
 // aberto e que o painel usa role="group" + aria-label (leitor de tela).
 // Sobe `ng serve` temporariamente e mata o servidor ao final (zero-serving).
-//
-// Playwright/Chromium: mesma convenção dos demais scripts/e2e-*.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { abrirNavegador } from './navegador.mjs';
 import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, lerReais, abrirRecolhido } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_DIVIDIR_TRANSACAO_PORT ?? 4333);
 const url = `http://localhost:${port}`;
@@ -132,12 +103,9 @@ const servidor = subindoServidorProprio()
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
-    const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
+    const amostraCsv = path.join(root, 'fixtures', 'extrato-de-um-mes.csv');
     const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     await page.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
@@ -195,7 +163,7 @@ async function main() {
 
     // --- Resumo por categoria (abaixo da tabela) conta cada parte separado: Alimentação perde os
     // -152.30 inteiros e ganha de volta só a parte de -100 (sobe 52.30); Saúde ganha a parte de
-    // -52.30 (desce 52.30). Compara contra o total ANTES de dividir -- dados-exemplo.csv já tem
+    // -52.30 (desce 52.30). Compara contra o total ANTES de dividir -- o extrato de um mês já tem
     // outras transações nessas categorias, então o valor absoluto da linha não prova nada sozinho.
     await abrirRecolhido(page, 'tabela-recorte');
     await page.waitForSelector('[data-testid="resumo-mes-categoria-linha-Saúde"]');
@@ -215,7 +183,7 @@ async function main() {
     // --- Desfazer pelo botão dedicado da linha.
     await page.click(`[data-testid="desfazer-divisao-${idMercado}"]`);
     await page.waitForSelector(`[data-testid="categoria-${idMercado}"]`);
-    assert('"Desfazer divisão" volta a linha a uma única categoria (select reaparece)', true);
+    assert('"Desfazer divisão" volta a linha a uma única categoria (o nome dela reaparece)', true);
     assert('o selo "dividida" some depois de desfazer', (await page.locator(`[data-testid="selo-dividida-${idMercado}"]`).count()) === 0);
 
     // --- Divide de novo e recarrega a página: a divisão sobrevive (persistência local).

@@ -1,17 +1,5 @@
 name: ci
 
-# CI próprio deste projeto -- pensado para funcionar sem alteração no dia em
-# que esta pasta virar o repositório real (raiz do repo, sem subpasta, sem
-# depender de caminho do monorepo). Por isso NÃO usa `paths:` nem
-# `working-directory:`. Enquanto este projeto ainda vive dentro do
-# monorepo, existe um workflow irmão na raiz dele, escopado à subpasta
-# (caminho fora desta árvore -- não citado aqui de propósito, pra este
-# arquivo continuar autossuficiente quando exportado).
-#
-# Roda, num só comando (script "verificar:ci" do package.json):
-#   - lint (eslint)
-#   - testes unitários/componente (vitest via `ng test`)
-#   - build de produção (`ng build`)
 on:
   push:
     branches: [main]
@@ -23,15 +11,33 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
-      - name: Node 22
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "npm"
-
-      - name: Instalar dependências
-        run: npm ci
-
-      - name: Lint + testes + build (npm run verificar:ci)
+      - run: npm ci
+      - name: Lint, testes e build
         run: npm run verificar:ci
+
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Demo estática
+        run: npm run demo:smoke
+      - name: Fluxo completo
+        run: npm run e2e
+      - name: Extrato de 5.000 linhas (limites folgados para a máquina do CI)
+        run: node scripts/e2e-extrato-grande.mjs
+        env:
+          FATOR_TEMPO: "4"
+      - name: Alvos de toque e teclado
+        run: node scripts/e2e-detalhes-da-tela.mjs

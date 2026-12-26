@@ -2,7 +2,7 @@
 """Eval: navegação por teclado entre linhas da tabela + troca/desfazer de
 categoria no categorizador-transacoes.
 
-Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de rodar):
 1. `node scripts/e2e-navegacao-linhas-teclado.mjs` cobre, em Chromium real:
    - ↑/↓ movem o foco entre linhas (tabindex roving), Enter na linha focada
      abre o seletor de categoria dela;
@@ -36,10 +36,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-# Sem Playwright este eval FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(PROJECT, __file__)
 SCRIPT = PROJECT / "scripts" / "e2e-navegacao-linhas-teclado.mjs"
 PORT = 4326
 MINIMO_ASSERTS = 15

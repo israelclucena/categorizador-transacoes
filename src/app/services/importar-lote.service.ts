@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { t } from '../idioma/idioma';
 import { Transacao } from '../models/transaction';
 import { CsvParserService, LinhaIgnorada } from './csv-parser.service';
+import { DatasLidas } from './csv-valores';
 import { resumirIgnoradas } from './linhas-ignoradas';
 import { OfxParserService, pareceOfx } from './ofx-parser.service';
 import { contarSituacoes, DuplicatasService, LinhaImportavel, SituacaoLinha } from './duplicatas.service';
@@ -43,6 +44,8 @@ export interface ItemLoteProcessado {
   arquivo: ArquivoLote | null;
   /** Linhas do arquivo que não viraram transação, com o motivo. */
   ignoradas: LinhaIgnorada[];
+  /** Como as datas foram lidas; null quando não deixam dúvida. */
+  datas: DatasLidas | null;
 }
 
 /**
@@ -73,6 +76,7 @@ export class ImportarLoteService {
     let origem: OrigemLinhaLote;
     let linhas: LinhaImportavel[];
     let ignoradas: LinhaIgnorada[] = [];
+    let datas: DatasLidas | null = null;
     try {
       if (pareceOfx(conteudo)) {
         origem = 'ofx';
@@ -91,7 +95,7 @@ export class ImportarLoteService {
             t().importacao.colunasNaoReconhecidas(this.csvParser.diagnosticarColunasFaltando(conteudo)),
           );
         }
-        ({ linhas, ignoradas } = this.csvParser.ler(conteudo));
+        ({ linhas, ignoradas, datas } = this.csvParser.ler(conteudo));
         if (linhas.length === 0) {
           return this.itemComErro(
             nomeArquivo,
@@ -121,6 +125,7 @@ export class ImportarLoteService {
       linhasNovas,
       arquivo,
       ignoradas,
+      datas,
     };
   }
 
@@ -139,6 +144,7 @@ export class ImportarLoteService {
       linhasNovas: [],
       arquivo: null,
       ignoradas: [],
+      datas: null,
     };
   }
 }

@@ -1,8 +1,8 @@
-import { DestroyRef, Directive, ElementRef, afterNextRender, inject } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, afterNextRender, inject, input, output } from '@angular/core';
 
 const LINHA = 'tbody tr:not(.linha-divisao)';
 /** Tudo que se edita ou aciona numa linha. */
-const CONTROLES = 'input, md-outlined-select, md-outlined-button, md-input-chip';
+const CONTROLES = 'input, .botao-categoria, md-outlined-select, md-outlined-button, md-input-chip';
 /** Selos "editada" e "dividida": só informam, nunca param o Tab. */
 const SELOS = 'md-assist-chip';
 const LINHAS_POR_PAGINA = 10;
@@ -11,6 +11,9 @@ const LINHAS_POR_PAGINA = 10;
  * Teclado da tabela de transações, no padrão de grade do WAI-ARIA APG: a tabela inteira é uma parada
  * de Tab. ↑/↓, Page Up/Down e Home/End andam entre as linhas; → entra nas células e ← volta para a
  * linha. Enter (ou F2) abre a edição da linha: só então os controles dela entram no Tab. Esc sai.
+ *
+ * A tabela só tem as linhas de uma página, mas as teclas andam pela lista inteira: passar da última linha
+ * pede a página seguinte (`pedirLinha`) e o foco entra nela assim que é desenhada.
  *
  * O padrão põe o foco só em células. Aqui o Tab chega na linha inteira, que é lida de uma vez (data,
  * descrição, valor e categoria), e as células continuam alcançáveis pelas setas.
@@ -30,6 +33,15 @@ export class GradeTransacoesDirective {
   private readonly tabela: HTMLTableElement =
     inject<ElementRef<HTMLTableElement>>(ElementRef).nativeElement;
 
+  /** Posição, na lista inteira, da primeira linha que está na tabela. */
+  readonly inicio = input(0);
+  /** Quantas linhas a lista inteira tem. */
+  readonly total = input(0);
+  /** Pede que a linha desta posição da lista inteira venha para a tabela. */
+  readonly pedirLinha = output<number>();
+
+  /** Linha pedida que ainda não chegou, e a coluna que recebe o foco nela. */
+  private esperada: { indice: number; coluna: number | null } | null = null;
   /** A linha que recebe o Tab. */
   private linha: HTMLTableRowElement | null = null;
   /** Posição dela, para escolher a vizinha quando a linha some da lista. */
@@ -146,8 +158,16 @@ export class GradeTransacoesDirective {
 
     const linhas = this.linhas();
     const atual = linhas.indexOf(linha);
+    const inicio = this.inicio();
+    const total = Math.max(this.total(), linhas.length);
     const irPara = (indice: number, naColuna = coluna): HTMLElement => {
-      const alvo = linhas[Math.max(0, Math.min(indice, linhas.length - 1))];
+      const naLista = Math.max(0, Math.min(inicio + indice, total - 1));
+      const alvo = linhas[naLista - inicio];
+      if (!alvo) {
+        this.esperada = { indice: naLista, coluna: naColuna };
+        this.pedirLinha.emit(naLista);
+        return naColuna === null ? linha : celulas[coluna ?? 0];
+      }
       return naColuna === null ? alvo : this.celulas(alvo).at(naColuna)!;
     };
     switch (event.key) {
@@ -160,9 +180,9 @@ export class GradeTransacoesDirective {
       case 'PageUp':
         return irPara(atual - LINHAS_POR_PAGINA);
       case 'Home':
-        return irPara(0, coluna === null ? null : 0);
+        return irPara(-inicio, coluna === null ? null : 0);
       case 'End':
-        return irPara(linhas.length - 1, coluna === null ? null : -1);
+        return irPara(total - 1 - inicio, coluna === null ? null : -1);
       case 'ArrowRight':
         return coluna === null ? celulas[0] : celulas[Math.min(coluna + 1, celulas.length - 1)];
       case 'ArrowLeft':
@@ -185,7 +205,7 @@ export class GradeTransacoesDirective {
     this.editando = true;
     this.marcar(linha);
     controle.focus();
-    if (abrirLista && controle.matches('md-outlined-select')) {
+    if (abrirLista && controle.matches('.botao-categoria, md-outlined-select')) {
       controle.click();
     }
   }
@@ -216,7 +236,20 @@ export class GradeTransacoesDirective {
     }
     this.posicao = Math.max(0, this.linha ? linhas.indexOf(this.linha) : 0);
     linhas.forEach((linha) => this.marcar(linha));
-    this.recuperarFoco();
+    if (!this.focarEsperada(linhas)) {
+      this.recuperarFoco();
+    }
+  }
+
+  private focarEsperada(linhas: HTMLTableRowElement[]): boolean {
+    const linha = this.esperada && linhas[this.esperada.indice - this.inicio()];
+    if (!this.esperada || !linha) {
+      return false;
+    }
+    const { coluna } = this.esperada;
+    this.esperada = null;
+    (coluna === null ? linha : this.celulas(linha).at(coluna)!).focus();
+    return true;
   }
 
   /** O elemento com foco saiu da tela (painel "Dividir" fechado, etiqueta removida, linha que não

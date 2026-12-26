@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Eval: dividir uma transação em 2 a 5 categorias (card: compra de mercado
+"""Eval: dividir uma transação em 2 a 5 categorias (compra de mercado
 com comida e farmácia na mesma nota).
 
-Critérios (Protocolo Gerador-Avaliador, definidos antes de rodar):
+Critérios (definidos antes de rodar):
 1. `DivisaoService` (services/divisao.service.ts) expõe `validar` (2-5
    partes, categoria obrigatória, valor != 0 do mesmo sinal do total, soma
    em CENTAVOS batendo exatamente com o total) e `expandir` (uma linha por
@@ -40,9 +40,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
+from codigo_da_tela import codigo_da_tela  # noqa: E402
 
-exigir_playwright_ou_pular(ROOT, __file__)
 E2E_SCRIPT = ROOT / "scripts" / "e2e-dividir-transacao.mjs"
 PORT = 4333
 MINIMO_ASSERTS_E2E = 15
@@ -80,7 +79,7 @@ def check_divisao_service() -> None:
         "exige mesmo sinal do total": "Math.sign(parte.valor) !== sinalTotal" in texto,
     }
     ok = all(checks.values())
-    record("DivisaoService: validar + expandir cobrem os critérios do card", ok, str(checks))
+    record("DivisaoService: validar + expandir cobrem os critérios", ok, str(checks))
 
 
 def check_spec_servico() -> None:
@@ -114,13 +113,12 @@ def check_componente() -> None:
 
 
 def check_sem_regra_aprendida() -> None:
-    path = ROOT / "src/app/app.ts"
-    texto = path.read_text(encoding="utf-8")
+    texto = codigo_da_tela(ROOT)
     marcador = "confirmarDivisao(id: string, partes: ParteTransacao[]): void {"
     if marcador not in texto:
         record("confirmarDivisao existe em app.ts", False, "método não encontrado")
         return
-    bloco = texto.split(marcador, 1)[1]
+    bloco = texto.rsplit(marcador, 1)[1]
     fim = bloco.find("\n  }\n")
     bloco = bloco[: fim if fim != -1 else 1200]
     ok = "rulesService.aprender" not in bloco
@@ -128,13 +126,12 @@ def check_sem_regra_aprendida() -> None:
 
 
 def check_agregacoes_expandidas() -> None:
-    path = ROOT / "src/app/app.ts"
-    texto = path.read_text(encoding="utf-8")
+    texto = codigo_da_tela(ROOT)
     checks = {
         "metasCategorias usa transacoesExpandidas": "this.filtroMes() === 'todos' ? this.transacoesExpandidas()" in texto,
-        "resumoCategoriasRecorte usa transacoesFiltradasExpandidas": "this.agruparPorCategoria(this.transacoesFiltradasExpandidas())" in texto,
+        "resumoCategoriasRecorte usa transacoesFiltradasExpandidas": "agruparPorCategoria(this.transacoesFiltradasExpandidas())" in texto,
         "resumoMensalPorCategoria usa transacoesFiltradasExpandidas": "for (const transacao of this.transacoesFiltradasExpandidas())" in texto,
-        "evolução dos últimos meses usa transacoesExpandidas": "for (const transacao of this.transacoesExpandidas())" in texto,
+        "evolução dos últimos meses usa transacoesExpandidas": "for (const transacao of this.transacoes.expandidas())" in texto,
         "exportarCsv expande as partes": "gerarCsv(this.transacoesFiltradasExpandidas())" in texto,
     }
     ok = all(checks.values())
@@ -148,7 +145,7 @@ def check_spec_app() -> None:
     if marcador not in texto:
         record(f"app.spec.ts: bloco da divisão com >={MINIMO_SPECS_APP} specs", False, "bloco não encontrado")
         return
-    bloco = texto.split(marcador, 1)[1]
+    bloco = texto.rsplit(marcador, 1)[1]
     fim = bloco.find("\ndescribe(", 1)
     if fim != -1:
         bloco = bloco[:fim]

@@ -3,7 +3,7 @@
 categoria", na área de resumo (seção "Últimos meses", abaixo de "Por
 categoria", na tela principal).
 
-Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de rodar):
 1. A UI expõe a seção (`evolucao-meses`) com o seletor de categoria
    (`select-categoria-evolucao`), o gráfico acessível (`evolucao-grafico`,
    role="img" + aria-label) e a tabela equivalente para leitor de tela
@@ -38,7 +38,7 @@ Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
 
 Nota: roda o e2e desta funcionalidade e o eval vizinho de contraste
 diretamente tocado -- não a bateria completa do projeto (isso é
-`npm run evals`, chamado uma única vez ao fechar o card).
+`npm run evals`, que roda a bateria inteira).
 
 Uso: python3 scripts/eval_evolucao_meses.py
 """
@@ -52,9 +52,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
+from codigo_da_tela import codigo_da_tela  # noqa: E402
 
-exigir_playwright_ou_pular(ROOT, __file__)
 E2E_SCRIPT = ROOT / "scripts" / "e2e-evolucao-meses.mjs"
 PORT = 4331
 MINIMO_ASSERTS = 12
@@ -122,7 +121,7 @@ def check_sem_lib_grafico_nova() -> None:
 
 
 def check_wiring_app() -> None:
-    app_ts = (ROOT / "src/app/app.ts").read_text(encoding="utf-8")
+    app_ts = codigo_da_tela(ROOT)
     app_html = (ROOT / "src/app/app.html").read_text(encoding="utf-8")
     painel_html = (ROOT / "src/app/painel-analises/painel-analises.html").read_text(encoding="utf-8")
     checks = {
@@ -157,7 +156,7 @@ def check_spec_coverage() -> None:
     }
     ok = num_casos >= 10 and all(casos_pedidos.values())
     record(
-        "app.spec.ts: bloco da evolução dos últimos meses com >=10 specs cobrindo os 5 casos do card",
+        "app.spec.ts: bloco da evolução dos últimos meses com >=10 specs cobrindo os 5 casos",
         ok,
         f"casos={num_casos} casos_pedidos={casos_pedidos}",
     )

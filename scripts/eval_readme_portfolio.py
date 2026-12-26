@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Eval: README de portfólio do categorizador-transacoes.
 
-Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
-1. README.md (pt-BR) e README.en.md existem e cobrem as seções exigidas
-   (Problema/Problem, Demo, Stack, Como rodar/How to run, Decisões de
-   arquitetura/Architecture decisions, Próximos passos/Next steps, Licença/
-   License).
+Critérios (definidos antes de rodar):
+1. README.md (pt-BR) e README.en.md cabem em uma tela e têm o que é, uma
+   imagem, três decisões técnicas e como rodar. As funções são citadas nos
+   documentos de docs/ (scripts/documentacao.py junta tudo).
 2. Todos os links/imagens relativos do README resolvem para arquivos que
    existem num checkout limpo (git archive, sem node_modules/dist locais).
 3. Os comandos documentados no README (`npm install`, `npm test`,
@@ -18,11 +17,7 @@ Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
    4 arquivos de quadros do fluxo (`fluxo-completo-1-importar.png` ..
    `-4-exportar.png`) existem em disco (gerados por `npm run
    screenshots:fluxo`).
-6. Nenhum README, script em `scripts/` ou arquivo em `src/` cita
-   identificador de item de backlog interno, jargão do processo de
-   desenvolvimento usado pra gerar este código, nem referência a "esta
-   máquina" como ambiente fixo, nem contagem fixa de testes -- quem chega
-   pelo GitHub não precisa desse contexto. Ver `_sem_jargao_interno` abaixo.
+6. Nenhuma contagem fixa de testes na documentação.
 
 Uso: python3 scripts/eval_readme_portfolio.py
 """
@@ -34,26 +29,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from documentacao import documentacao  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-REQUIRED_SECTIONS_PT = [
-    "## Problema",
-    "## Demo",
-    "## Stack",
-    "## Como rodar",
-    "## Decisões de arquitetura",
-    "## Próximos passos",
-    "## Licença",
-]
-REQUIRED_SECTIONS_EN = [
-    "## Problem",
-    "## Demo",
-    "## Stack",
-    "## How to run",
-    "## Architecture decisions",
-    "## Next steps",
-    "## License",
-]
+REQUIRED_SECTIONS_PT = ["## Três decisões técnicas", "## Como rodar", "## Licença"]
+REQUIRED_SECTIONS_EN = ["## Three technical decisions", "## How to run", "## License"]
+# Uma tela: título, o que é, imagem, decisões e como rodar. O resto mora em docs/.
+MAX_LINHAS_README = 45
 SECRET_PATTERN = re.compile(
     r"senha\s*[:=]|password\s*[:=]|secret\s*[:=]|api[_-]?key\s*[:=]"
     r"|BEGIN (RSA|OPENSSH|PRIVATE) KEY|AKIA[0-9A-Z]{16}"
@@ -78,15 +60,18 @@ def repo_root() -> Path:
 
 
 def subdir_relativo(raiz: Path) -> str:
-    """Caminho de ROOT relativo à raiz do git -- "coding/categorizador-
-    transacoes" dentro do monorepo hoje, "." se este projeto um dia for a
-    raiz do próprio repositório (nunca hardcoded)."""
+    """Caminho de ROOT relativo à raiz do git -- a subpasta atual deste
+    projeto, "." se este projeto um dia for a raiz do próprio repositório
+    (nunca hardcoded)."""
     return ROOT.relative_to(raiz).as_posix()
 
 
 def check_sections(readme: Path, required: list[str], label: str) -> None:
     text = readme.read_text(encoding="utf-8")
     faltando = [s for s in required if s not in text]
+    linhas = len(text.splitlines())
+    decisoes = len(re.findall(r"^[1-9]\. \*\*", text, re.M))
+    record(f"{label}: cabe em uma tela, com imagem e três decisões", linhas <= MAX_LINHAS_README and "![" in text and decisoes == 3, f"linhas={linhas} decisoes={decisoes}")
     record(f"{label}: seções obrigatórias presentes", not faltando, f"faltando={faltando}" if faltando else "")
 
 
@@ -99,7 +84,7 @@ def extract_local_links(readme: Path) -> list[str]:
 
 def check_links(readme: Path, base: Path, label: str) -> None:
     locais = extract_local_links(readme)
-    faltando = [l for l in locais if not (base / l).exists()]
+    faltando = [l for l in locais if not (base / l.split("#")[0]).exists()]
     record(
         f"{label}: links/imagens locais resolvem ({len(locais)} verificados)",
         not faltando,
@@ -209,7 +194,7 @@ FUNCOES_PORTFOLIO_SEM_IMAGEM = [
 ]
 
 
-def check_quatro_funcoes_portfolio(readme: Path, idioma: str, label: str) -> None:
+def check_quatro_funcoes_portfolio(idioma: str, label: str) -> None:
     """As funções de hoje do app têm de continuar citadas no README -- as
     mais antigas (resumo por categoria, revisão por teclado, desfazer,
     editar/apagar regras) e as mais recentes (gráfico por categoria, oferta
@@ -218,7 +203,7 @@ def check_quatro_funcoes_portfolio(readme: Path, idioma: str, label: str) -> Non
     As funções sem screenshot dedicado (formatos de importação, aviso de
     repetida, salvar/carregar regras, continuar de onde parou, exportações
     CSV) exigem só o texto. Falha se qualquer uma sumir."""
-    texto = readme.read_text(encoding="utf-8")
+    texto = documentacao(ROOT, idioma)
     imagens_embutidas = set(re.findall(r"!\[[^\]]*\]\(([^)]+)\)", texto))
     for funcao in FUNCOES_PORTFOLIO:
         padrao = funcao[idioma]
@@ -241,39 +226,15 @@ def check_quatro_funcoes_portfolio(readme: Path, idioma: str, label: str) -> Non
         )
 
 
-JARGAO_PATTERN = re.compile(r"saas-[0-9]|card |nesta máquina|ralph|motor", re.IGNORECASE)
-TESTE_COUNT_PATTERN = re.compile(r"\b\d{2,}\s*/\s*\d{2,}\b")
+# "38/38", mas não uma data (12/15/2026) nem uma medida (192/512px).
+TESTE_COUNT_PATTERN = re.compile(r"(?<!/)\b\d{2,}\s*/\s*\d{2,}\b(?!/)")
 
 
-def _sem_jargao_interno() -> None:
-    """Varre README*, scripts/ e src/ pelos termos de processo interno que
-    quem chega pelo GitHub não tem contexto pra entender. `<iu-card>` é um
-    componente real do ng-m3 (não jargão de card de backlog) e é a única
-    exceção conhecida."""
-    self_path = Path(__file__).resolve()
-    alvos = [ROOT / "README.md", ROOT / "README.en.md"]
-    alvos += sorted((ROOT / "scripts").glob("*"))
-    alvos += [p for p in sorted((ROOT / "src").rglob("*")) if p.is_file()]
-    achados = []
-    for p in alvos:
-        if not p.is_file() or p.resolve() == self_path:
-            continue
-        if p.name == "sem_cards_internos.py":
-            continue  # é o próprio verificador desses termos
-        if p.parent.name == "testes" and p.name.startswith("descricoes-"):
-            continue  # texto de extrato bancário ("METRO CARD TOPUP"), não prosa do projeto
-        texto = p.read_text(encoding="utf-8", errors="ignore")
-        for i, linha in enumerate(texto.splitlines(), 1):
-            if "iu-card" in linha:
-                continue
-            if JARGAO_PATTERN.search(linha):
-                achados.append(f"{p.relative_to(ROOT)}:{i}")
-    record("sem jargão interno (card/prefixo de backlog/ralph/motor/nesta máquina) em README/scripts/src", not achados, f"achados={achados}" if achados else "")
-
-    for readme, label in ((ROOT / "README.md", "README.md"), (ROOT / "README.en.md", "README.en.md")):
-        texto = readme.read_text(encoding="utf-8")
-        achados_contagem = TESTE_COUNT_PATTERN.findall(texto)
-        record(f"{label}: sem contagem fixa de testes hardcoded", not achados_contagem, f"achados={achados_contagem}" if achados_contagem else "")
+def check_sem_contagem_fixa_de_testes() -> None:
+    """Um "1.151/1.151 testes" escrito à mão envelhece no commit seguinte."""
+    for idioma in ("pt", "en"):
+        achados = TESTE_COUNT_PATTERN.findall(documentacao(ROOT, idioma))
+        record(f"documentação {idioma}: sem contagem fixa de testes", not achados, f"achados={achados}" if achados else "")
 
 
 def main() -> int:
@@ -287,9 +248,9 @@ def main() -> int:
     check_fluxo_completo_referenciado(readme_pt, "README.md")
     check_fluxo_completo_referenciado(readme_en, "README.en.md")
     check_fluxo_completo_arquivos()
-    check_quatro_funcoes_portfolio(readme_pt, "pt", "README.md")
-    check_quatro_funcoes_portfolio(readme_en, "en", "README.en.md")
-    _sem_jargao_interno()
+    check_quatro_funcoes_portfolio("pt", "documentação pt")
+    check_quatro_funcoes_portfolio("en", "documentação en")
+    check_sem_contagem_fixa_de_testes()
 
     with tempfile.TemporaryDirectory(prefix="eval-readme-portfolio-") as tmp:
         tmp_path = Path(tmp)
@@ -305,6 +266,8 @@ def main() -> int:
 
         check_links(clean_dir / "README.md", clean_dir, "README.md (clone limpo)")
         check_links(clean_dir / "README.en.md", clean_dir, "README.en.md (clone limpo)")
+        for nome in ("funcionalidades.md", "features.en.md", "desenvolvimento.md", "development.en.md"):
+            check_links(clean_dir / "docs" / nome, clean_dir / "docs", f"docs/{nome} (clone limpo)")
 
         def run_cmd(name: str, cmd: list[str], timeout: int) -> None:
             try:

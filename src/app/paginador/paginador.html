@@ -1,0 +1,16 @@
+<nav class="paginador" [attr.aria-label]="t().paginas.rotulo" data-testid="paginador-transacoes">
+  <p class="contagem" role="status" aria-live="polite" data-testid="paginador-contagem">
+    {{ faixa() }}
+  </p>
+  <div class="botoes">
+    @for (botao of botoes(); track botao.id) {
+      <iu-icon-button
+        [icon]="botao.icone"
+        [ariaLabel]="botao.nome"
+        [disabled]="botao.fim"
+        [attr.data-testid]="'pagina-' + botao.id"
+        (clicked)="irPara(botao.destino)"
+      ></iu-icon-button>
+    }
+  </div>
+</nav>

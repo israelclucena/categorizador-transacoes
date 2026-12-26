@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: painel "Seus dados" (app-backup-dados) -- backup completo e restauração.
 
-Critérios (definidos antes de avaliar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de avaliar):
 1. `node scripts/e2e-backup-restaurar-dados.mjs` cobre, em Chromium real e só
    com teclado (Tab/Enter, sem mouse):
    - "Baixar cópia" gera um `.json` com versão do formato e os 5 campos
@@ -30,10 +30,8 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 from testes_unidade import testes_passam  # noqa: E402
 
-exigir_playwright_ou_pular(PROJECT, __file__)
 SCRIPT = PROJECT / "scripts" / "e2e-backup-restaurar-dados.mjs"
 PORT = 4332
 MINIMO_ASSERTS = 15

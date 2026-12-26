@@ -1,10 +1,13 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
-import { mensagem, t } from '../idioma/idioma';
+import { formatarDataLonga } from '../formato/formato';
+import { idioma, mensagem, t } from '../idioma/idioma';
+import { TEXTOS_DATAS } from '../idioma/textos-datas';
 import { ButtonComponent } from 'ng-m3';
 import { AvisoParecidasComponent } from '../aviso-parecidas/aviso-parecidas';
 import { Transacao } from '../models/transaction';
 import { LinhasIgnoradasComponent } from '../linhas-ignoradas/linhas-ignoradas';
 import { CsvParserService, LinhaIgnorada } from '../services/csv-parser.service';
+import { DatasLidas } from '../services/csv-valores';
 import { ArquivoLote, ImportarLoteService, ItemLoteProcessado, LIMITE_ARQUIVOS_LOTE, LinhaLoteNova } from '../services/importar-lote.service';
 
 export interface ItemFilaLote {
@@ -15,6 +18,7 @@ export interface ItemFilaLote {
   parecidas: number;
   erro: string | null;
   ignoradas: LinhaIgnorada[];
+  datas: DatasLidas | null;
 }
 
 /**
@@ -135,7 +139,7 @@ export class ImportarLoteComponent {
     }
 
     this.fila.set(
-      arquivos.map((arquivo) => ({ nomeArquivo: arquivo.name, status: 'processando', novas: 0, repetidas: 0, parecidas: 0, erro: null, ignoradas: [] })),
+      arquivos.map((arquivo) => ({ nomeArquivo: arquivo.name, status: 'processando', novas: 0, repetidas: 0, parecidas: 0, erro: null, ignoradas: [], datas: null })),
     );
     this.processando.set(true);
     let soMesmoExtrato = true;
@@ -204,6 +208,15 @@ export class ImportarLoteComponent {
 
   protected trechoIgnoradas(quantidade: number): string {
     return quantidade > 0 ? t().lote.ignoradas(quantidade) : '';
+  }
+
+  /** Só avisa quando a ordem de dia e mês foi suposta ou é a menos comum. */
+  protected avisoDasDatas({ datas }: ItemFilaLote): string | null {
+    if (!datas?.de || !datas.ate || (datas.certeza === 'provada' && datas.ordem === 'dia-mes')) {
+      return null;
+    }
+    const textos = TEXTOS_DATAS[idioma()];
+    return textos.noLote(textos.ordens[datas.ordem], formatarDataLonga(datas.de), formatarDataLonga(datas.ate));
   }
 
   private resetar(): void {

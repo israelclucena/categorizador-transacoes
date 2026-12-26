@@ -2,45 +2,15 @@
 // automaticamente -> corrigir categoria manualmente -> exportar CSV
 // categorizado. Sobe `ng serve` temporariamente, roda o fluxo real num
 // Chromium real e mata o servidor ao final (zero-serving).
-//
-// Playwright/Chromium: mesma convenção de scripts/capture-screenshots.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { apareceu, lerReais, matarServidorProprio, portaCompartilhada, subindoServidorProprio } from './e2e-shared-server.mjs';
+import { abrirNavegador } from './navegador.mjs';
+import { apareceu, lerReais, matarServidorProprio, portaCompartilhada, subindoServidorProprio, trocarCategoria } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-// Resolve já no topo: sem Playwright o script falha (ou pula, só com
-// EVALS_PERMITIR_PULO=1) antes de subir qualquer servidor.
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_PORT ?? 4322);
 const url = `http://localhost:${port}`;
@@ -95,19 +65,8 @@ function razaoContraste(rgbA, rgbB) {
 // capture-screenshots.mjs e e2e-acessibilidade-teclado.mjs.
 async function valorSelect(page, testid) {
   return page.evaluate(
-    (t) => document.querySelector(`[data-testid="${t}"] md-outlined-select`)?.value,
+    (t) => document.querySelector(`[data-testid="${t}"] :is(md-outlined-select, .botao-categoria)`)?.value,
     testid,
-  );
-}
-
-async function definirValorSelect(page, testid, valor) {
-  await page.evaluate(
-    ({ t, v }) => {
-      const select = document.querySelector(`[data-testid="${t}"] md-outlined-select`);
-      select.value = v;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    },
-    { t: testid, v: valor },
   );
 }
 
@@ -118,9 +77,9 @@ async function definirValorSelect(page, testid, valor) {
 // `offsetParent`, então a checagem de actionability do Playwright trava em timeout
 // mesmo com o elemento visível e clicável por um usuário real).
 async function escolherCategoriaComMouse(page, testid, valorAlvo) {
-  await page.locator(`[data-testid="${testid}"] md-outlined-select`).scrollIntoViewIfNeeded();
+  await page.locator(`[data-testid="${testid}"] .botao-categoria`).scrollIntoViewIfNeeded();
   const centroSelect = await page.evaluate((t) => {
-    const r = document.querySelector(`[data-testid="${t}"] md-outlined-select`).getBoundingClientRect();
+    const r = document.querySelector(`[data-testid="${t}"] .botao-categoria`).getBoundingClientRect();
     return [r.x + r.width / 2, r.y + r.height / 2];
   }, testid);
   await page.mouse.click(...centroSelect);
@@ -182,12 +141,9 @@ const servidor = subindoServidorProprio()
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
-    const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
+    const amostraCsv = path.join(root, 'fixtures', 'extrato-de-um-mes.csv');
     const linhasAmostra = readFileSync(amostraCsv, 'utf8')
       .trim()
       .split(/\r?\n/)
@@ -226,7 +182,7 @@ async function main() {
       `esperado ${linhasAmostra.length}, obtido ${await linhasTabela.count()}`,
     );
 
-    await page.waitForSelector('.painel-tabela [data-testid^="categoria-"] md-outlined-select');
+    await page.waitForSelector('.painel-tabela .botao-categoria');
     const primeiroTestid = await page.evaluate(
       () => document.querySelector('.painel-tabela [data-testid^="categoria-"]')?.getAttribute('data-testid'),
     );
@@ -237,9 +193,9 @@ async function main() {
       `obtido ${categoriaInicial}`,
     );
 
-    await definirValorSelect(page, primeiroTestid, 'Lazer');
+    await trocarCategoria(page, page.locator(`[data-testid="${primeiroTestid}"]`), 'Lazer');
     await page.waitForFunction(
-      (t) => document.querySelector(`[data-testid="${t}"] md-outlined-select`)?.value === 'Lazer',
+      (t) => document.querySelector(`[data-testid="${t}"] :is(md-outlined-select, .botao-categoria)`)?.value === 'Lazer',
       primeiroTestid,
     );
     await page.waitForSelector('.selo-corrigida');
@@ -263,7 +219,7 @@ async function main() {
     const categoriaAntesMouse = await valorSelect(page, segundoTestid);
     await escolherCategoriaComMouse(page, segundoTestid, 'Lazer');
     await page.waitForFunction(
-      (t) => document.querySelector(`[data-testid="${t}"] md-outlined-select`)?.value === 'Lazer',
+      (t) => document.querySelector(`[data-testid="${t}"] :is(md-outlined-select, .botao-categoria)`)?.value === 'Lazer',
       segundoTestid,
     );
     assert(
@@ -272,7 +228,7 @@ async function main() {
     );
     await page.keyboard.press('Control+z');
     await page.waitForFunction(
-      (args) => document.querySelector(`[data-testid="${args.t}"] md-outlined-select`)?.value === args.v,
+      (args) => document.querySelector(`[data-testid="${args.t}"] :is(md-outlined-select, .botao-categoria)`)?.value === args.v,
       { t: segundoTestid, v: categoriaAntesMouse },
     );
     assert(

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: salvar e carregar as regras aprendidas como arquivo `.json`.
 
-Critérios (definidos antes de avaliar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de avaliar):
 1. `node scripts/e2e-regras-salvar-carregar.mjs` cobre, em Chromium real e só
    com teclado (Tab/Enter/Ctrl+Z, sem mouse):
    - "Salvar regras" baixa um `.json` com a versão do formato;
@@ -32,10 +32,8 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 from testes_unidade import testes_passam  # noqa: E402
 
-exigir_playwright_ou_pular(PROJECT, __file__)
 SCRIPT = PROJECT / "scripts" / "e2e-regras-salvar-carregar.mjs"
 PORT = 4329
 MINIMO_ASSERTS = 20

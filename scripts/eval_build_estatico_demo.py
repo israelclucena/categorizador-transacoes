@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Eval: build estático
-pronto para demo (abre por file:///servidor simples, base href relativo) +
-script `npm run demo` (porta efêmera) + smoke automático + bundle anotado.
+pronto para demo (serve num servidor estático simples, base href relativo)
++ script `npm run demo` (porta efêmera) + smoke automático + bundle anotado.
 
-Critérios (gerador-avaliador):
+Critérios:
 1. `npm run build` roda e termina com exit 0, e o dist/ gerado tem
-   `<base href="./">` relativo (não "/"), compatível com file:// ou
-   servidor estático simples.
+   `<base href="./">` relativo (não "/"), compatível com qualquer
+   servidor estático simples. NÃO abre direto de `file://` (o script
+   principal do bundle é bloqueado por CORS nesse esquema) -- precisa de
+   um servidor HTTP de verdade, por mais simples que seja.
 2. package.json declara os scripts `demo` e `demo:smoke`.
 3. `npm run demo:smoke` roda de verdade (porta efêmera, Playwright real) e
    termina com exit 0.
@@ -21,13 +23,10 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from documentacao import documentacao  # noqa: E402
 
 PROJ = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
-
-# Sem Playwright este eval FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(PROJ, __file__)
 
 results = []
 
@@ -70,8 +69,8 @@ check(
 )
 
 # 4. READMEs documentam bundle size + comandos
-readme_pt = (PROJ / "README.md").read_text()
-readme_en = (PROJ / "README.en.md").read_text()
+readme_pt = documentacao(PROJ, "pt")
+readme_en = documentacao(PROJ, "en")
 docs_ok = (
     "npm run demo" in readme_pt
     and "npm run demo:smoke" in readme_pt

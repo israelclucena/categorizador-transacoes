@@ -39,7 +39,7 @@
               [checked]="estaSelecionada(categoria)"
               [disabled]="somenteSemCategoria()"
               [attr.data-testid]="'filtro-categoria-' + categoria"
-              (change)="categoriaToggle.emit({ categoria, selecionada: $event })"
+              (change)="aoAlternarCategoria(categoria, $event)"
             ></iu-checkbox>
           }
           <iu-checkbox
@@ -48,7 +48,7 @@
             [ariaLabel]="t().filtros.soSemCategoriaDescricao"
             [checked]="somenteSemCategoria()"
             data-testid="filtro-sem-categoria"
-            (change)="somenteSemCategoriaChange.emit($event)"
+            (change)="aoAlternarSemCategoria($event)"
           ></iu-checkbox>
         </div>
       </fieldset>
@@ -62,7 +62,7 @@
                 [label]="etiqueta"
                 [checked]="estaEtiquetaSelecionada(etiqueta)"
                 [attr.data-testid]="'filtro-etiqueta-' + etiqueta"
-                (change)="etiquetaToggle.emit({ etiqueta, selecionada: $event })"
+                (change)="aoAlternarEtiqueta(etiqueta, $event)"
               ></iu-checkbox>
             }
           </div>

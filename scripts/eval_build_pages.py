@@ -3,7 +3,7 @@
 pronto pra hospedar em página estática (GitHub Pages/Netlify/etc) via
 `npm run build:pages`.
 
-Critérios (Protocolo Gerador-Avaliador, definidos antes de medir):
+Critérios (definidos antes de medir):
 1. `BASE_HREF=/categorizador-transacoes/ npm run build:pages` termina com
    exit 0 e gera `dist/pages/{index.html,index.en.html,404.html,app/index.html}`.
 2. O `<base href>` do app dentro de `app/index.html` fica
@@ -35,10 +35,6 @@ from pathlib import Path
 
 PROJ = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
-
-# Sem Playwright este eval FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(PROJ, __file__)
 
 PAGES_DIR = PROJ / "dist" / "pages"
 
@@ -59,6 +55,7 @@ limpar_dist()
 
 # 1. build:pages com BASE_HREF de subcaminho (GitHub Pages de projeto)
 import os
+from documentacao import documentacao  # noqa: E402
 
 env_subcaminho = {**os.environ, "BASE_HREF": "/categorizador-transacoes/"}
 build = subprocess.run(["npm", "run", "build:pages"], cwd=PROJ, capture_output=True, text=True, env=env_subcaminho)
@@ -129,8 +126,8 @@ check(
 )
 
 # 6. README (pt + en) documenta build:pages + BASE_HREF
-readme_pt = (PROJ / "README.md").read_text(encoding="utf-8")
-readme_en = (PROJ / "README.en.md").read_text(encoding="utf-8")
+readme_pt = documentacao(PROJ, "pt")
+readme_en = documentacao(PROJ, "en")
 docs_ok = (
     "npm run build:pages" in readme_pt
     and "BASE_HREF" in readme_pt

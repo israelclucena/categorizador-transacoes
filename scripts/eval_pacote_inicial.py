@@ -17,6 +17,8 @@ Critérios:
    e o pacote somado ao maior deles -- o que se baixa de fato para abrir --
    também fica abaixo de 700 kB.
 
+7. O tamanho citado em docs/ é o do build atual.
+
 Que nenhum componente USADO ficou de fora é conferido no navegador por
 scripts/e2e-instalar-offline.mjs (via eval_instalar_como_app.py).
 
@@ -78,6 +80,16 @@ check(
     "cada idioma é carregado à parte, e abrir o app continua abaixo de 700 kB",
     len(textos) == 2 and kb + max(textos) < LIMITE_KB,
     f"{kb:.2f} kB + {max(textos, default=0):.2f} kB de textos = {kb + max(textos, default=0):.2f} kB",
+)
+
+escritos = {
+    nome: [float(n) for n in re.findall(r"\*\*([\d.]+) kB\*\*\s+raw", (PROJ / "docs" / nome).read_text(encoding="utf-8"))]
+    for nome in ("desenvolvimento.md", "development.en.md")
+}
+check(
+    "o tamanho escrito na documentação é o do build (diferença de até 1%)",
+    all(len(n) == 1 and abs(n[0] - kb) <= kb * 0.01 for n in escritos.values()),
+    f"build={kb:.0f} kB, escritos={escritos}",
 )
 
 print(f"\nScore: {sum(resultados)}/{len(resultados)}")

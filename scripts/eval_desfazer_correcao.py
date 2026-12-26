@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Eval: desfazer correção de categoria e edição de regra.
 
-Critérios (definidos antes de avaliar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de avaliar):
 1. UndoService existe: pilha em memória (signal), com limite de ações
    (LIMITE_PILHA_DESFAZER) e sem qualquer persistência (localStorage/etc).
 2. corrigirCategoria e as edições de regra (padrão/categoria) empilham um
    snapshot restaurável ANTES de mutar, via UndoService.empilhar.
 3. Existe atalho de teclado Ctrl/Cmd+Z e botão "Desfazer" na UI, e o atalho
    é ignorado quando o foco está num campo editável (input/textarea/select).
-4. Ao desfazer, a UI anuncia "desfeito" na região aria-live lida pelo leitor
+4. Ao desfazer, a UI anuncia "desfeita" na região aria-live lida pelo leitor
    de tela.
 5. specs cobrem: desfazer correção (incluindo a regra aprendida por ela),
    desfazer edição de regra e o limite da pilha.
@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 from mutacao import teste_pega_defeito
+from codigo_da_tela import codigo_da_tela  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 ANSI_PATTERN = re.compile(r"\x1b\[[0-9;]*m")
@@ -65,13 +66,13 @@ def check_empilhamento_antes_de_mutar() -> None:
     if not path.exists():
         record("corrigirCategoria e edição de regra empilham snapshot restaurável", False, "arquivo ausente")
         return
-    texto = path.read_text(encoding="utf-8")
+    texto = codigo_da_tela(ROOT)
     checks = {
-        "corrigirCategoria empilha via undoService": bool(
-            re.search(r"corrigirCategoria[\s\S]{0,900}this\.undoService\.empilhar", texto)
+        "corrigirCategoria empilha com as regras de antes": bool(
+            re.search(r"corrigirCategoria[\s\S]{0,1100}empilharMudanca\('correcao',[^;]*regrasAntes\)", texto)
         ),
-        "restaurar da correção reverte categoria E regra": bool(
-            re.search(r"restaurar:\s*\(\)\s*=>\s*\{\s*this\.reverterTransacoes\(reverter\);\s*reverterRegras\(\);", texto)
+        "desfazer reverte as regras E as transações": bool(
+            re.search(r"reverterRegras\?\.\(\);\s*this\.transacoes\.alterar\(reverter\);", texto)
         ),
         "edição de regra empilha via empilharEdicaoDeRegra": "empilharEdicaoDeRegra" in texto
         and "this.undoService.empilhar" in texto,
@@ -88,10 +89,10 @@ def check_ui_desfazer() -> None:
     html = ROOT / "src/app/app.html"
     ts = ROOT / "src/app/app.ts"
     if not html.exists() or not ts.exists():
-        record("botão Desfazer + atalho Ctrl/Cmd+Z + anúncio 'desfeito'", False, "arquivo ausente")
+        record("botão Desfazer + atalho Ctrl/Cmd+Z + anúncio 'desfeita'", False, "arquivo ausente")
         return
     texto_html = html.read_text(encoding="utf-8")
-    texto_ts = ts.read_text(encoding="utf-8")
+    texto_ts = codigo_da_tela(ROOT)
     checks = {
         "botao-desfazer no template, ligado a desfazerUltimaAcao": 'data-testid="botao-desfazer"' in texto_html
         and "desfazerUltimaAcao()" in texto_html,
@@ -99,14 +100,14 @@ def check_ui_desfazer() -> None:
         "atalho via HostListener de teclado": "@HostListener('document:keydown'" in texto_ts,
         "atalho reconhece Ctrl ou Cmd + z": "ctrlKey || event.metaKey" in texto_ts and "'z'" in texto_ts,
         "atalho ignorado em campo editável": "INPUT" in texto_ts and "TEXTAREA" in texto_ts and "SELECT" in texto_ts,
-        "anuncia '<descrição> desfeito' na região aria-live": (
+        "anuncia '<descrição> desfeita' na região aria-live": (
             "t().desfazer.feito(acao.descricao)" in texto_ts
-            and "`${acao} desfeito.`" in (ROOT / "src/app/idioma/textos.pt.ts").read_text(encoding="utf-8")
+            and "`${acao} desfeita.`" in (ROOT / "src/app/idioma/textos.pt.ts").read_text(encoding="utf-8")
         )
         and 'aria-live="polite"' in texto_html,
     }
     record(
-        "botão Desfazer + atalho Ctrl/Cmd+Z (ignorado em campo editável) + anúncio 'desfeito'",
+        "botão Desfazer + atalho Ctrl/Cmd+Z (ignorado em campo editável) + anúncio 'desfeita'",
         all(checks.values()),
         str(checks),
     )
@@ -159,9 +160,9 @@ def check_mutacao_restaurar_regras() -> None:
     do projeto) e confirma que o spec de mutação reprova."""
     ok, detalhe = teste_pega_defeito(
         ROOT,
-        "src/app/app.ts",
-        "        this.reverterTransacoes(reverter);\n        reverterRegras();\n      },",
-        "        this.reverterTransacoes(reverter);\n        // MUTATION-EVAL\n      },",
+        "src/app/services/desfazer.service.ts",
+        "      reverterRegras?.();\n",
+        "      // MUTATION-EVAL\n",
         "src/app/app.spec.ts",
         "mutação",
     )

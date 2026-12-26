@@ -1,0 +1,24 @@
+<fieldset class="ordem" data-testid="ordem-das-datas">
+  <legend>{{ textos().legenda }}</legend>
+  <p role="status" data-testid="datas-lidas">
+    {{ intervalo() }}
+    @if (aviso()) {
+      <strong data-testid="aviso-datas">{{ aviso() }}</strong>
+    }
+  </p>
+  @for (opcao of opcoes(); track opcao.ordem) {
+    <label>
+      <input
+        type="radio"
+        name="ordem-das-datas"
+        [value]="opcao.ordem"
+        [checked]="opcao.ordem === datas().ordem"
+        [attr.data-testid]="'ordem-' + opcao.ordem"
+        (change)="trocar.emit(opcao.ordem)"
+      />
+      <span
+        ><b>{{ opcao.nome }}</b> <small>{{ opcao.exemplo }}</small></span
+      >
+    </label>
+  }
+</fieldset>

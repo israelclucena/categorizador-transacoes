@@ -8,38 +8,25 @@
 // Uso: precisa de `npm run build` antes. node scripts/e2e-idioma.mjs
 import { createRequire } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TEXTOS_DATAS } from '../src/app/idioma/textos-datas.ts';
 import { TEXTOS_ANO } from '../src/app/idioma/textos-ano.ts';
 import { TEXTOS_DIVISAO } from '../src/app/idioma/textos-divisao.ts';
 import { TEXTOS_IMPRESSAO } from '../src/app/idioma/textos-impressao.ts';
 import { EN } from '../src/app/idioma/textos.en.ts';
 import { PT } from '../src/app/idioma/textos.pt.ts';
 import { acharPortugues, lerTela, palavrasSoDoPortugues } from '../src/app/testes/portugues-na-tela.ts';
-import { abrirRecolhido } from './e2e-shared-server.mjs';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { abrirRecolhido, trocarCategoria, secoesProntas } from './e2e-shared-server.mjs';
+import { abrirNavegador } from './navegador.mjs';
 import { startServer } from './serve-dist.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const playwrightModule = resolvePlaywrightModule(root);
 const AXE_PATH = require.resolve('axe-core');
-const CSV_EXEMPLO = path.join(root, 'public', 'dados-exemplo.csv');
+const CSV_EXEMPLO = path.join(root, 'fixtures', 'extrato-de-um-mes.csv');
 const EXEMPLO = readFileSync(CSV_EXEMPLO, 'utf8').trim().split('\n').slice(1).map((linha) => linha.split(',')[1]);
 const CHAVE = 'categorizador-transacoes:idioma';
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) throw new Error(`nenhum chromium-* encontrado em ${pwCache}; defina PW_EXECUTABLE`);
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const resultados = [];
 function assert(nome, condicao, detalhe = '') {
@@ -49,10 +36,10 @@ function assert(nome, condicao, detalhe = '') {
 
 const id = (testid) => `[data-testid="${testid}"]`;
 /** Os textos do app inteiro, somando os que só são baixados com a parte deles. */
-const todos = (textos, idioma) => ({ ...textos, ano: TEXTOS_ANO[idioma], divisao: { ...textos.divisao, ...TEXTOS_DIVISAO[idioma] }, impressao: TEXTOS_IMPRESSAO[idioma] });
+const todos = (textos, idioma) => ({ ...textos, ano: TEXTOS_ANO[idioma], datas: TEXTOS_DATAS[idioma], divisao: { ...textos.divisao, ...TEXTOS_DIVISAO[idioma] }, impressao: TEXTOS_IMPRESSAO[idioma] });
 const SO_DO_PORTUGUES = palavrasSoDoPortugues(todos(PT, 'pt'), todos(EN, 'en'));
 /** Dados da pessoa: aparecem como estão, em qualquer idioma. */
-const DADOS = [...EXEMPLO, 'dados-exemplo.csv', 'Transferencia Pix', 'iFood Pedido', 'viagem', 'pagar depois', 'Presentes', 'data', 'descricao', 'valor', 'extrato-de-março', 'março'];
+const DADOS = [...EXEMPLO, 'dados-exemplo.csv', 'extrato-de-um-mes.csv', 'Transferencia Pix', 'iFood Pedido', 'viagem', 'pagar depois', 'Presentes', 'data', 'descricao', 'valor', 'extrato-de-março', 'março'];
 
 async function assertSemPortugues(page, onde) {
   const trechos = [await page.title(), ...(await page.evaluate(lerTela))];
@@ -62,6 +49,7 @@ async function assertSemPortugues(page, onde) {
 
 async function assertAxe(page, onde) {
   await page.waitForTimeout(350); // animações do Material assentarem
+  await secoesProntas(page);
   await page.addScriptTag({ path: AXE_PATH });
   const violacoes = await page.evaluate(async () => {
     const { violations } = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } });
@@ -94,20 +82,11 @@ const digitar = async (page, testid, valor) => {
   return page.inputValue(id(testid));
 };
 const corrigir = (page, trecho, categoria) =>
-  page.evaluate(
-    ([texto, valor]) => {
-      const linha = [...document.querySelectorAll('.tabela-transacoes tbody tr')].find((tr) => tr.getAttribute('aria-label')?.includes(texto));
-      const select = linha.querySelector('md-outlined-select');
-      select.value = valor;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    },
-    [trecho, categoria],
-  );
+  trocarCategoria(page, page.locator(`.tabela-transacoes tbody tr[aria-label*="${trecho}"]`).first(), categoria);
 
 const { server, port } = await startServer(0);
 const url = `http://localhost:${port}/`;
-const { chromium } = require(playwrightModule);
-const browser = await chromium.launch({ executablePath: resolveChromePath(), args: ['--no-sandbox'] });
+const browser = await abrirNavegador();
 
 /** Navegador novo, sem nada salvo, com a data no mês do CSV de exemplo. */
 async function visitante(locale, { ajuda = false, celular = false, tema } = {}) {
@@ -214,10 +193,10 @@ try {
   await escolher(page, 'pt', PT.app.titulo);
   assert('trocar de idioma não altera nada do que está salvo', (await guardado(page)) === antes);
   assert('valor digitado na divisão é reescrito no formato do português', (await page.inputValue(id('dividir-transacao-valor-0'))) === '-10,40');
-  const seletor = await page.locator('.painel-tabela md-outlined-select').first().evaluate((el) => [el.value, el.shadowRoot.textContent.includes('Transporte')]);
-  assert('o seletor de categoria mostra o nome em português', seletor.join() === 'Transporte,true', seletor.join());
+  const categoria = () => page.locator('.botao-categoria').first().evaluate((el) => [el.value, el.textContent.trim()].join());
+  assert('a categoria da linha aparece em português', (await categoria()) === 'Transporte,Transporte', await categoria());
   await escolher(page, 'en', EN.app.titulo);
-  assert('e volta a mostrar em inglês', await page.locator('.painel-tabela md-outlined-select').first().evaluate((el) => el.shadowRoot.textContent.includes('Transportation')));
+  assert('e volta a mostrar em inglês', (await categoria()) === 'Transporte,Transportation', await categoria());
   await page.click(id('dividir-transacao-cancelar'));
 
   // --- Exportar: mesmo conteúdo nos 2 idiomas.

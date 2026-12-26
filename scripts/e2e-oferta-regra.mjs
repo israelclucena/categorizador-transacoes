@@ -6,43 +6,14 @@
 // "Agora não" fecha o aviso sem insistir de novo na mesma sessão. Confere
 // também 360px sem overflow horizontal com a oferta visível. Sobe
 // `ng serve` temporariamente e mata o servidor ao final (zero-serving).
-//
-// Playwright/Chromium: mesma convenção dos demais scripts/e2e-*.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { portaCompartilhada, subindoServidorProprio, matarServidorProprio } from './e2e-shared-server.mjs';
+import { abrirNavegador } from './navegador.mjs';
+import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, trocarCategoria } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_OFERTA_REGRA_PORT ?? 4328);
 const url = `http://localhost:${port}`;
@@ -122,10 +93,7 @@ const CSV_OFERTA = `data,descricao,valor
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
     const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1280, height: 1100 } });
     await page.addInitScript(() => {
@@ -160,7 +128,7 @@ async function main() {
     const chegouNaLinha0 = await tabAte(page, primeiraLinhaId, 150);
     assert('Tab chega na 1a linha da tabela de transações', chegouNaLinha0);
     const categoriaAntes = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       primeiraLinhaId,
     );
     await page.keyboard.press('Enter');
@@ -169,11 +137,11 @@ async function main() {
     await delay(150);
     await page.keyboard.press('Enter');
     await page.waitForFunction(
-      (args) => document.querySelector(`[data-testid="${args.testid}"] md-outlined-select`)?.value !== args.antes,
+      (args) => document.querySelector(`[data-testid="${args.testid}"] :is(md-outlined-select, .botao-categoria)`)?.value !== args.antes,
       { testid: primeiraLinhaId, antes: categoriaAntes },
     );
     const categoriaDepois = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       primeiraLinhaId,
     );
 
@@ -202,15 +170,15 @@ async function main() {
     await page.waitForSelector('[data-testid="oferta-regra"]', { state: 'detached' });
 
     const categoriaSegunda = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       idsLinhas[1],
     );
     const categoriaTerceira = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       idsLinhas[2],
     );
     const categoriaQuarta = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       idsLinhas[3],
     );
     assert(
@@ -240,11 +208,11 @@ async function main() {
     // exato (com o número) e as 2 transações voltam à categoria de antes.
     await page.keyboard.press('Control+z');
     await page.waitForFunction(
-      (args) => document.querySelector(`[data-testid="${args.testid}"] md-outlined-select`)?.value === args.antes,
+      (args) => document.querySelector(`[data-testid="${args.testid}"] :is(md-outlined-select, .botao-categoria)`)?.value === args.antes,
       { testid: idsLinhas[1], antes: categoriaAntes },
     );
     const categoriaSegundaAposUndo = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       idsLinhas[1],
     );
     assert(
@@ -259,7 +227,7 @@ async function main() {
       `padrao="${padraoRegraAposUndo}"`,
     );
     const textoAnuncioUndo = await page.locator('[data-testid="anuncio-correcao"]').innerText();
-    assert('aria-live anuncia o desfazer', textoAnuncioUndo.toLowerCase().includes('desfeito'), `texto="${textoAnuncioUndo}"`);
+    assert('aria-live anuncia o desfazer', textoAnuncioUndo.toLowerCase().includes('desfeita'), `texto="${textoAnuncioUndo}"`);
 
     // --- "Agora não" fecha a oferta e não insiste de novo nesta sessão para o
     // mesmo trecho. Corrige a 2a transação de novo (ela ainda bate o mesmo
@@ -304,11 +272,7 @@ async function main() {
     await pageMobile.waitForSelector('[data-testid="painel-conferencia"]');
     await pageMobile.click('[data-testid="botao-confirmar-importacao"]');
     await pageMobile.waitForSelector('.tabela-transacoes');
-    await pageMobile.evaluate((valor) => {
-      const select = document.querySelector('.tabela-transacoes md-outlined-select');
-      select.value = valor;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }, categoriaDepois);
+    await trocarCategoria(pageMobile, pageMobile.locator('.tabela-transacoes tbody tr').first(), categoriaDepois);
     await pageMobile.waitForSelector('[data-testid="oferta-regra"]');
     await pageMobile.locator('[data-testid="oferta-regra"]').scrollIntoViewIfNeeded();
     const semOverflow360 = await pageMobile.evaluate(

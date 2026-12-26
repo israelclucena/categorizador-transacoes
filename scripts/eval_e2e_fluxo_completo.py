@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: e2e do fluxo completo do categorizador-transacoes.
 
-Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de rodar):
 1. `node scripts/e2e-fluxo-completo.mjs` cobre em Chromium real o fluxo
    importar -> categorizar -> corrigir -> exportar com no mínimo 10 asserts.
 2. Roda verde (todas as asserções OK) em 2 rodadas consecutivas, não só uma
@@ -22,10 +22,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-# Sem Playwright este eval FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(PROJECT, __file__)
 SCRIPT = PROJECT / "scripts" / "e2e-fluxo-completo.mjs"
 PORT = 4322
 MINIMO_ASSERTS = 10

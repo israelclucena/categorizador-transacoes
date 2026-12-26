@@ -46,7 +46,7 @@ mensagem que diz **como corrigir**, não só que algo falhou:
 
 **Quando:** `transacoes().length > 0 && !carregando()`.
 
-**O que mostra:** inalterado por este card — painel de resumo
+**O que mostra:** painel de resumo
 (`data-testid="painel-resumo"`), tabela de transações e painel de regras
 aprendidas. Comportamento e testids preexistentes não foram tocados
 (regra aditiva).

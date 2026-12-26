@@ -6,7 +6,7 @@ não cobria: cabeçalho com linhas extras antes da tabela, codificação
 Latin-1, mensagem de erro nomeando a coluna específica que faltou, e
 fixtures sintéticas versionadas (1 por variação + 1 arquivo ilegível).
 
-Critérios (definidos antes de implementar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de implementar):
 1. fixtures/extratos/ tem pelo menos 6 arquivos de variação de formato +
    1 arquivo ilegível (7 no total), todos sintéticos (sem dado real).
 2. CsvParserService expõe `indiceCabecalho` (preâmbulo antes da tabela),
@@ -33,9 +33,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
-
-exigir_playwright_ou_pular(PROJECT, __file__)
+from codigo_da_tela import codigo_da_tela  # noqa: E402
 
 FIXTURES_DIR = PROJECT / "fixtures" / "extratos"
 SCRIPT_E2E = PROJECT / "scripts" / "e2e-importar-formatos-extrato.mjs"
@@ -100,7 +98,7 @@ def check_app_usa_decodificacao() -> None:
     if not path.exists():
         record("App lê arquivo via arrayBuffer+decodificarConteudo e nomeia coluna faltante no erro", False, "arquivo ausente")
         return
-    texto = path.read_text(encoding="utf-8")
+    texto = codigo_da_tela(PROJECT)
     checks = {
         "usa arrayBuffer() (não .text(), que trava em Latin-1)": "arquivo.arrayBuffer()" in texto,
         "usa decodificarConteudo": "decodificarConteudo(buffer)" in texto,

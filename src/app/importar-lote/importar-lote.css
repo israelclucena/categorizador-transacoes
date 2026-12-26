@@ -82,3 +82,9 @@
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+
+.item-fila-datas {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+}

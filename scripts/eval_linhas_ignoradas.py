@@ -24,7 +24,6 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 from testes_unidade import testes_passam  # noqa: E402
 
 FIXTURES_DIR = PROJECT / "fixtures" / "extratos"
@@ -112,7 +111,6 @@ def rodar_e2e() -> None:
 
 
 def main() -> int:
-    exigir_playwright_ou_pular(PROJECT, __file__)
     check_fixtures()
     rodar_testes()
     rodar_e2e()

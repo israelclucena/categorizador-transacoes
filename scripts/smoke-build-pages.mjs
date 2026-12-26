@@ -3,54 +3,26 @@
 // um projeto no GitHub Pages (https://usuario.github.io/<repo>/) em vez da
 // raiz do domínio -- prova que BASE_HREF realmente funciona fora da raiz,
 // não só no "./ " padrão. Abre a apresentação (entrada do site) com
-// Playwright real, segue o link "Abrir demo" até o app Angular dentro de
+// Playwright real, segue o link "Abrir a demo" até o app Angular dentro de
 // app/, e confere que as duas páginas carregam sem erro de console nesse
 // subcaminho. NÃO builda por conta própria -- rode `npm run build:pages`
 // com o BASE_HREF desejado antes. Fecha servidor e browser ao final
 // (zero-serving).
 //
-// Playwright/Chromium: mesma convenção de scripts/smoke-demo.mjs -- NUNCA
-// roda `playwright install` neste projeto; reusa o Chromium já instalado
-// no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) via cache compartilhado
-// ~/.cache/ms-playwright.
-//
 // Variáveis de ambiente:
 //   MOUNT_PREFIX   subcaminho onde dist/pages/ é servido (ex.:
 //                  "/categorizador-transacoes"). Padrão: "" (raiz).
-import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { existsSync, readdirSync } from 'node:fs';
-import os from 'node:os';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { apareceu } from './e2e-shared-server.mjs';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { abrirNavegador } from './navegador.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pagesDir = path.join(root, 'dist', 'pages');
 const mountPrefix = (process.env.MOUNT_PREFIX ?? '').replace(/\/$/, '');
-
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -118,9 +90,7 @@ const { server, port } = await startServer();
 const baseUrl = `http://127.0.0.1:${port}${mountPrefix}/`;
 
 try {
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
     const page = await browser.newPage({ locale: 'pt-BR' });
     const errosConsole = [];

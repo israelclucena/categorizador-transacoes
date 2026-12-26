@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: botão "Carregar dados de exemplo" no estado vazio do categorizador-transacoes.
 
-Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de rodar):
 1. `node scripts/e2e-dados-exemplo.mjs` cobre em Chromium real o clique no
    botão do estado vazio até o resumo (total, maior gasto, gráfico,
    ausência de regras aprendidas, botão de exportar), desktop e mobile
@@ -24,10 +24,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-# Sem Playwright este eval FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(PROJECT, __file__)
 SCRIPT = PROJECT / "scripts" / "e2e-dados-exemplo.mjs"
 PORT = 4326
 MINIMO_ASSERTS = 10

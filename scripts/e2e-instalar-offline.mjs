@@ -11,41 +11,13 @@
 //
 // NÃO builda por conta própria -- rode `npm run build` antes (ver
 // scripts/eval_instalar_como_app.py, que builda e chama este e2e).
-//
-// Playwright/Chromium: mesma convenção das demais suítes e2e deste
-// projeto -- NUNCA roda `playwright install` aqui; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
-import { readdirSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer } from './serve-dist.mjs';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { abrirNavegador } from './navegador.mjs';
+import { trocarCategoria } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const resultados = [];
 function assert(nome, condicao, detalhe = '') {
@@ -91,9 +63,7 @@ const { server, port } = await startServer(0);
 const url = `http://localhost:${port}/`;
 
 try {
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
     const context = await browser.newContext({ locale: 'pt-BR', viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
@@ -144,11 +114,7 @@ try {
     await etiqueta.fill('offline');
     await etiqueta.press('Enter');
     await page.locator('app-editor-etiquetas md-input-chip').first().waitFor({ timeout: 10000 });
-    await page.evaluate(() => {
-      const select = document.querySelector('.painel-tabela md-outlined-select');
-      select.value = [...select.options].find((o) => o.value !== select.value).value;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await trocarCategoria(page, page.locator('.tabela-transacoes tbody tr').first(), 'Lazer');
     await page.locator('.tabela-regras md-icon-button').first().waitFor({ timeout: 10000 });
     await assertComponentes(page, 'lista, filtros e regras');
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: tema claro/escuro e tokens M3.
 
-Critérios (Protocolo Gerador-Avaliador, definidos antes de implementar):
+Critérios (definidos antes de implementar):
 1. Zero cores hex soltas no CSS fora dos blocos de tokens M3 (:host e
    :host(.tema-escuro)) — todo o resto do arquivo usa var(--md-sys-color-*).
 2. Existem dois blocos de tokens (claro em :host{...} e escuro em

@@ -3,43 +3,16 @@
 // acompanha; transação salva antes de o histórico existir aparece como "antes do histórico". Tudo de novo
 // só com o teclado, axe e 360px nos 2 temas e nos 2 idiomas. Dados sintéticos, montados aqui mesmo. Sobe
 // `ng serve` temporariamente e mata o servidor ao final.
-//
-// Playwright/Chromium: mesma convenção dos demais scripts/e2e-*.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, abrirRecolhido } from './e2e-shared-server.mjs';
+import { abrirNavegador } from './navegador.mjs';
+import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, abrirRecolhido, secoesProntas } from './e2e-shared-server.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_HISTORICO_IMPORTACOES_PORT ?? 4347);
 const url = `http://localhost:${port}`;
@@ -75,6 +48,7 @@ const AXE_PATH = require.resolve('axe-core');
 
 async function assertAxe(pagina, onde) {
   await pagina.waitForTimeout(350); // animações do Material assentarem
+  await secoesProntas(pagina);
   await pagina.addScriptTag({ path: AXE_PATH });
   const violacoes = await pagina.evaluate(async () => {
     const { violations } = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } });
@@ -93,10 +67,7 @@ const servidor = subindoServidorProprio()
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
     const contextoPrincipal = await browser.newContext({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     const page = await contextoPrincipal.newPage();

@@ -3,7 +3,7 @@
 maiores gastos), com folha de estilo de impressão limpa (uma página A4) e
 botão imprimir.
 
-Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de rodar):
 1. A UI expõe a página de resumo (`data-testid="pagina-resumo-impressao"`),
    o botão que a abre (`botao-abrir-resumo-impressao`), a folha em si
    (`folha-resumo`), o botão de imprimir (`botao-imprimir-resumo`), as
@@ -51,10 +51,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-# Sem Playwright este eval FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(ROOT, __file__)
 E2E_SCRIPT = ROOT / "scripts" / "e2e-resumo-mensal.mjs"
 PORT = 4323
 MINIMO_ASSERTS = 18

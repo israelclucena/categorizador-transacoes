@@ -24,9 +24,6 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
-
-exigir_playwright_ou_pular(PROJECT, __file__)
 
 SCRIPT_E2E = PROJECT / "scripts" / "e2e-duas-abas.mjs"
 PORT = 4335

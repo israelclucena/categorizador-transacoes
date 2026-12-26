@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Eval: sequência rápida de 3 imagens (importar -> corrigir -> resumo) no
-topo da seção Demo do README.md/README.en.md -- o "fluxo em 10 segundos".
+"""Eval: sequência rápida de 3 imagens (importar -> corrigir -> resumo) na
+documentação em português e em inglês -- o "fluxo em 10 segundos".
 
-Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
-1. README.md e README.en.md embutem, nessa ordem, 3 imagens markdown
+Critérios (definidos antes de rodar):
+1. docs/funcionalidades.md e docs/features.en.md embutem, nessa ordem, 3 imagens markdown
    (`![alt](caminho)`) referenciando fluxo-completo-1-importar.png,
    fluxo-completo-3-corrigir.png e fluxo-completo-5-resumo.png, cada uma
    com texto alternativo não vazio e específico do passo (menciona
@@ -15,27 +15,31 @@ Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
    comparar pixel a pixel (scripts/screenshot_diff.py, tolera jitter de
    rasterização) contra os arquivos committados -- prova que a imagem
    reflete o código ATUAL da tela, não ficou desatualizada em silêncio.
-4. Sem dado real: (a) o script gerador só referencia
+4. Sem dado real: (a) o script de captura só referencia
    `public/dados-exemplo.csv` (ou `sample-data.csv`, em inglês) como fonte de dados (nenhum outro caminho de
    CSV/arquivo de entrada); (b) esse CSV fixture não contém e-mail, CPF,
    IBAN nem padrão de segredo (mesmos padrões do eval_readme_portfolio.py).
+
+5. Cada quadro dos dois GIFs, lido por dois decodificadores, é igual à captura de
+   que saiu; a checagem reprova um GIF montado com a paleta genérica.
 
 Uso: python3 scripts/eval_readme_fluxo_sequencia.py
 """
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+from PIL import Image, ImageChops, ImageSequence
+from documentacao import documentacao  # noqa: E402
+
 PROJ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJ / "scripts"))
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
-
-exigir_playwright_ou_pular(PROJ, __file__)
 
 FRAMES_ORDEM = [
     "fluxo-completo-1-importar.png",
@@ -44,12 +48,12 @@ FRAMES_ORDEM = [
 ]
 
 PALAVRAS_POR_QUADRO = {
-    "README.md": [
+    "docs/funcionalidades.md": [
         ("fluxo-completo-1-importar.png", ["importar", "import"]),
         ("fluxo-completo-3-corrigir.png", ["corrig"]),
         ("fluxo-completo-5-resumo.png", ["resumo"]),
     ],
-    "README.en.md": [
+    "docs/features.en.md": [
         ("fluxo-completo-1-importar.png", ["import"]),
         ("fluxo-completo-3-corrigir.png", ["correct"]),
         ("fluxo-completo-5-resumo.png", ["summary"]),
@@ -76,8 +80,7 @@ def record(name: str, ok: bool, detail: str = "") -> None:
 
 
 def checar_sequencia_no_readme(nome_arquivo: str) -> None:
-    caminho = PROJ / nome_arquivo
-    texto = caminho.read_text(encoding="utf-8")
+    texto = documentacao(PROJ, "en" if ".en." in nome_arquivo else "pt")
     imagens = IMG_RE.findall(texto)
 
     encontrados = [
@@ -131,6 +134,63 @@ def checar_arquivos_existem() -> None:
 EXEMPLOS = ("dados-exemplo.csv", "sample-data.csv")
 
 
+FRAMES_DO_GIF = [
+    "fluxo-completo-1-importar.png", "fluxo-completo-2-categorizar.png", "fluxo-completo-3-corrigir.png", "fluxo-completo-4-exportar.png",
+]
+# Fração de pixels que pode se afastar da captura. A paleta de 256 cores fica abaixo de 0,1%; manchas e letras
+# apagadas passavam de 3%.
+LIMITE_FORA_DO_LUGAR = 0.005
+
+
+def quadros_do_gif(gif: Path, decodificador: str) -> list[Image.Image]:
+    """Os quadros já compostos, como aparecem na tela, por dois decodificadores independentes."""
+    if decodificador == "pillow":
+        with Image.open(gif) as imagem:
+            return [quadro.convert("RGB") for quadro in ImageSequence.Iterator(imagem)]
+    with tempfile.TemporaryDirectory(prefix="eval-gif-") as tmp:
+        ffmpeg = os.environ.get("FFMPEG_PATH", "ffmpeg")
+        subprocess.run([ffmpeg, "-loglevel", "error", "-i", str(gif), "-fps_mode", "passthrough", f"{tmp}/%02d.png"], check=True, timeout=60)
+        return [Image.open(arquivo).convert("RGB") for arquivo in sorted(Path(tmp).glob("*.png"))]
+
+
+def fracao_diferente(quadro: Image.Image, captura: Image.Image) -> float:
+    if quadro.size != captura.size:
+        return 1.0
+    canais = ImageChops.difference(quadro, captura).split()
+    maior = ImageChops.lighter(ImageChops.lighter(canais[0], canais[1]), canais[2])
+    return sum(maior.histogram()[41:]) / (quadro.width * quadro.height)
+
+
+def defeitos_do_gif(gif: Path, pasta: Path) -> list[str]:
+    capturas = [Image.open(pasta / nome).convert("RGB") for nome in FRAMES_DO_GIF]
+    defeitos = []
+    for decodificador in ("pillow", "ffmpeg"):
+        quadros = quadros_do_gif(gif, decodificador)
+        if len(quadros) != len(capturas):
+            defeitos.append(f"{decodificador}: {len(quadros)} quadros, eram para ser {len(capturas)}")
+            continue
+        for numero, (quadro, captura) in enumerate(zip(quadros, capturas), 1):
+            fracao = fracao_diferente(quadro, captura)
+            if fracao > LIMITE_FORA_DO_LUGAR:
+                defeitos.append(f"{decodificador}, quadro {numero}: {fracao:.2%} dos pixels longe da captura")
+    return defeitos
+
+
+def checar_gif_igual_as_capturas() -> None:
+    for pasta in (PROJ / "docs/screenshots", PROJ / "docs/screenshots/en"):
+        defeitos = defeitos_do_gif(pasta / "fluxo-completo.gif", pasta)
+        record(f"{pasta.relative_to(PROJ)}: cada quadro do GIF é igual à captura dele", not defeitos, "; ".join(defeitos))
+    # A checagem acusa mesmo? O GIF montado do jeito antigo (paleta genérica, quadros aproveitados) tem de reprovar.
+    pasta = PROJ / "docs/screenshots"
+    with tempfile.TemporaryDirectory(prefix="eval-gif-ruim-") as tmp:
+        lista = Path(tmp) / "lista.txt"
+        lista.write_text("".join(f"file '{pasta / nome}'\nduration 1.4\n" for nome in FRAMES_DO_GIF), encoding="utf-8")
+        ruim = Path(tmp) / "ruim.gif"
+        comando = [os.environ.get("FFMPEG_PATH", "ffmpeg"), "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lista), str(ruim)]
+        subprocess.run(comando, check=True, timeout=60)
+        record("a checagem acusa um GIF com manchas", any("longe da captura" in d for d in defeitos_do_gif(ruim, pasta)))
+
+
 def checar_fonte_so_fixture() -> None:
     script = (PROJ / "scripts" / "capture-fluxo-completo.mjs").read_text(encoding="utf-8")
     # Único caminho de arquivo de dados citado no script tem de ser o
@@ -139,7 +199,7 @@ def checar_fonte_so_fixture() -> None:
     caminhos_dados = re.findall(r"['\"]([^'\"]*\.(?:csv|ofx|json))['\"]", script)
     inesperados = [c for c in caminhos_dados if Path(c).name not in EXEMPLOS]
     record(
-        "script gerador só usa os CSVs de exemplo de public/ como fonte de dados",
+        "script de captura só usa os CSVs de exemplo de public/ como fonte de dados",
         not inesperados,
         f"caminhos inesperados={inesperados}" if inesperados else "",
     )
@@ -197,9 +257,10 @@ def checar_recencia_por_conteudo() -> None:
 
 
 def main() -> int:
-    checar_sequencia_no_readme("README.md")
-    checar_sequencia_no_readme("README.en.md")
+    checar_sequencia_no_readme("docs/funcionalidades.md")
+    checar_sequencia_no_readme("docs/features.en.md")
     checar_arquivos_existem()
+    checar_gif_igual_as_capturas()
     checar_fonte_so_fixture()
     checar_fixture_sem_dado_real()
     checar_recencia_por_conteudo()

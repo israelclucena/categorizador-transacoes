@@ -3,7 +3,7 @@ import { idioma, t } from '../idioma/idioma';
 import { TEXTOS_IMPRESSAO } from '../idioma/textos-impressao';
 import { ButtonComponent, SelectComponent } from 'ng-m3';
 import { Categoria, Transacao } from '../models/transaction';
-import type { ComparativoCategoria } from '../app';
+import type { ComparativoCategoria } from '../services/resumo-do-mes.service';
 import { EstadoMeta, ICONES_ESTADO_META } from '../services/metas.service';
 import { NomeCategoriaPipe } from '../nome-categoria/nome-categoria';
 import { CategoriesService } from '../services/categories.service';

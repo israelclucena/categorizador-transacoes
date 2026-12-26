@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: etiquetas livres e nota curta por transação.
 
-Critérios (Protocolo Gerador-Avaliador, definidos antes de rodar):
+Critérios (definidos antes de rodar):
 1. `Transacao` ganha `etiquetas?: string[]` e `nota?: string` -- campos
    opcionais (dado salvo antes deles existirem continua válido).
 2. UI expõe, na própria linha: editor de etiquetas (componente próprio,
@@ -33,9 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-exigir_playwright_ou_pular(ROOT, __file__)
 E2E_SCRIPT = ROOT / "scripts" / "e2e-etiquetas-nota.mjs"
 PORT = 4333
 MINIMO_ASSERTS = 14

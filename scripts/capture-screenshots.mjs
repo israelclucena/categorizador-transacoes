@@ -1,57 +1,20 @@
 // Sobe `ng serve` temporariamente, exercita o fluxo real (importar CSV ->
 // categorizar -> corrigir categoria) com Playwright e grava screenshots de
 // portfólio em docs/screenshots/. Mata o servidor ao final (zero-serving).
-//
-// Playwright/Chromium: NUNCA rode `playwright install` neste projeto (nem em
-// nenhum outro em coding/) -- o cache em ~/.cache/ms-playwright é
-// COMPARTILHADO por todos os evals de tela da máquina; `playwright install`
-// com outra versão já apagou o chromium-1255 que a suíte inteira usava
-// (incidente de 11/12: outra instalação apagou o chromium que a suíte inteira usava).
-// Em vez de instalar um Playwright próprio aqui, este script REUSA o
-// Playwright já instalado no ng-m3 (cross-repo, mesma convenção
-// PW_PLAYWRIGHT/PW_EXECUTABLE).
-// Se algum dia precisar de uma versão de Chromium diferente da do ng-m3,
-// instale num PLAYWRIGHT_BROWSERS_PATH próprio (isolado), nunca no cache
-// compartilhado.
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHEIO } from './extrato-do-ano.mjs';
-import { matarServidorProprio, portaCompartilhada, subindoServidorProprio } from './e2e-shared-server.mjs';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { matarServidorProprio, portaCompartilhada, subindoServidorProprio, trocarCategoria } from './e2e-shared-server.mjs';
+import { abrirNavegador } from './navegador.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const outDir = process.env.SCREENSHOTS_OUT_DIR
   ? path.resolve(process.env.SCREENSHOTS_OUT_DIR)
   : path.join(root, 'docs', 'screenshots');
 mkdirSync(outDir, { recursive: true });
-
-// Resolve já no topo: sem Playwright o script falha (ou pula, só com
-// EVALS_PERMITIR_PULO=1) antes de subir qualquer servidor.
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado (apaga o binário que outros evals usam); defina ' +
-        'PW_EXECUTABLE ou instale num PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? 4321;
 const url = `http://localhost:${port}`;
@@ -83,36 +46,18 @@ const servidor = subindoServidorProprio()
   : null;
 
 async function corrigirPrimeiraCategoria(pagina, categoria) {
-  await pagina.waitForSelector('.painel-tabela md-outlined-select');
-  await pagina.evaluate((valor) => {
-    const select = document.querySelector('.painel-tabela md-outlined-select');
-    select.value = valor;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  }, categoria);
+  await trocarCategoria(pagina, pagina.locator('.tabela-transacoes tbody tr').first(), categoria);
 }
 
 /** Corrige a categoria da linha cuja descrição contém `trechoDescricao` (ex.: "iFood Pedido",
  * que tem um número de documento -- útil pra capturar a oferta "Aplicar a todas com <trecho>?"). */
 async function corrigirCategoriaDaLinha(pagina, trechoDescricao, categoria) {
-  await pagina.waitForSelector('.painel-tabela md-outlined-select');
-  await pagina.evaluate(
-    ({ trecho, valor }) => {
-      const linhas = Array.from(document.querySelectorAll('.tabela-transacoes tbody tr'));
-      const linha = linhas.find((tr) => tr.getAttribute('aria-label')?.includes(trecho));
-      const select = linha?.querySelector('md-outlined-select');
-      select.value = valor;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    },
-    { trecho: trechoDescricao, valor: categoria },
-  );
+  await trocarCategoria(pagina, pagina.locator(`.tabela-transacoes tbody tr[aria-label*="${trechoDescricao}"]`).first(), categoria);
 }
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
     const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
 
@@ -168,7 +113,7 @@ async function main() {
     await paginaMobile.locator('[data-testid="painel-filtros"]').scrollIntoViewIfNeeded();
     await paginaMobile.fill('[data-testid="filtro-busca"]', 'uber');
     await paginaMobile.waitForFunction(
-      () => document.querySelectorAll('.painel-tabela tbody tr').length === 1,
+      () => document.querySelectorAll('.painel-tabela tbody tr').length === 2,
     );
     // O link de pular para a tabela aparece com transição quando recebe foco; tira o foco e espera
     // a transição acabar para o print sair igual em toda captura.
@@ -211,9 +156,6 @@ async function main() {
     await paginaMobile.waitForSelector('[data-testid="orcamento-convite"]');
 
     // Mobile — 360px, painel de regras após uma correção manual
-    // (iu-select não é um <select> nativo; Playwright selectOption() não
-    // serve — fixa o valor no <md-outlined-select> real e dispara o change
-    // que o componente ouve, igual a uma escolha real do usuário faria.)
     await corrigirPrimeiraCategoria(paginaMobile, 'Lazer');
     await paginaMobile.waitForSelector('[data-testid="painel-regras"] .tabela-regras');
     await paginaMobile

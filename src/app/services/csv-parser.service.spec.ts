@@ -2,7 +2,7 @@ import { CsvParserService } from './csv-parser.service';
 import { ExportService } from './export.service';
 
 // Conteúdo idêntico aos arquivos em fixtures/extratos/ (fonte sintética versionada, usada
-// também pelo e2e e pelo eval do card) -- embutido aqui porque este projeto não tem
+// também pelo e2e e pelo eval) -- embutido aqui porque este projeto não tem
 // `@types/node` configurado para o bundle de specs (Angular/Vite), então o spec não lê o
 // arquivo do disco diretamente; o conteúdo abaixo é mantido em sincronia manualmente.
 function paraBufferLatin1(texto: string): ArrayBuffer {

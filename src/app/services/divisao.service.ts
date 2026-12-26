@@ -21,7 +21,7 @@ function recusar(erro: () => string): ResultadoValidacaoDivisao {
 }
 
 /**
- * Regras de uma transação dividida (card: "dividir uma transação entre duas ou mais categorias"):
+ * Regras de uma transação dividida:
  * 2 a 5 partes, cada uma com categoria e valor não-zero do mesmo sinal da transação original, soma
  * batendo exatamente (em centavos) com o valor total. Puro e sem estado -- não depende do Angular,
  * só é `Injectable` pra entrar por DI como as outras regras de negócio do app.

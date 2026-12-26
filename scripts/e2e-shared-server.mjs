@@ -8,6 +8,7 @@
 // continua subindo e derrubando sozinho, como antes.
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export function portaCompartilhada() {
@@ -104,4 +105,39 @@ export async function abrirRecolhido(page, testid) {
   if (!(await bloco.evaluate((el) => el.open))) {
     await bloco.locator('> summary').click();
   }
+}
+
+// A categoria de uma linha da tabela é um botão com o nome dela; o seletor do Material só existe na linha em
+// edição. Escolhe `valor` como a pessoa faz: clica no nome, a lista abre, a opção muda. `linha` é um Locator.
+export async function trocarCategoria(page, linha, valor) {
+  const nome = linha.locator('.botao-categoria');
+  if (await nome.count()) await nome.click();
+  const campo = linha.locator('md-outlined-select');
+  await campo.waitFor();
+  await page.waitForFunction((el) => el.open, await campo.elementHandle());
+  await campo.evaluate((el, novo) => {
+    el.value = novo;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }, valor);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction((el) => !el.isConnected || !el.open, await campo.elementHandle());
+}
+
+// "Carregar dados de exemplo" passa a trazer um extrato menor e sempre igual (15 linhas, janeiro de 2026), para os
+// testes que contam linhas ou medem valores. Chamar antes de abrir a página.
+export async function exemploFixo(page) {
+  await page.clock.setFixedTime(new Date('2026-01-28T12:00:00'));
+  await page.route('**/dados-exemplo.csv', (rota) =>
+    rota.fulfill({ path: fileURLToPath(new URL('../fixtures/extrato-de-um-mes.csv', import.meta.url)), contentType: 'text/csv' }),
+  );
+}
+
+// As seções que chegam sob demanda entram na página vazias e ganham o texto no desenho seguinte. Medir
+// acessibilidade nesse instante acusa título sem nome que ninguém chega a ver.
+export async function secoesProntas(page) {
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('.lugar-do-lote, .lugar-das-analises') &&
+      [...document.querySelectorAll('summary')].every((resumo) => resumo.textContent.trim() !== ''),
+  );
 }

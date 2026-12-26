@@ -26,7 +26,7 @@ const CODIGO = [
   'src', 'public', 'package.json', 'package-lock.json', 'angular.json', 'ngsw-config.json',
   'tsconfig.json', 'tsconfig.app.json', 'tsconfig.spec.json',
 ];
-const VARIAVEIS = ['CI', 'NG_M3_ROOT', 'NODE_OPTIONS', 'NODE_ENV', 'PW_PLAYWRIGHT', 'PW_EXECUTABLE', 'PW_CHROME', 'FFMPEG_PATH'];
+const VARIAVEIS = ['CI', 'NODE_OPTIONS', 'NODE_ENV', 'PW_EXECUTABLE', 'FFMPEG_PATH'];
 const TESTES = new Set(['npm test', 'npm test -- --watch=false', 'npx ng test --watch=false']);
 const BUILDS = new Set(['npm run build', 'npx ng build']);
 const DIST = path.join('dist', 'categorizador-transacoes');

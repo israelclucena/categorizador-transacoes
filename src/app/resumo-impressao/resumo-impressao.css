@@ -177,15 +177,16 @@
   margin-bottom: 0.3rem;
 }
 
-.comparativo-subiu {
+/* A cor diz se a mudança é boa, não se o número subiu: gastar mais é ruim. A seta e a palavra dizem o resto. */
+.comparativo-bom {
   color: var(--md-sys-color-sucesso);
 }
 
-.comparativo-caiu {
+.comparativo-ruim {
   color: var(--md-sys-color-error);
 }
 
-.comparativo-estavel {
+.comparativo-neutro {
   color: var(--md-sys-color-on-surface-variant);
 }
 
@@ -205,7 +206,7 @@
    categorias padrão cabia folgado, mas um usuário com várias categorias
    personalizadas (ex.: 13 linhas em "Por categoria") estourava pra 2
    páginas com o tamanho de tabela padrão do app — achado rodando o
-   resumo com categorias extras antes de fechar o card, não só com o CSV
+   resumo com categorias extras, não só com o CSV
    de exemplo. */
 @media (max-width: 640px) {
   .folha-resumo {
@@ -313,7 +314,7 @@
   }
 
   /* Quebra de página não pode cortar uma linha no meio: cada linha de tabela ou de
-     barra/meta vira uma unidade atômica pro paginador (card: "quebra de página que
+     barra/meta vira uma unidade atômica pro paginador ("quebra de página que
      não corta linha da tabela"). */
   .folha-resumo table tr,
   .folha-resumo .barra-linha,

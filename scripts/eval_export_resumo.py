@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: resumo por categoria (número gigante) + exportação CSV.
 
-Critérios (definidos antes de implementar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de implementar):
 1. `ExportService` existe com `gerarCsv` (RFC4180-ish) e `baixarCsv` (download
    via Blob).
 2. `export.service.spec.ts` cobre >= 12 casos, incluindo explicitamente
@@ -13,7 +13,7 @@ Critérios (definidos antes de implementar, Protocolo Gerador-Avaliador):
    e o botão de exportação (`data-testid="botao-exportar-csv"`).
 6. Os screenshots de portfólio (360px e desktop) existem e foram gerados
    nesta rodada: o eval roda `npm run screenshots` e confere o mtime.
-7. README (pt-BR e EN) descreve a exportação/resumo na seção de Demo e não
+7. A documentação (pt-BR e EN) descreve a exportação/resumo e não
    lista mais "exportar CSV" como pendência em Próximos passos/Next steps.
 8. Nenhum dado real (não fictício) de finanças aparece nos arquivos
    versionados deste projeto (grep por padrões de segredo/CPF/e-mail real).
@@ -27,13 +27,11 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from documentacao import documentacao  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-# Sem Playwright este eval FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(ROOT, __file__)
 SECRET_PATTERN = re.compile(
     r"senha\s*[:=]|password\s*[:=]|secret\s*[:=]|api[_-]?key\s*[:=]"
     r"|BEGIN (RSA|OPENSSH|PRIVATE) KEY|AKIA[0-9A-Z]{16}"
@@ -138,14 +136,8 @@ def check_screenshots() -> None:
     record("screenshots 360px/desktop existem e foram regenerados nesta rodada", ok, detail)
 
 
-def check_readme(path: Path, label: str, demo_termo: str, proximos_header: str, termo_pendente: str) -> None:
-    texto = path.read_text(encoding="utf-8")
-    secao_demo = texto.split("## Demo", 1)[-1].split("##", 1)[0]
-    tem_demo = demo_termo.lower() in secao_demo.lower()
-    secao_proximos = texto.split(proximos_header, 1)[-1].split("##", 1)[0] if proximos_header in texto else ""
-    sem_pendencia = termo_pendente.lower() not in secao_proximos.lower()
-    ok = tem_demo and sem_pendencia
-    record(f"{label}: Demo menciona exportação e Próximos-passos não lista mais isso como pendente", ok, f"demo={tem_demo} sem_pendencia={sem_pendencia}")
+def check_documentacao(idioma: str, termo: str) -> None:
+    record(f"documentação ({idioma}) explica a exportação", termo.lower() in documentacao(ROOT, idioma).lower())
 
 
 def _git_raiz_e_pathspec() -> tuple[Path, str]:
@@ -194,8 +186,8 @@ def main() -> int:
     run_cmd("npm run build", ["npm", "run", "build"], timeout=180)
     check_ui_testids()
     check_screenshots()
-    check_readme(ROOT / "README.md", "README.md", "exportar csv", "## Próximos passos", "exportar o extrato categorizado")
-    check_readme(ROOT / "README.en.md", "README.en.md", "export csv", "## Next steps", "export the categorized statement")
+    check_documentacao("pt", "exportar csv")
+    check_documentacao("en", "export csv")
     check_no_real_data()
 
     total = len(results)

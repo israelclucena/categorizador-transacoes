@@ -35,7 +35,10 @@
     }
   } @else if (resumoAnoAberto()) {
     @defer (on immediate) {
-      <app-resumo-ano [transacoes]="transacoesExpandidas()" (fechar)="fecharResumoAno()"></app-resumo-ano>
+      <app-resumo-ano
+        [transacoes]="transacoesExpandidas()"
+        (fechar)="fecharResumoAno()"
+      ></app-resumo-ano>
     } @error {
       <p class="mensagem-erro" role="alert">{{ t().cabecalho.resumoNaoAbriu }}</p>
     }
@@ -86,7 +89,7 @@
           {{ t().cabecalho.importar }}
           <input
             type="file"
-            accept=".csv,text/csv,.ofx,application/x-ofx"
+            accept=".csv,.tsv,.txt,text/csv,text/plain,.ofx,application/x-ofx"
             (change)="onArquivoSelecionado($event)"
             data-testid="input-csv"
           />
@@ -224,9 +227,7 @@
         <p class="subtitulo">
           @if (previaImportacao()!.formato; as formato) {
             {{ t().conferencia.separador }}
-            <strong>{{
-              formato.separador === ';' ? t().conferencia.pontoEVirgula : t().conferencia.virgula
-            }}</strong>
+            <strong>{{ t().conferencia.separadores[formato.separador] }}</strong>
             —
           } @else if (previaImportacao()!.versaoOfx; as versaoOfx) {
             {{ t().conferencia.arquivoOfx }} <strong>{{ versaoOfx }}</strong>
@@ -252,6 +253,15 @@
               }
             </tbody>
           </table>
+        }
+
+        @if (previaImportacao()!.datas; as datas) {
+          @defer (on immediate) {
+            <app-ordem-das-datas
+              [datas]="datas"
+              (trocar)="importar.trocarOrdemDasDatas($event)"
+            ></app-ordem-das-datas>
+          }
         }
 
         <h3>{{ t().conferencia.previa }}</h3>
@@ -322,6 +332,7 @@
           <iu-button
             variant="primary"
             [label]="t().conferencia.confirmar"
+            [disabled]="previaImportacao()!.totalLinhas === 0"
             data-testid="botao-confirmar-importacao"
             (clicked)="confirmarImportacao()"
           ></iu-button>
@@ -439,15 +450,21 @@
             <table
               class="tabela-transacoes"
               appGradeTransacoes
+              [inicio]="filtros.inicioDaPagina()"
+              [total]="transacoesFiltradas().length"
+              (pedirLinha)="filtros.mostrar($event)"
               role="grid"
+              [attr.aria-rowcount]="transacoesFiltradas().length + 1"
               [attr.aria-label]="t().lista.tabela"
               aria-describedby="ajuda-tabela-transacoes"
             >
               <caption class="apenas-leitor-de-tela" id="ajuda-tabela-transacoes">
-                {{ t().lista.comoNavegar }}
+                {{
+                  t().lista.comoNavegar
+                }}
               </caption>
               <thead role="rowgroup">
-                <tr role="row">
+                <tr role="row" aria-rowindex="1">
                   <th role="columnheader" scope="col">{{ t().comum.data }}</th>
                   <th role="columnheader" scope="col">{{ t().comum.descricao }}</th>
                   <th role="columnheader" scope="col" class="numero">{{ t().comum.valor }}</th>
@@ -458,12 +475,13 @@
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                @for (transacao of transacoesFiltradas(); track transacao.id) {
+                @for (transacao of filtros.daPagina(); track transacao.id; let indice = $index) {
                   <tr
                     role="row"
                     tabindex="-1"
                     [attr.data-testid]="'linha-transacao-' + transacao.id"
                     [attr.aria-label]="descricaoLinha(transacao)"
+                    [attr.aria-rowindex]="filtros.inicioDaPagina() + indice + 2"
                   >
                     <td role="gridcell" aria-readonly="true" class="data">
                       {{ transacao.data | data }}
@@ -480,7 +498,11 @@
                       {{ transacao.valor | reais }}
                     </td>
                     <td role="gridcell" class="coluna-categoria">
-                      <div class="celula-categoria">
+                      <div
+                        class="celula-categoria"
+                        [attr.data-testid]="'categoria-' + transacao.id"
+                        (focusout)="aoSairDaCategoria($event)"
+                      >
                         @if (transacao.partes) {
                           <iu-chip
                             variant="assist"
@@ -491,24 +513,43 @@
                             [attr.data-testid]="'selo-dividida-' + transacao.id"
                           ></iu-chip>
                         } @else {
-                          <iu-select
-                            variant="outlined"
-                            [label]="t().comum.categoria"
-                            [attr.data-testid]="'categoria-' + transacao.id"
-                            (change)="corrigirCategoria(transacao.id, $any($event.target).value)"
-                          >
-                            @for (
-                              categoria of opcoesCategoria(transacao.categoria);
-                              track categoria
-                            ) {
-                              <md-select-option
-                                [value]="categoria"
-                                [selected]="categoria === transacao.categoria"
-                              >
-                                <div slot="headline">{{ categoria | nomeCategoria }}</div>
-                              </md-select-option>
-                            }
-                          </iu-select>
+                          @if (categoriaEmEdicaoId() === transacao.id) {
+                            <iu-select
+                              variant="outlined"
+                              [label]="t().comum.categoria"
+                              (change)="corrigirCategoria(transacao.id, $any($event.target).value)"
+                            >
+                              @for (
+                                categoria of opcoesCategoria(transacao.categoria);
+                                track categoria
+                              ) {
+                                <md-select-option
+                                  [value]="categoria"
+                                  [selected]="categoria === transacao.categoria"
+                                >
+                                  <div slot="headline">{{ categoria | nomeCategoria }}</div>
+                                </md-select-option>
+                              }
+                            </iu-select>
+                          } @else {
+                            <button
+                              type="button"
+                              class="botao-categoria"
+                              aria-haspopup="listbox"
+                              [value]="transacao.categoria"
+                              [attr.aria-label]="
+                                t().lista.categoriaDe(transacao.categoria | nomeCategoria)
+                              "
+                              (click)="
+                                editarCategoria(
+                                  transacao.id,
+                                  $any($event.currentTarget).parentElement
+                                )
+                              "
+                            >
+                              {{ transacao.categoria | nomeCategoria }}
+                            </button>
+                          }
                           @if (transacao.categoriaCorrigida) {
                             <iu-chip
                               variant="assist"
@@ -619,6 +660,17 @@
             </div>
           }
         </section>
+
+        @if (filtros.totalPaginas() > 1) {
+          <app-paginador
+            [pagina]="filtros.pagina()"
+            [totalPaginas]="filtros.totalPaginas()"
+            [inicio]="filtros.inicioDaPagina()"
+            [quantidade]="filtros.daPagina().length"
+            [total]="transacoesFiltradas().length"
+            (mudar)="mudarPagina($event)"
+          ></app-paginador>
+        }
       </section>
 
       <app-resumo-mes-categoria
@@ -629,23 +681,28 @@
         [descricao]="descricaoResumoCategoriasRecorte()"
       ></app-resumo-mes-categoria>
 
-      <app-painel-analises
-        [itensEvolucaoMeses]="itensEvolucaoMeses()"
-        [categoriasEvolucaoMeses]="categoriasEvolucaoMeses()"
-        [categoriaEvolucaoSelecionada]="categoriaEvolucaoSelecionada()"
-        [mediaEvolucaoMeses]="mediaEvolucaoMeses()"
-        [mesMaisAltoEvolucaoMeses]="mesMaisAltoEvolucaoMeses()"
-        [descricaoEvolucaoMeses]="descricaoEvolucaoMeses()"
-        [itensRecorrentes]="itensRecorrentes()"
-        [totalMensalRecorrentes]="totalMensalRecorrentes()"
-        [total12MesesRecorrentes]="total12MesesRecorrentes()"
-        [totalPorEtiqueta]="totalPorEtiqueta()"
-        (mudarCategoriaEvolucaoMeses)="atualizarCategoriaEvolucaoMeses($event)"
-        (abrirAno)="resumoAnoAberto.set(true)"
-        (dispensarRecorrente)="marcarComoNaoRecorrente($event)"
-        (renomearEtiqueta)="renomearEtiquetaGlobal($event)"
-        (removerEtiqueta)="removerEtiquetaGlobal($event)"
-      ></app-painel-analises>
+      <!-- Fica abaixo da lista: chega logo depois da primeira tela, para ela abrir mais rápido. -->
+      @defer (on immediate) {
+        <app-painel-analises
+          [itensEvolucaoMeses]="itensEvolucaoMeses()"
+          [categoriasEvolucaoMeses]="categoriasEvolucaoMeses()"
+          [categoriaEvolucaoSelecionada]="categoriaEvolucaoSelecionada()"
+          [mediaEvolucaoMeses]="mediaEvolucaoMeses()"
+          [mesMaisAltoEvolucaoMeses]="mesMaisAltoEvolucaoMeses()"
+          [descricaoEvolucaoMeses]="descricaoEvolucaoMeses()"
+          [itensRecorrentes]="itensRecorrentes()"
+          [totalMensalRecorrentes]="totalMensalRecorrentes()"
+          [total12MesesRecorrentes]="total12MesesRecorrentes()"
+          [totalPorEtiqueta]="totalPorEtiqueta()"
+          (mudarCategoriaEvolucaoMeses)="atualizarCategoriaEvolucaoMeses($event)"
+          (abrirAno)="resumoAnoAberto.set(true)"
+          (dispensarRecorrente)="marcarComoNaoRecorrente($event)"
+          (renomearEtiqueta)="renomearEtiquetaGlobal($event)"
+          (removerEtiqueta)="removerEtiquetaGlobal($event)"
+        ></app-painel-analises>
+      } @placeholder {
+        <div class="cartao lugar-das-analises" aria-hidden="true"></div>
+      }
     } @else {
       <section
         class="cartao estado-vazio-painel"
@@ -665,9 +722,13 @@
               data-testid="botao-carregar-exemplo"
               (clicked)="carregarExemplo()"
             ></iu-button>
-            <a class="link-exemplo" [href]="t().vazio.arquivoExemplo" download>{{
-              t().comum.baixarCsvExemplo
-            }}</a>
+            <a
+              class="link-exemplo"
+              [href]="t().vazio.arquivoExemplo"
+              download
+              (click)="baixarExemplo($event)"
+              >{{ t().comum.baixarCsvExemplo }}</a
+            >
           </div>
         </div>
         <section
@@ -951,16 +1012,25 @@
           }
         </section>
 
-        <app-importar-lote
-          [transacoesExistentes]="transacoes()"
-          (confirmar)="confirmarLoteImportacao($event)"
-        >
-          @if (transacoes().length > 0) {
-            <a class="link-exemplo" [href]="t().vazio.arquivoExemplo" download>{{
-              t().comum.baixarCsvExemplo
-            }}</a>
-          }
-        </app-importar-lote>
+        @defer (on immediate) {
+          <app-importar-lote
+            #importarLote
+            [transacoesExistentes]="transacoes()"
+            (confirmar)="confirmarLoteImportacao($event)"
+          >
+            @if (transacoes().length > 0) {
+              <a
+                class="link-exemplo"
+                [href]="t().vazio.arquivoExemplo"
+                download
+                (click)="baixarExemplo($event)"
+                >{{ t().comum.baixarCsvExemplo }}</a
+              >
+            }
+          </app-importar-lote>
+        } @placeholder {
+          <div class="cartao lugar-do-lote" aria-hidden="true"></div>
+        }
 
         @if (transacoes().length > 0) {
           <app-historico-importacoes

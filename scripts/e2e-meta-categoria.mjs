@@ -4,43 +4,16 @@
 // página confirmando que a meta persiste no navegador. Confere também que
 // 360px continua sem overflow com a seção de metas visível. Sobe `ng serve`
 // temporariamente e mata o servidor ao final (zero-serving).
-//
-// Playwright/Chromium: mesma convenção dos demais scripts/e2e-*.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { abrirNavegador } from './navegador.mjs';
 import { portaCompartilhada, subindoServidorProprio, matarServidorProprio } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_META_CATEGORIA_PORT ?? 4331);
 const url = `http://localhost:${port}`;
@@ -103,12 +76,9 @@ const servidor = subindoServidorProprio()
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
-    const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
+    const amostraCsv = path.join(root, 'fixtures', 'extrato-de-um-mes.csv');
     const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     await page.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
@@ -145,7 +115,7 @@ async function main() {
     const altBarra = (await page.locator('[data-testid="meta-linha-Transporte"] .meta-trilha').getAttribute('aria-label')) ?? '';
     assert('a barra de progresso tem role="img" com texto alternativo', altBarra.includes('Transporte'), altBarra);
 
-    // --- Reduzir a meta pra deixar "dentro" (dados-exemplo.csv tem 3 transações de Transporte,
+    // --- Reduzir a meta pra deixar "dentro" (o extrato de um mês tem 3 transações de Transporte,
     // total -130.90 -- meta de 200 dá 65.45%, abaixo do limiar de 80%).
     await page.fill('[data-testid="meta-input-Transporte"]', '200');
     await page.locator('[data-testid="meta-input-Transporte"]').dispatchEvent('change');

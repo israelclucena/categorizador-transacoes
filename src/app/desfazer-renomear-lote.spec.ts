@@ -70,7 +70,7 @@ describe('Desfazer depois de renomear categoria', () => {
     app.desfazerUltimaAcao();
 
     expect(achar(app, 'Mercado com farmacia').partes).toBeUndefined();
-    expect(app['anuncio']()).toContain('desfeito');
+    expect(app['anuncio']()).toContain('desfeita');
   });
 
   it('dividir, renomear duas categorias e desfazer as duas devolve os nomes das partes', () => {
@@ -87,7 +87,7 @@ describe('Desfazer depois de renomear categoria', () => {
     expect(inexistentes(app)).toEqual([]);
   });
 
-  it('só anuncia "desfeito" quando algo mudou', () => {
+  it('só anuncia "desfeita" quando algo mudou', () => {
     const app = abrir();
     app.importarCsv(CSV);
     app.atualizarNota(achar(app, 'Uber Trip').id, 'aeroporto');
@@ -97,7 +97,7 @@ describe('Desfazer depois de renomear categoria', () => {
 
     expect(achar(app, 'Uber Trip').nota).toBe('outra aba');
     expect(app['anuncio']()).toContain('nada a desfazer');
-    expect(app['anuncio']()).not.toContain('desfeito');
+    expect(app['anuncio']()).not.toContain('desfeita');
   });
 });
 

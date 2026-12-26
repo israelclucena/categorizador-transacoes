@@ -3,45 +3,14 @@
 // apagar pede confirmação inline e também reclassifica; Ctrl+Z desfaz a
 // remoção (regra E categoria da transação voltam). Sobe `ng serve`
 // temporariamente e mata o servidor ao final (zero-serving).
-//
-// Playwright/Chromium: mesma convenção dos demais scripts/e2e-*.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { abrirNavegador } from './navegador.mjs';
 import { portaCompartilhada, subindoServidorProprio, matarServidorProprio } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-// Resolve já no topo: sem Playwright o script falha (ou pula, só com
-// EVALS_PERMITIR_PULO=1) antes de subir qualquer servidor.
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_REGRAS_PORT ?? 4327);
 const url = `http://localhost:${port}`;
@@ -97,10 +66,7 @@ const servidor = subindoServidorProprio()
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
     const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1280, height: 1100 } });
     await page.goto(url);
@@ -128,7 +94,7 @@ async function main() {
     const chegouNaLinha0 = await tabAte(page, primeiraLinhaId);
     assert('Tab chega na 1a linha da tabela de transações', chegouNaLinha0);
     const categoriaOriginal = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       primeiraLinhaId,
     );
     await page.keyboard.press('Enter');
@@ -137,11 +103,11 @@ async function main() {
     await delay(150);
     await page.keyboard.press('Enter');
     await page.waitForFunction(
-      (args) => document.querySelector(`[data-testid="${args.testid}"] md-outlined-select`)?.value !== args.antes,
+      (args) => document.querySelector(`[data-testid="${args.testid}"] :is(md-outlined-select, .botao-categoria)`)?.value !== args.antes,
       { testid: primeiraLinhaId, antes: categoriaOriginal },
     );
     const categoriaCorrigida = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       primeiraLinhaId,
     );
     assert(
@@ -166,11 +132,11 @@ async function main() {
     await delay(150);
     await page.keyboard.press('Enter');
     await page.waitForFunction(
-      (args) => document.querySelector(`[data-testid="${args.testid}"] md-outlined-select`)?.value !== args.antes,
+      (args) => document.querySelector(`[data-testid="${args.testid}"] :is(md-outlined-select, .botao-categoria)`)?.value !== args.antes,
       { testid: `regra-categoria-${regraId}`, antes: categoriaRegraAntes },
     );
     const categoriaRegraDepois = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       `regra-categoria-${regraId}`,
     );
     assert(
@@ -187,13 +153,13 @@ async function main() {
     let categoriaTransacaoAposEditar;
     try {
       await page.waitForFunction(
-        (args) => document.querySelector(`[data-testid="${args.testid}"] md-outlined-select`)?.value === args.esperado,
+        (args) => document.querySelector(`[data-testid="${args.testid}"] :is(md-outlined-select, .botao-categoria)`)?.value === args.esperado,
         { testid: primeiraLinhaId, esperado: categoriaRegraDepois },
       );
       categoriaTransacaoAposEditar = categoriaRegraDepois;
     } catch {
       categoriaTransacaoAposEditar = await page.evaluate(
-        (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+        (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
         primeiraLinhaId,
       );
     }
@@ -222,13 +188,13 @@ async function main() {
     let categoriaTransacaoAposApagar;
     try {
       await page.waitForFunction(
-        (args) => document.querySelector(`[data-testid="${args.testid}"] md-outlined-select`)?.value === args.esperado,
+        (args) => document.querySelector(`[data-testid="${args.testid}"] :is(md-outlined-select, .botao-categoria)`)?.value === args.esperado,
         { testid: primeiraLinhaId, esperado: categoriaOriginal },
       );
       categoriaTransacaoAposApagar = categoriaOriginal;
     } catch {
       categoriaTransacaoAposApagar = await page.evaluate(
-        (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+        (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
         primeiraLinhaId,
       );
     }
@@ -246,13 +212,13 @@ async function main() {
     let categoriaTransacaoAposDesfazer;
     try {
       await page.waitForFunction(
-        (args) => document.querySelector(`[data-testid="${args.testid}"] md-outlined-select`)?.value === args.esperado,
+        (args) => document.querySelector(`[data-testid="${args.testid}"] :is(md-outlined-select, .botao-categoria)`)?.value === args.esperado,
         { testid: primeiraLinhaId, esperado: categoriaRegraDepois },
       );
       categoriaTransacaoAposDesfazer = categoriaRegraDepois;
     } catch {
       categoriaTransacaoAposDesfazer = await page.evaluate(
-        (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+        (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
         primeiraLinhaId,
       );
     }
@@ -263,7 +229,7 @@ async function main() {
     );
 
     const textoAnuncioUndo = await page.locator('[data-testid="anuncio-correcao"]').innerText();
-    assert('aria-live anuncia o desfazer da remoção da regra', textoAnuncioUndo.toLowerCase().includes('desfeito'), textoAnuncioUndo);
+    assert('aria-live anuncia o desfazer da remoção da regra', textoAnuncioUndo.toLowerCase().includes('desfeita'), textoAnuncioUndo);
 
     await page.close();
   } finally {

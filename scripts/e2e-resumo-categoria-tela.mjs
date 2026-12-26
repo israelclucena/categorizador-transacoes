@@ -6,45 +6,16 @@
 // (valor + % do recorte, role="img" com texto alternativo), a troca de mês
 // e 360px sem overflow com as barras visíveis. Sobe `ng serve`
 // temporariamente e mata o servidor ao final (zero-serving).
-//
-// Playwright/Chromium: mesma convenção de scripts/capture-screenshots.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, abrirRecolhido } from './e2e-shared-server.mjs';
+import { abrirNavegador } from './navegador.mjs';
+import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, abrirRecolhido, trocarCategoria } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-// Resolve já no topo: sem Playwright o script falha (ou pula, só com
-// EVALS_PERMITIR_PULO=1) antes de subir qualquer servidor.
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_RESUMO_CATEGORIA_PORT ?? 4327);
 const url = `http://localhost:${port}`;
@@ -107,12 +78,9 @@ const servidor = subindoServidorProprio()
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
-    const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
+    const amostraCsv = path.join(root, 'fixtures', 'extrato-de-um-mes.csv');
     const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
     // O painel "Como usar" abre sozinho na primeira visita e intercepta
     // cliques deste fluxo, que não testa onboarding -- marca como já visto
@@ -161,7 +129,7 @@ async function main() {
     const primeiraBarraFill = page.locator('[data-testid^="barra-resumo-mes-categoria-"] .barra-fill').first();
     assert('ao menos uma barra tem largura > 0%', parseFloat((await primeiraBarraFill.evaluate((el) => el.style.width)) || '0') > 0);
 
-    // --- Estado ANTES da correção: dados-exemplo.csv tem 3 transações de
+    // --- Estado ANTES da correção: o extrato de um mês tem 3 transações de
     // Transporte (Uber, Posto, 99App) e 3 de Lazer (Netflix, Cinema, Spotify).
     const transporteAntes = await linhaResumo(page, 'Transporte');
     const lazerAntes = await linhaResumo(page, 'Lazer');
@@ -169,12 +137,12 @@ async function main() {
     assert('Lazer tem 3 transações antes da correção', lazerAntes?.quantidade === 3, JSON.stringify(lazerAntes));
 
     // --- Corrige 1 transação: "Uber Trip Centro" (Transporte) -> Lazer
-    await page.waitForSelector('.painel-tabela [data-testid^="categoria-"] md-outlined-select');
+    await page.waitForSelector('.painel-tabela .botao-categoria');
     const linhaUber = page.locator('.tabela-transacoes tbody tr', { hasText: 'Uber Trip Centro' });
     const testidUber = await linhaUber.locator('[data-testid^="categoria-"]').getAttribute('data-testid');
-    await definirValorSelect(page, testidUber, 'Lazer');
+    await trocarCategoria(page, linhaUber, 'Lazer');
     await page.waitForFunction(
-      (t) => document.querySelector(`[data-testid="${t}"] md-outlined-select`)?.value === 'Lazer',
+      (t) => document.querySelector(`[data-testid="${t}"] :is(md-outlined-select, .botao-categoria)`)?.value === 'Lazer',
       testidUber,
     );
 

@@ -8,13 +8,15 @@
 .seletor-idioma {
   position: relative;
   display: inline-flex;
-  height: 2rem;
+  /* 44 px de botão mais a borda. */
+  height: 46px;
   border: 1px solid var(--md-sys-color-outline);
   border-radius: 999px;
   overflow: hidden;
 }
 
 button {
+  min-width: 44px;
   padding: 0 0.7rem;
   border: 0;
   background: transparent;

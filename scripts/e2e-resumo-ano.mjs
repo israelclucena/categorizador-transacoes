@@ -6,8 +6,7 @@
 // Uso: precisa de `npm run build` antes. node scripts/e2e-resumo-ano.mjs
 // Com PRINTS_DIR=<pasta>, salva os prints das telas conferidas.
 import { createRequire } from 'node:module';
-import { mkdirSync, readdirSync } from 'node:fs';
-import os from 'node:os';
+import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EN } from '../src/app/idioma/textos.en.ts';
@@ -15,29 +14,16 @@ import { PT } from '../src/app/idioma/textos.pt.ts';
 import { TEXTOS_ANO } from '../src/app/idioma/textos-ano.ts';
 import { TEXTOS_IMPRESSAO } from '../src/app/idioma/textos-impressao.ts';
 import { acharPortugues, lerTela, palavrasSoDoPortugues } from '../src/app/testes/portugues-na-tela.ts';
-import { abrirRecolhido, lerReais } from './e2e-shared-server.mjs';
+import { abrirRecolhido, lerReais, secoesProntas } from './e2e-shared-server.mjs';
 import { CHEIO, DOZE, csvDeExemplo } from './extrato-do-ano.mjs';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { abrirNavegador } from './navegador.mjs';
 import { startServer } from './serve-dist.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const playwrightModule = resolvePlaywrightModule(root);
 const AXE_PATH = require.resolve('axe-core');
 const PRINTS = process.env.PRINTS_DIR;
 if (PRINTS) mkdirSync(PRINTS, { recursive: true });
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) throw new Error(`nenhum chromium-* encontrado em ${pwCache}; defina PW_EXECUTABLE`);
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const resultados = [];
 function assert(nome, condicao, detalhe = '') {
@@ -50,8 +36,7 @@ const SO_DO_PORTUGUES = palavrasSoDoPortugues({ ...PT, ano: TEXTOS_ANO.pt, impre
 
 const { server, port } = await startServer(0);
 const url = `http://localhost:${port}/`;
-const { chromium } = require(playwrightModule);
-const browser = await chromium.launch({ executablePath: resolveChromePath(), args: ['--no-sandbox'] });
+const browser = await abrirNavegador();
 
 async function visitante(locale, csv, { largura = 1440, tema = 'claro' } = {}) {
   const contexto = await browser.newContext({
@@ -87,6 +72,7 @@ const mudarSeletor = (page, testid, valor) =>
 
 async function assertAxe(page, onde) {
   await page.waitForTimeout(350); // animações do Material assentarem
+  await secoesProntas(page);
   await page.addScriptTag({ path: AXE_PATH });
   const violacoes = await page.evaluate(async () => {
     const { violations } = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] } });

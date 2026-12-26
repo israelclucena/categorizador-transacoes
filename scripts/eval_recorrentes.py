@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: bloco "Todo mês" (cobranças recorrentes/assinaturas) no resumo.
 
-Critérios (Protocolo Gerador-Avaliador, definidos antes de medir):
+Critérios (definidos antes de medir):
 1. RecorrenciaService existe e expõe `detectarRecorrentes` (agrupa por descrição
    normalizada sem dígitos, exige meses de calendário consecutivos e valor
    parecido dentro de tolerância) e `normalizarDescricaoRecorrente`.
@@ -29,9 +29,6 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
-
-exigir_playwright_ou_pular(PROJECT, __file__)
 
 SCRIPT_E2E = PROJECT / "scripts" / "e2e-recorrentes.mjs"
 FIXTURES_DIR = PROJECT / "fixtures" / "recorrentes"

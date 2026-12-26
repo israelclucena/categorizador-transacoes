@@ -39,3 +39,23 @@ if (proto && typeof proto.setFormValue !== 'function') {
   proto.validationMessage = '';
   proto.form = null;
 }
+
+/** O jsdom também não tem animações. O menu do Material espera o fim da animação para abrir e fechar: aqui
+ * ela termina na hora. */
+if (typeof Element.prototype.animate !== 'function') {
+  Element.prototype.animate = function (): Animation {
+    const animacao = Object.assign(new EventTarget(), { cancel: () => undefined });
+    queueMicrotask(() => animacao.dispatchEvent(new Event('finish')));
+    return animacao as unknown as Animation;
+  };
+}
+
+/** Nem responde a media queries. Os testes rodam como num computador: ponteiro fino e tela larga. */
+if (typeof window.matchMedia !== 'function') {
+  window.matchMedia = ((consulta: string) => ({
+    matches: consulta.includes('pointer: fine'),
+    media: consulta,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+}

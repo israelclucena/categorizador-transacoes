@@ -14,10 +14,18 @@ html:has(.tema-escuro) {
   color-scheme: dark;
 }
 
-/* Alvo de toque >=44px para remover uma regra: o botão "sm" do ng-m3 tem 32px, e a variável que
-   ele consome só pode ser sobrescrita de fora do escopo do componente. */
-.regra-acoes md-outlined-button.iu-btn--sm {
+/* Alvo de toque de 44px: o botão "sm" do ng-m3 tem 32px, e a variável que ele consome só pode ser sobrescrita
+   de fora do escopo do componente. */
+.iu-btn--sm {
+  --md-filled-button-container-height: 44px !important;
   --md-outlined-button-container-height: 44px !important;
+  --md-text-button-container-height: 44px !important;
+  --md-filled-button-container-shape: 22px !important;
+  --md-outlined-button-container-shape: 22px !important;
+  --md-text-button-container-shape: 22px !important;
+}
+
+.regra-acoes md-outlined-button.iu-btn--sm {
   --md-outlined-button-leading-space: 14px !important;
   --md-outlined-button-trailing-space: 14px !important;
 }
@@ -138,6 +146,9 @@ summary {
 }
 
 .link-exemplo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--md-sys-color-primary);
   text-underline-offset: 0.2em;
   font-size: 0.875rem;
@@ -149,9 +160,9 @@ summary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 1.5rem;
-  border-radius: 20px;
+  border-radius: 22px;
   border: 1px solid var(--md-sys-color-primary);
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
@@ -188,8 +199,8 @@ summary {
 iu-select {
   min-width: 10rem;
   text-align: left;
-  --md-outlined-field-top-space: 8px;
-  --md-outlined-field-bottom-space: 8px;
+  --md-outlined-field-top-space: 10px;
+  --md-outlined-field-bottom-space: 10px;
 }
 
 body iu-select md-outlined-select {
@@ -200,7 +211,7 @@ body iu-select md-outlined-select {
 .input-padrao {
   width: 100%;
   min-width: 0;
-  min-height: 40px;
+  min-height: 44px;
   border-radius: var(--md-sys-shape-corner-small);
   border: 1px solid var(--md-sys-color-outline);
   padding: 0.4rem 0.7rem;
@@ -439,6 +450,36 @@ td.numero.entrada {
   --md-outlined-select-text-field-container-shape: 8px;
 }
 
+/* A categoria de cada linha é um botão com a cara do seletor; o seletor só existe durante a edição e
+   ocupa o mesmo lugar. */
+.botao-categoria {
+  position: relative;
+  width: 10.5rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2rem 0 1rem;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.botao-categoria::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 2px);
+  right: 1rem;
+  border: 5px solid transparent;
+  border-top-color: var(--md-sys-color-on-surface-variant);
+}
+
 .celula-categoria {
   display: flex;
   align-items: center;
@@ -483,7 +524,7 @@ td.numero.entrada {
   .tabela-transacoes .coluna-etiquetas input,
   .tabela-transacoes .coluna-nota input {
     width: 7.5rem;
-    min-height: 36px;
+    min-height: 44px;
     margin-left: -0.7rem;
     padding: 0.4rem 0.7rem;
     font-size: 0.875rem;
@@ -556,7 +597,7 @@ td.numero.entrada {
     margin-top: 0.4rem;
   }
 
-  .celula-categoria iu-select {
+  .celula-categoria :is(iu-select, .botao-categoria) {
     flex: 1 1 auto;
     width: auto;
     max-width: 16rem;
@@ -573,7 +614,7 @@ td.numero.entrada {
 
   .tabela-transacoes .coluna-etiquetas input,
   .tabela-transacoes .coluna-nota input {
-    min-height: 40px;
+    min-height: 44px;
     border-color: var(--md-sys-color-outline-variant);
   }
 }
@@ -618,7 +659,7 @@ td.numero.entrada {
     flex-wrap: wrap;
   }
 
-  .celula-categoria iu-select {
+  .celula-categoria :is(iu-select, .botao-categoria) {
     flex-basis: 8.5rem;
   }
 

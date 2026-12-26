@@ -8,7 +8,7 @@ export type TipoAcaoDesfazer = 'correcao' | 'regra' | 'categoria' | 'divisao' | 
 
 export interface AcaoDesfazer {
   readonly tipo: TipoAcaoDesfazer;
-  /** Texto curto descrevendo a ação, usado no aviso "<descrição> desfeito." (só quando algo de fato mudou) */
+  /** Texto curto descrevendo a ação, usado no aviso "<descrição> desfeita." (só quando algo de fato mudou) */
   readonly descricao: string;
   /** Reverte o estado para como estava antes da ação. */
   readonly restaurar: () => void;

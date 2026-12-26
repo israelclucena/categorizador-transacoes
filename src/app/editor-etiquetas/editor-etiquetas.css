@@ -25,6 +25,7 @@
 .campo-nova-etiqueta {
   width: 100%;
   box-sizing: border-box;
+  min-height: 44px;
   font: inherit;
   font-size: 0.8rem;
   padding: 0.25rem 0.5rem;

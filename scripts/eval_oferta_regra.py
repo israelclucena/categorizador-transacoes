@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: oferecer criar regra generalizada ao corrigir categoria na mão.
 
-Critérios (definidos antes de avaliar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de avaliar):
 1. `node scripts/e2e-oferta-regra.mjs` cobre, em Chromium real e só com
    teclado (Tab/Enter/ArrowDown/Ctrl+Z):
    - corrigir a categoria de uma transação mostra a oferta "Aplicar a
@@ -32,10 +32,8 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 from testes_unidade import testes_passam  # noqa: E402
 
-exigir_playwright_ou_pular(PROJECT, __file__)
 SCRIPT = PROJECT / "scripts" / "e2e-oferta-regra.mjs"
 PORT = 4328
 MINIMO_ASSERTS = 14

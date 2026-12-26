@@ -11,49 +11,14 @@
 // correção com uma linha/select focado. Também confere que a ajuda "Como
 // usar" lista os dois atalhos novos. Sobe `ng serve` temporariamente e
 // mata o servidor ao final (zero-serving).
-//
-// Playwright/Chromium: mesma convenção dos demais scripts/e2e-*.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import {
-  portaCompartilhada,
-  subindoServidorProprio,
-  matarServidorProprio,
-} from './e2e-shared-server.mjs';
+import { abrirNavegador } from './navegador.mjs';
+import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, exemploFixo, secoesProntas } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-// Resolve já no topo: sem Playwright o script falha (ou pula, só com
-// EVALS_PERMITIR_PULO=1) antes de subir qualquer servidor.
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_NAVEGACAO_LINHAS_PORT ?? 4326);
 const url = `http://localhost:${port}`;
@@ -83,6 +48,8 @@ function assert(nome, condicao, detalhe = '') {
 }
 
 const TOTAL_LINHAS = 100;
+/** Quantas a tabela desenha de cada vez; as teclas andam pelas 100. */
+const POR_PAGINA = 50;
 
 /** CSV inventado com 100 linhas, para medir a travessia da tabela. */
 function csvCemLinhas() {
@@ -106,7 +73,7 @@ async function abrirCemLinhas(browser, viewport) {
   await page.click('[data-testid="botao-confirmar-importacao"]');
   await page.waitForFunction(
     (total) => document.querySelectorAll('.tabela-transacoes tbody tr').length === total,
-    TOTAL_LINHAS,
+    POR_PAGINA,
   );
   return page;
 }
@@ -159,17 +126,14 @@ async function conferirCemLinhasNoCelular(browser) {
   await celular.close();
 }
 
-/** Onde está o foco: linha (0 = primeira), coluna (null = a linha inteira) e o testid do elemento. */
+/** Onde está o foco: linha da lista inteira (0 = primeira), coluna (null = a linha inteira) e o testid do elemento. */
 function ondeEstaOFoco(page) {
   return page.evaluate(() => {
-    const linhas = [
-      ...document.querySelectorAll('.tabela-transacoes tbody tr:not(.linha-divisao)'),
-    ];
     const ativo = document.activeElement;
     const linha = ativo?.closest('tbody tr:not(.linha-divisao)');
     const celula = ativo?.closest('td');
     return {
-      linha: linhas.indexOf(linha),
+      linha: linha ? Number(linha.getAttribute('aria-rowindex')) - 2 : -1,
       coluna: celula && linha ? [...linha.children].indexOf(celula) : null,
       testid: ativo?.closest('[data-testid]')?.getAttribute('data-testid') ?? ativo?.tagName,
       controle: ativo !== linha && ativo !== celula,
@@ -253,7 +217,7 @@ async function conferirEdicaoSoPorTeclado(page) {
   const id = foco.testid.replace('linha-transacao-', '');
   const categoria = () =>
     page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       `categoria-${id}`,
     );
 
@@ -403,7 +367,7 @@ async function conferirPainelDividirAberto(page) {
 /** O mouse continua direto: um clique usa o controle, sem precisar abrir a edição antes. */
 async function conferirMouse(page) {
   const linha = page.locator('.tabela-transacoes tbody tr').nth(4);
-  await linha.locator('md-outlined-select').click();
+  await linha.locator('.botao-categoria').click();
   await delay(250);
   assert(
     'um clique abre a lista de categorias',
@@ -450,8 +414,8 @@ async function conferirArvoreDeAcessibilidade(page, onde) {
     JSON.stringify([grade?.name, grade?.description]),
   );
   assert(
-    `${onde}: cabeçalho + ${TOTAL_LINHAS} linhas dentro da grade`,
-    linhas.length === TOTAL_LINHAS + 1,
+    `${onde}: cabeçalho + ${POR_PAGINA} linhas dentro da grade`,
+    linhas.length === POR_PAGINA + 1,
     `linhas=${linhas.length}`,
   );
   assert(
@@ -477,13 +441,14 @@ async function conferirArvoreDeAcessibilidade(page, onde) {
   );
   assert(
     `${onde}: categoria, "Dividir", etiqueta e nota continuam na árvore fora da edição`,
-    ['combobox:Categoria', 'button:Dividir'].every((item) =>
+    ['button:Categoria: ', 'button:Dividir'].every((item) =>
       controles.some((c) => c.startsWith(item)),
     ) &&
       controles.some((c) => c.includes('Nova etiqueta para')) &&
       controles.some((c) => c.includes('Nota de')),
     JSON.stringify(controles),
   );
+  await secoesProntas(page);
   await page.addScriptTag({ path: path.join(root, 'node_modules', 'axe-core', 'axe.min.js') });
   // Nos dois temas, com a linha em repouso e com ela em edição e o painel "Dividir" aberto.
   for (const estado of ['em repouso', 'em edição']) {
@@ -523,12 +488,10 @@ const servidor = subindoServidorProprio()
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
     const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1280, height: 900 } });
+    await exemploFixo(page);
     await page.goto(url);
 
     // --- Primeira visita: fecha o painel "Como usar" só com teclado.
@@ -564,7 +527,7 @@ async function main() {
       `obtido ${idsLinhas.length}`,
     );
 
-    // --- Correção do bug real (medido 23/12, card): carregar a 1a transação da sessão destruía
+    // --- Correção do bug real (medido): carregar a 1a transação da sessão destruía
     // o botão focado e o navegador perdia o rasto de onde continuar o Tab -- a navegação seguinte
     // pulava pro painel de categorias e só voltava pro topo da página depois de passar por TODAS
     // as categorias e regras (48 Tabs reais até a 1a linha). A correção move o foco
@@ -678,7 +641,7 @@ async function main() {
 
     // --- Enter na linha focada abre o seletor de categoria DAQUELA linha.
     const categoriaAntes = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       idsLinhas[0],
     );
     await page.keyboard.press('Enter');
@@ -700,12 +663,12 @@ async function main() {
     await page.keyboard.press('Enter');
     await page.waitForFunction(
       (args) =>
-        document.querySelector(`[data-testid="${args.testid}"] md-outlined-select`)?.value !==
+        document.querySelector(`[data-testid="${args.testid}"] :is(md-outlined-select, .botao-categoria)`)?.value !==
         args.antes,
       { testid: idsLinhas[0], antes: categoriaAntes },
     );
     const categoriaDepois = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       idsLinhas[0],
     );
     assert(
@@ -741,7 +704,7 @@ async function main() {
     await page.keyboard.press('Control+z');
     await delay(300);
     const categoriaAposUndo = await page.evaluate(
-      (testid) => document.querySelector(`[data-testid="${testid}"] md-outlined-select`)?.value,
+      (testid) => document.querySelector(`[data-testid="${testid}"] :is(md-outlined-select, .botao-categoria)`)?.value,
       idsLinhas[0],
     );
     assert(
@@ -752,7 +715,7 @@ async function main() {
     const textoAnuncioUndo = await page.locator('[data-testid="anuncio-correcao"]').innerText();
     assert(
       'aria-live anuncia o desfazer',
-      textoAnuncioUndo.toLowerCase().includes('desfeito'),
+      textoAnuncioUndo.toLowerCase().includes('desfeita'),
       `texto="${textoAnuncioUndo}"`,
     );
 

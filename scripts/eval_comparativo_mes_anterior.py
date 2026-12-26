@@ -3,7 +3,7 @@
 anterior", na área de resumo do mês selecionado (página de resumo de
 impressão).
 
-Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de rodar):
 1. A UI expõe a seção comparativa (`folha-resumo-comparativo`) com a tabela
    acessível (`tabela-comparativo-categorias`, cabeçalhos Categoria/Atual/
    Anterior/Diferença/Sinal) e os destaques de maiores altas/quedas.
@@ -34,7 +34,7 @@ Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
 
 Nota: roda o e2e desta funcionalidade e os dois evals vizinhos diretamente
 tocados (contraste e resumo mensal) -- não a bateria completa do projeto
-(isso é `npm run evals`, chamado uma única vez ao fechar o card).
+(isso é `npm run evals`, que roda a bateria inteira).
 
 Uso: python3 scripts/eval_comparativo_mes_anterior.py
 """
@@ -49,10 +49,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-# Sem Playwright este eval FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(ROOT, __file__)
 E2E_SCRIPT = ROOT / "scripts" / "e2e-comparativo-mes-anterior.mjs"
 PORT = 4329
 MINIMO_ASSERTS = 10
@@ -101,8 +98,8 @@ def check_token_cor() -> None:
         "--md-sys-color-sucesso definido no tema claro": "--md-sys-color-sucesso: #146c2e;" in texto,
         "--md-sys-color-sucesso definido no tema escuro": "--md-sys-color-sucesso: #8fdb9a;" in texto,
         "--md-sys-color-sucesso forçado no CSS de impressão": texto.count("--md-sys-color-sucesso:") >= 3,
-        ".comparativo-subiu usa o token sucesso": ".comparativo-subiu {\n  color: var(--md-sys-color-sucesso);" in texto,
-        ".comparativo-caiu usa o token error (já provado em contraste AA)": ".comparativo-caiu {\n  color: var(--md-sys-color-error);" in texto,
+        ".comparativo-bom usa o token sucesso": ".comparativo-bom {\n  color: var(--md-sys-color-sucesso);" in texto,
+        ".comparativo-ruim usa o token error (já provado em contraste AA)": ".comparativo-ruim {\n  color: var(--md-sys-color-error);" in texto,
     }
     ok = all(checks.values())
     record("app.css define e usa o token de cor do comparativo nos 2 temas + impressão", ok, str(checks))
@@ -129,7 +126,7 @@ def check_spec_coverage() -> None:
     }
     ok = num_casos >= 8 and all(casos_pedidos.values())
     record(
-        "app.spec.ts: bloco do comparativo com >=8 specs cobrindo os 5 casos do card",
+        "app.spec.ts: bloco do comparativo com >=8 specs cobrindo os 5 casos",
         ok,
         f"casos={num_casos} casos_pedidos={casos_pedidos}",
     )

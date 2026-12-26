@@ -53,6 +53,27 @@ export class FiltroTransacoesComponent {
   readonly valorMaxChange = output<string>();
   readonly limpar = output<void>();
 
+  /** A saída `change` do `iu-checkbox` tem o nome do evento do navegador, e o Angular entrega os dois: o
+   * novo estado (true ou false) e, logo depois, o evento em si. Só o primeiro diz se foi marcado; tratar o
+   * segundo como "marcado" impediria desmarcar. */
+  protected aoAlternarCategoria(categoria: Categoria, selecionada: unknown): void {
+    if (typeof selecionada === 'boolean') {
+      this.categoriaToggle.emit({ categoria, selecionada });
+    }
+  }
+
+  protected aoAlternarEtiqueta(etiqueta: string, selecionada: unknown): void {
+    if (typeof selecionada === 'boolean') {
+      this.etiquetaToggle.emit({ etiqueta, selecionada });
+    }
+  }
+
+  protected aoAlternarSemCategoria(selecionada: unknown): void {
+    if (typeof selecionada === 'boolean') {
+      this.somenteSemCategoriaChange.emit(selecionada);
+    }
+  }
+
   /** Os filtros menos usados ficam recolhidos para a lista aparecer logo; abrem sozinhos quando um
    * deles está valendo, e só a pessoa fecha. */
   protected readonly maisFiltrosAbertos = signal(false);

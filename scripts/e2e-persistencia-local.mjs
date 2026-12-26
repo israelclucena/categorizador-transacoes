@@ -5,38 +5,14 @@
 // para confirmar que a limpeza também sobrevive ao reload.
 // Mesma convenção de zero-serving/Chromium compartilhado das demais suites
 // e2e deste projeto (ver e2e-fluxo-completo.mjs).
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { abrirRecolhido, apareceu, matarServidorProprio, portaCompartilhada, subindoServidorProprio } from './e2e-shared-server.mjs';
+import { abrirNavegador } from './navegador.mjs';
+import { abrirRecolhido, apareceu, matarServidorProprio, portaCompartilhada, subindoServidorProprio, trocarCategoria, exemploFixo } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_PERSISTENCIA_PORT ?? 4330);
 const url = `http://localhost:${port}`;
@@ -86,16 +62,14 @@ const servidor = subindoServidorProprio()
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
     const context = await browser.newContext({ locale: 'pt-BR', viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     await page.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });
+    await exemploFixo(page);
     await page.goto(url);
 
     assert('aviso discreto de privacidade visível antes de importar nada', await apareceu(page, '[data-testid="aviso-privacidade-local"]'));
@@ -111,18 +85,9 @@ async function main() {
     const primeiraLinha = linhasTabela.first();
     const testidLinha = await primeiraLinha.getAttribute('data-testid'); // 'linha-transacao-<id>'
     const idTransacao = testidLinha.replace('linha-transacao-', '');
-    const seletorCategoria = `[data-testid="categoria-${idTransacao}"] md-outlined-select`;
-
-    await page.evaluate((sel) => {
-      const select = document.querySelector(sel);
-      const opcaoDiferente = Array.from(select?.querySelectorAll('md-select-option') ?? [])
-        .map((o) => o.value)
-        .find((v) => v && v !== select.value);
-      if (opcaoDiferente) {
-        select.value = opcaoDiferente;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-    }, seletorCategoria);
+    const seletorCategoria = `[data-testid="categoria-${idTransacao}"] :is(md-outlined-select, .botao-categoria)`;
+    const categoriaInicial = await page.evaluate((sel) => document.querySelector(sel).value, seletorCategoria);
+    await trocarCategoria(page, primeiraLinha, categoriaInicial === 'Lazer' ? 'Moradia' : 'Lazer');
     const categoriaCorrigida = await page.evaluate((sel) => document.querySelector(sel)?.value, seletorCategoria);
 
     // Escolhe um mês específico no filtro.

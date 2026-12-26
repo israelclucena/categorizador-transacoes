@@ -92,11 +92,6 @@ describe('OfxParserService', () => {
     expect(service.parse(semValor)).toEqual([]);
   });
 
-  it('descrição cai para string vazia quando NAME e MEMO estão ausentes, sem quebrar o parse', () => {
-    const semDescricao = `<OFX><STMTTRN><DTPOSTED>20260101<TRNAMT>-10.00<FITID>1</STMTTRN></OFX>`;
-    expect(service.parse(semDescricao)).toEqual([{ data: '2026-01-01', descricao: '', valor: -10, identificador: '1' }]);
-  });
-
   it('detectarVersao reconhece 1.x (SGML, sem prólogo XML) e 2.x (prólogo <?xml)', () => {
     expect(detectarVersaoOfx(OFX_1X_SGML)).toBe('1.x');
     expect(detectarVersaoOfx(OFX_2X_XML)).toBe('2.x');

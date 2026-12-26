@@ -2,7 +2,7 @@
 """Eval: meta mensal por categoria com progresso, no painel "Resumo por
 categoria".
 
-Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de rodar):
 1. A UI expõe a seção de metas (`data-testid="metas-categoria"`), com um
    campo de meta opcional por categoria e, quando há meta definida, uma
    barra de progresso (role="img" + aria-label) e um estado com TEXTO e
@@ -40,9 +40,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-exigir_playwright_ou_pular(ROOT, __file__)
 E2E_SCRIPT = ROOT / "scripts" / "e2e-meta-categoria.mjs"
 PORT = 4331
 MINIMO_ASSERTS = 14

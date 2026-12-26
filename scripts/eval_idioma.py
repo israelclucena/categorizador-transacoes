@@ -24,9 +24,6 @@ from pathlib import Path
 
 PROJ = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
-
-exigir_playwright_ou_pular(PROJ, __file__)
 
 resultados: list[bool] = []
 

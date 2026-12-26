@@ -5,44 +5,13 @@
 // verifica estrutura (3 passos, screenshot real carregada, link pra demo
 // local), contraste AA e ausência de overflow horizontal. Fecha servidor
 // e browser ao final (zero-serving).
-//
-// Playwright/Chromium: mesma convenção de scripts/e2e-fluxo-completo.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
-import { readdirSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer } from './serve-dist.mjs';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { abrirNavegador } from './navegador.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const apresentacaoDir = path.join(root, 'public', 'apresentacao');
-
-// Resolve já no topo: sem Playwright o script falha (ou pula, só com
-// EVALS_PERMITIR_PULO=1) antes de subir qualquer servidor.
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const resultados = [];
 function assert(nome, condicao, detalhe = '') {
@@ -112,9 +81,7 @@ const PAGINAS = [
 ];
 
 try {
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
     for (const { arquivo, nome } of PAGINAS) {
       const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 360, height: 760 } });
@@ -132,7 +99,7 @@ try {
       assert(`[${nome}] captura da demo carrega de fato (não é imagem quebrada)`, larguraNatural > 0, `naturalWidth=${larguraNatural}`);
 
       const linkDemo = page.locator('a[href="../index.html"]').first();
-      assert(`[${nome}] link relativo pra demo local presente`, (await linkDemo.count()) > 0);
+      assert(`[${nome}] link relativo pra demo presente`, (await linkDemo.count()) > 0);
 
       await assertContraste(page, `[${nome}] contraste AA — tagline do hero`, '.hero__tagline', 4.5);
       await assertContraste(page, `[${nome}] contraste AA — texto do passo`, '.passo__texto', 4.5);

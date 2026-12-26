@@ -2,7 +2,7 @@
 """Eval: resumo por categoria abaixo da tabela de transações, na tela
 principal.
 
-Critérios (definidos antes de rodar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de rodar):
 1. A UI expõe o painel (`data-testid="painel-resumo-mes-categoria"`) e a
    tabela de resumo (`tabela-resumo-mes-categoria`) com caption e
    cabeçalhos Categoria/Total/Quantidade/% do recorte -- tabela acessível.
@@ -42,10 +42,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-# Sem Playwright este eval FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(ROOT, __file__)
 E2E_SCRIPT = ROOT / "scripts" / "e2e-resumo-categoria-tela.mjs"
 PORT = 4327
 MINIMO_ASSERTS = 10

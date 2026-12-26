@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: criar, renomear e arquivar categorias.
 
-Critérios (definidos antes de avaliar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de avaliar):
 1. CategoriesService existe: criar/renomear/arquivar/desarquivar/
    opcoesParaSelecao/restaurarCategorias/restaurarPadrao, persistido via
    PersistenceService (localStorage), sem depender de uma lista fixa.
@@ -33,6 +33,7 @@ import sys
 from pathlib import Path
 
 from mutacao import teste_pega_defeito
+from codigo_da_tela import codigo_da_tela  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 ANSI_PATTERN = re.compile(r"\x1b\[[0-9;]*m")
@@ -89,7 +90,7 @@ def check_cascata_renomear() -> None:
     if not app_ts.exists() or not rules_ts.exists():
         record("renomear propaga pra transações e regras", False, "arquivo ausente")
         return
-    texto_app = app_ts.read_text(encoding="utf-8")
+    texto_app = codigo_da_tela(ROOT)
     texto_rules = rules_ts.read_text(encoding="utf-8")
     checks = {
         "RulesService expõe renomearCategoriaEmRegras": "renomearCategoriaEmRegras" in texto_rules,
@@ -101,7 +102,7 @@ def check_cascata_renomear() -> None:
         ),
         "desfazer de renomear restaura categorias + transações + regras": bool(
             re.search(
-                r"restaurar:\s*\(\)\s*=>\s*\{[\s\S]{0,400}desfazerRenomeacao[\s\S]{0,300}propagarRenomeacao\(novoNome\.trim\(\), nomeAnterior\)",
+                r"\(\)\s*=>\s*\{[\s\S]{0,400}desfazerRenomeacao[\s\S]{0,300}propagarRenomeacao\(novoNome\.trim\(\), nomeAnterior\)",
                 texto_app,
             )
         ),

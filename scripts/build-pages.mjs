@@ -18,8 +18,10 @@
 // Base href configurável via BASE_HREF (padrão "./", igual ao `ng build`
 // hoje): aplica-se ao <base href> do app Angular dentro de app/.
 //   - "./" (padrão): relativo ao próprio diretório do index.html do app
-//     (app/) -- funciona em qualquer subcaminho sem precisar saber o
-//     caminho final, inclusive aberto via file://.
+//     (app/) -- funciona em qualquer subcaminho servido por um servidor
+//     estático simples, sem precisar saber o caminho final (aberto via
+//     file:// direto NÃO funciona: o navegador bloqueia por CORS o
+//     script principal do bundle).
 //   - BASE_HREF="/categorizador-transacoes/" (ex.: GitHub Pages de
 //     projeto): vira "/categorizador-transacoes/app/" -- absoluto, porque
 //     o host serve o site nesse subcaminho fixo.

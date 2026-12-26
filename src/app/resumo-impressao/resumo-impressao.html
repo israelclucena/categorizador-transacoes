@@ -122,7 +122,7 @@
                   <h3>{{ t().impressao.maioresAltas }}</h3>
                   <ul>
                     @for (item of maioresAltasComparativo(); track item.categoria) {
-                      <li class="comparativo-subiu">
+                      <li class="comparativo-{{ item.efeito }}">
                         <span aria-hidden="true">{{ setaSinalComparativo(item.sinal) }}</span>
                         {{ item.categoria | nomeCategoria }}:
                         @if (item.diferencaPercentual === null) {
@@ -140,7 +140,7 @@
                   <h3>{{ t().impressao.maioresQuedas }}</h3>
                   <ul>
                     @for (item of maioresQuedasComparativo(); track item.categoria) {
-                      <li class="comparativo-caiu">
+                      <li class="comparativo-{{ item.efeito }}">
                         <span aria-hidden="true">{{ setaSinalComparativo(item.sinal) }}</span>
                         {{ item.categoria | nomeCategoria }}:
                         @if (item.diferencaPercentual === null) {
@@ -185,7 +185,7 @@
                         }}{{ item.diferencaPercentual! | percentual }}%)
                       }
                     </td>
-                    <td [attr.data-label]="t().impressao.sinal" class="comparativo-{{ item.sinal }}">
+                    <td [attr.data-label]="t().impressao.sinal" class="comparativo-{{ item.efeito }}">
                       <span aria-hidden="true">{{ setaSinalComparativo(item.sinal) }}</span>
                       {{ t().impressao.sinais[item.sinal] }}
                     </td>

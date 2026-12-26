@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: painel "Como usar" + atalhos de teclado.
 
-Critérios (definidos antes de implementar, Protocolo Gerador-Avaliador):
+Critérios (definidos antes de implementar):
 1. `npm run lint` (eslint, inclui a11y do Angular) passa sem erro.
 2. `npm test` (vitest) passa 100% — inclui os specs novos de
    AjudaService e do painel de ajuda em App, sem quebrar os preexistentes.
@@ -10,9 +10,10 @@ Critérios (definidos antes de implementar, Protocolo Gerador-Avaliador):
    automática na primeira visita, os 4 passos, a lista de atalhos,
    contraste AA, ausência de overflow em 360px, não-reabertura depois de
    fechado uma vez, reabertura pelo botão "Ajuda" e pelo atalho "?",
-   fechamento por Esc/clique fora/botão de fechar, e o guard que ignora
-   "?" com foco num campo editável — com no mínimo 15 asserts, e roda
-   verde em 2 rodadas consecutivas (detecta flake).
+   fechamento por Esc/clique fora/botão de fechar, o guard que ignora
+   "?" com foco num campo editável, e que em dispositivo touch (celular
+   de verdade, sem teclado físico) o painel NÃO abre sozinho — com no
+   mínimo 15 asserts, e roda verde em 2 rodadas consecutivas (detecta flake).
 5. Zero-serving: a porta usada pelo e2e fica livre depois de cada rodada.
 6. O screenshot 360px do painel de ajuda existe e foi gerado nesta rodada
    (mtime recente).
@@ -30,10 +31,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
 
-# Sem Playwright este eval FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(PROJECT, __file__)
 SCRIPT = PROJECT / "scripts" / "e2e-ajuda-atalhos.mjs"
 PORT = 4325
 MINIMO_ASSERTS = 15

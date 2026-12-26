@@ -73,9 +73,15 @@ describe('trocar de idioma no meio do uso', () => {
     expect(app['anuncio']()).toBe('The app is now in English.');
   });
 
-  it('os seletores de categoria mostram o nome no idioma novo e continuam com o mesmo valor', async () => {
+  it('a categoria aparece no idioma novo, com e sem o seletor aberto, e continua com o mesmo valor', async () => {
     await em('en');
+    const botao = tela.querySelector<HTMLButtonElement>('.botao-categoria')!;
+    expect([botao.value, botao.textContent!.trim(), botao.getAttribute('aria-label')]).toEqual(['Alimentação', 'Food', 'Category: Food']);
+    botao.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     const primeiro = tela.querySelector<HTMLElement & { value: string; displayText: string }>('.painel-tabela md-outlined-select')!;
+    await vi.waitFor(() => expect(primeiro.value).not.toBe(''));
     expect([primeiro.value, primeiro.displayText]).toEqual(['Alimentação', 'Food']);
     await em('pt');
     expect([primeiro.value, primeiro.displayText]).toEqual(['Alimentação', 'Alimentação']);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Eval: app instalável (PWA) e funcionando sem rede depois da 1ª visita.
 
-Critérios (Protocolo Gerador-Avaliador, definidos antes de medir):
+Critérios (definidos antes de medir):
 1. `public/manifest.webmanifest` existe, é JSON válido, e tem os campos
    exigidos (name, short_name, start_url, scope, display=standalone,
    theme_color, background_color) + pelo menos um ícone 192 e um 512 com
@@ -34,13 +34,10 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from documentacao import documentacao  # noqa: E402
 
 PROJ = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
-
-# Sem Playwright o passo 5 FALHA aqui (ou pula, só com EVALS_PERMITIR_PULO=1).
-exigir_playwright_ou_pular(PROJ, __file__)
 
 results: list[tuple[str, bool, str]] = []
 
@@ -129,8 +126,8 @@ check(
 shutil.rmtree(PROJ / "dist", ignore_errors=True)
 
 # 6. README (pt + en) documentam "Instalar como app"
-readme_pt = (PROJ / "README.md").read_text(encoding="utf-8")
-readme_en = (PROJ / "README.en.md").read_text(encoding="utf-8")
+readme_pt = documentacao(PROJ, "pt")
+readme_en = documentacao(PROJ, "en")
 docs_ok = "Instalar como app" in readme_pt and "Install as an app" in readme_en
 check('READMEs (pt + en) documentam "Instalar como app"/"Install as an app"', docs_ok)
 

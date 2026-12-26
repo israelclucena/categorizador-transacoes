@@ -4,7 +4,9 @@ import { RegistroCsv, SeparadorCsv, lerRegistros } from './csv-registros';
 import {
   FormatoNumerico,
   Lido,
-  colunaTrazMesPrimeiro,
+  DatasLidas,
+  OrdemDaData,
+  analisarDatas,
   detectarFormatoNumerico,
   lerData,
   lerValor,
@@ -34,6 +36,8 @@ export interface LinhaIgnorada {
 export interface LeituraCsv {
   linhas: LinhaCsv[];
   ignoradas: LinhaIgnorada[];
+  /** null quando as datas não deixam dúvida (aaaa-mm-dd). */
+  datas: DatasLidas | null;
 }
 
 type CampoDaLinha = 'data' | 'descricao' | 'valor' | 'debito' | 'credito';
@@ -71,7 +75,8 @@ interface ContextoLeitura {
   separador: SeparadorCsv;
   /** Arquivo exportado pelo próprio app: texto protegido contra fórmula e identificador no fim. */
   exportado: boolean;
-  mesPrimeiro: boolean;
+  ordemData: OrdemDaData;
+  datas: ReturnType<typeof analisarDatas>;
   numeros: FormatoNumerico;
   /** Alguns bancos já trazem o débito com sinal de menos. Com os dois sinais na mesma coluna, o
    * negativo pode ser estorno ou despesa. */
@@ -230,10 +235,23 @@ function mapearColunasPorNomeAproximado(nomes: string[]): ColunasPorNomeAproxima
   return { colunas: colunas.sort((a, b) => a.indice - b.indice), duvidosos };
 }
 
+/** Pela marca do começo ou, sem ela, pelos zeros: em UTF-16, toda letra comum tem um byte zero, sempre do
+ * mesmo lado. */
+function detectarUtf16(bytes: Uint8Array): 'utf-16le' | 'utf-16be' | null {
+  const [primeiro, segundo] = bytes;
+  if ((primeiro === 0xff && segundo === 0xfe) || (primeiro === 0xfe && segundo === 0xff)) {
+    return primeiro === 0xff ? 'utf-16le' : 'utf-16be';
+  }
+  const inicio = [...bytes.subarray(0, 200)];
+  const zeros = (lado: 0 | 1) => inicio.filter((byte, indice) => byte === 0 && indice % 2 === lado).length;
+  const minimo = inicio.length / 4;
+  return zeros(1) > minimo ? 'utf-16le' : zeros(0) > minimo ? 'utf-16be' : null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CsvParserService {
   /**
-   * Detecta separador (`,`/`;`) e mapeamento de colunas, procurando a linha de cabeçalho dentro
+   * Detecta separador (`,`, `;` ou tabulação) e mapeamento de colunas, procurando a linha de cabeçalho dentro
    * das primeiras linhas do arquivo (tolera linhas de preâmbulo antes da tabela, ver
    * `candidatosCabecalho`). Retorna null se o arquivo estiver vazio ou nenhuma linha tiver as
    * colunas obrigatórias (data + descrição + (valor OU débito/crédito)).
@@ -274,7 +292,7 @@ export class CsvParserService {
     const algumTipo = (serve: (texto?: string) => boolean) =>
       candidatas.find(({ indice }) => dados.some(({ campos }) => serve(campos[indice])));
     const valor = colunas.find(({ campo }) => campo === 'valor')!.indice;
-    const temNegativo = dados.some(({ campos }) => /[-−–]/.test(campos[valor] ?? ''));
+    const temNegativo = dados.some(({ campos }) => /[-−–(]/.test(campos[valor] ?? ''));
     // Sem nenhum valor negativo no arquivo, um tipo que fala de saída já põe em dúvida o que é receita.
     return algumTipo((texto) => lerTipo(texto) !== null) ?? (temNegativo ? null : algumTipo(falaDeSaida)) ?? null;
   }
@@ -319,11 +337,16 @@ export class CsvParserService {
     return faltando;
   }
 
-  /** Decodifica o conteúdo bruto do arquivo como texto: tenta UTF-8 primeiro; se aparecer o
+  /** Decodifica o conteúdo bruto do arquivo como texto: UTF-16 quando o arquivo diz ou dá sinal de que é
+   * (planilha salva como "Texto Unicode"); senão tenta UTF-8 primeiro; se aparecer o
    * caractere de substituição (U+FFFD), o arquivo não era UTF-8 válido — comum em extratos
    * exportados em Latin-1/Windows-1252 por sistemas de banco mais antigos — e decodifica de
    * novo como ISO-8859-1. */
   decodificarConteudo(buffer: ArrayBuffer): string {
+    const utf16 = detectarUtf16(new Uint8Array(buffer));
+    if (utf16) {
+      return new TextDecoder(utf16).decode(buffer);
+    }
     const utf8 = new TextDecoder('utf-8').decode(buffer);
     if (!utf8.includes('�')) {
       return utf8;
@@ -333,22 +356,22 @@ export class CsvParserService {
 
   /** Espera cabeçalho com colunas reconhecíveis (ver detectarFormato). Para saber quais linhas
    * ficaram de fora, use `ler`. */
-  parse(conteudo: string): LinhaCsv[] {
-    return this.ler(conteudo).linhas;
+  parse(conteudo: string, ordem?: OrdemDaData): LinhaCsv[] {
+    return this.ler(conteudo, ordem).linhas;
   }
 
   /** Lê as transações e diz quais linhas do arquivo ficaram de fora e por quê. Os formatos de
    * número, de data e o sinal do débito são decididos pela coluna inteira, antes de ler linha a
-   * linha. Sem cabeçalho reconhecido, devolve tudo vazio. */
-  ler(conteudo: string): LeituraCsv {
-    const leitura: LeituraCsv = { linhas: [], ignoradas: [] };
+   * linha; `ordem` é a escolhida pela pessoa para as datas. Sem cabeçalho reconhecido, devolve tudo vazio. */
+  ler(conteudo: string, ordem?: OrdemDaData): LeituraCsv {
+    const leitura: LeituraCsv = { linhas: [], ignoradas: [], datas: null };
     const formato = this.detectarFormato(conteudo);
     if (!formato) {
       return leitura;
     }
     const registros = lerRegistros(conteudo, formato.separador);
     const [cabecalho, ...dados] = registros.slice(formato.indiceCabecalho);
-    const contexto = this.analisarColunas(cabecalho, dados, formato);
+    const contexto = this.analisarColunas(cabecalho, dados, formato, ordem);
     for (const registro of dados) {
       const lida = this.lerLinha(registro, contexto);
       if ('valor' in lida) {
@@ -357,14 +380,18 @@ export class CsvParserService {
         leitura.ignoradas.push(linhaIgnorada(registro.linha, lida.motivo));
       }
     }
+    if (contexto.datas) {
+      const lidas = leitura.linhas.map(({ data }) => data).sort();
+      leitura.datas = { ...contexto.datas, de: lidas[0] ?? null, ate: lidas.at(-1) ?? null };
+    }
     return leitura;
   }
 
   /** Considera só as primeiras linhas como possível cabeçalho (preâmbulo típico de extrato de
    * banco tem poucas linhas: nome do banco, período, saldo; nunca dezenas). Cada linha é candidata
-   * com os dois separadores. */
+   * com cada separador. */
   private candidatosCabecalho(conteudo: string): CabecalhoCandidato[] {
-    const separadores: SeparadorCsv[] = [';', ','];
+    const separadores: SeparadorCsv[] = [';', ',', '\t'];
     return separadores
       .flatMap((separador) =>
         lerRegistros(conteudo, separador)
@@ -387,6 +414,7 @@ export class CsvParserService {
     cabecalho: RegistroCsv,
     dados: RegistroCsv[],
     formato: FormatoDetectado,
+    ordem?: OrdemDaData,
   ): ContextoLeitura {
     const indice = (campo: CampoCsv) =>
       formato.colunas.find((coluna) => coluna.campo === campo)?.indice ?? -1;
@@ -398,7 +426,8 @@ export class CsvParserService {
       largura: cabecalho.campos.reduce((ate, nome, i) => (nome !== '' ? i + 1 : ate), 0),
       separador: formato.separador,
       exportado: cabecalho.campos.join(';') === CABECALHO_EXPORTACAO,
-      mesPrimeiro: false,
+      ordemData: 'dia-mes',
+      datas: null,
       numeros: { decimal: null, tresCasas: false },
       sinalDebito: 'positivo',
       tipo: indice('tipo'),
@@ -416,7 +445,8 @@ export class CsvParserService {
     );
     const alinhados = dados.filter((registro) => this.motivoDesalinhada(registro, contexto) === null);
     const coluna = (posicao: number) => alinhados.map(({ campos }) => campos[posicao]);
-    contexto.mesPrimeiro = colunaTrazMesPrimeiro(coluna(contexto.data));
+    contexto.datas = analisarDatas(coluna(contexto.data), ordem);
+    contexto.ordemData = contexto.datas?.ordem ?? 'dia-mes';
     contexto.numeros = detectarFormatoNumerico(Object.values(contexto.dinheiro).flatMap(coluna));
     if ('debito' in contexto.dinheiro) {
       const debitos = coluna(contexto.dinheiro.debito)
@@ -488,7 +518,7 @@ export class CsvParserService {
       return { motivo: desalinhada };
     }
     const { campos } = registro;
-    const data = lerData(campos[contexto.data], contexto.mesPrimeiro);
+    const data = lerData(campos[contexto.data], contexto.ordemData);
     if ('motivo' in data) {
       return data;
     }

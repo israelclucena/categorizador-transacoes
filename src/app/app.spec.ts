@@ -121,17 +121,32 @@ describe('App — fluxo importar → categorizar → corrigir', () => {
     expect(csv.split('\n').length).toBe(4);
   });
 
-  it('cada select reflete a categoria real da transação (não só o modelo)', async () => {
+  it('cada linha mostra a categoria real; o seletor só existe na linha em edição e abre com a dela', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.componentInstance.importarCsv(CSV_EXEMPLO);
     fixture.detectChanges();
+    const nomes = () =>
+      [...fixture.nativeElement.querySelectorAll('.botao-categoria')].map((botao) => (botao as HTMLElement).textContent!.trim());
+    const seletores = () =>
+      [...fixture.nativeElement.querySelectorAll('.painel-tabela md-outlined-select')] as (HTMLElement & {
+        value: string;
+        updateComplete: Promise<boolean>;
+      })[];
 
-    const selects = Array.from(
-      fixture.nativeElement.querySelectorAll('.painel-tabela md-outlined-select'),
-    ) as Array<HTMLElement & { value: string; updateComplete: Promise<boolean> }>;
-    await Promise.all(selects.map((select) => select.updateComplete));
+    expect(nomes()).toEqual(['Transporte', 'Alimentação', 'Salário']);
+    expect(seletores()).toEqual([]);
 
-    expect(selects.map((select) => select.value)).toEqual(['Transporte', 'Alimentação', 'Salário']);
+    for (const [linha, categoria, outras] of [
+      [1, 'Alimentação', ['Transporte', 'Salário']],
+      [0, 'Transporte', ['Alimentação', 'Salário']],
+    ] as const) {
+      fixture.nativeElement.querySelectorAll('.celula-categoria')[linha].querySelector('.botao-categoria').click();
+      fixture.detectChanges();
+      expect(seletores().length).toBe(1);
+      await seletores()[0].updateComplete;
+      expect(seletores()[0].value).toBe(categoria);
+      expect(nomes()).toEqual(outras);
+    }
   });
 
   it('mostra o resumo com o número principal grande (total geral) após importar', () => {
@@ -1198,7 +1213,7 @@ describe('App — desfazer correção e desfazer regra (pilha em memória)', () 
     expect(app['regras']().length).toBe(0);
   });
 
-  it('desfazer mostra o aviso "desfeito" na região anunciada ao leitor de tela', () => {
+  it('desfazer mostra o aviso "desfeita" na região anunciada ao leitor de tela', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(CSV_EXEMPLO);
@@ -1207,7 +1222,7 @@ describe('App — desfazer correção e desfazer regra (pilha em memória)', () 
 
     app.desfazerUltimaAcao();
 
-    expect(app['anuncio']()).toContain('desfeito');
+    expect(app['anuncio']()).toContain('desfeita');
   });
 
   it('desfazer a edição do padrão de uma regra restaura o texto anterior', () => {
@@ -2900,12 +2915,14 @@ describe('App — evolução dos últimos meses por categoria (seção "Últimos
     expect(app['mesMaisAltoEvolucaoMeses']()?.valor).toBeCloseTo(-50, 2);
   });
 
-  it('a tela mostra a seção "Últimos meses" com a coluna de lacuna rotulada e a tabela equivalente', () => {
+  it('a tela mostra a seção "Últimos meses" com a coluna de lacuna rotulada e a tabela equivalente', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(`data,descricao,valor
 2026-01-05,Mercado Bom Preco,-100.00
 2026-03-05,Mercado Bom Preco,-200.00`);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const secao = fixture.nativeElement.querySelector('[data-testid="evolucao-meses"]');
@@ -2919,11 +2936,13 @@ describe('App — evolução dos últimos meses por categoria (seção "Últimos
     expect(tabela.textContent).toContain('sem dados');
   });
 
-  it('trocar a categoria no evento do componente filho atualiza a série exibida na tela', () => {
+  it('trocar a categoria no evento do componente filho atualiza a série exibida na tela', async () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;
     app.importarCsv(`data,descricao,valor
 2026-01-05,Uber Trip Centro,-50.00`);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     app.atualizarCategoriaEvolucaoMeses('Transporte');

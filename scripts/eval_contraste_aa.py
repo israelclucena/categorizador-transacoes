@@ -4,7 +4,7 @@ calculado (não "achismo visual") a partir da luminância relativa dos hex
 efetivamente declarados em `:host{...}` (tema claro) e
 `:host(.tema-escuro){...}` (tema escuro).
 
-Critérios (Protocolo Gerador-Avaliador, definidos antes de medir):
+Critérios (definidos antes de medir):
 1. Extrair os valores hex reais das custom properties M3 em app.css
    (não hardcodar hex fora do que o arquivo realmente declara), para
    OS DOIS temas.
@@ -39,8 +39,8 @@ PARES = [
     ("texto principal / surface", "corpo da página (:host)", "--md-sys-color-on-surface", "--md-sys-color-surface"),
     ("th tabela / surface-container", "th", "--md-sys-color-on-surface", "--md-sys-color-surface-container"),
     ("meta-estado perto / surface", ".meta-estado.perto (metas por categoria)", "--md-sys-color-tertiary", "--md-sys-color-surface"),
-    ("comparativo 'subiu' / surface", ".comparativo-subiu (comparativo do resumo mensal com o mês anterior)", "--md-sys-color-sucesso", "--md-sys-color-surface"),
-    ("comparativo 'caiu' / surface", ".comparativo-caiu (comparativo do resumo mensal com o mês anterior)", "--md-sys-color-error", "--md-sys-color-surface"),
+    ("comparativo 'subiu' / surface", ".comparativo-bom (comparativo do resumo mensal com o mês anterior)", "--md-sys-color-sucesso", "--md-sys-color-surface"),
+    ("comparativo 'caiu' / surface", ".comparativo-ruim (comparativo do resumo mensal com o mês anterior)", "--md-sys-color-error", "--md-sys-color-surface"),
     ("recorrentes-aviso / surface-container", ".recorrentes-aviso dentro de .recorrentes-item (bloco \"Todo mês\")", "--md-sys-color-error", "--md-sys-color-surface-container"),
     ("texto secundário / cartão", ".legenda-cartao, .resumo-frase", "--md-sys-color-on-surface-variant", "--md-sys-color-surface-container-lowest"),
     ("link e botão contornado / cartão", ".link-exemplo, .botao-arquivo.contornado", "--md-sys-color-primary", "--md-sys-color-surface-container-lowest"),

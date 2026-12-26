@@ -1,4 +1,4 @@
-/* Skip link clássico: fora da tela até receber foco, aí aparece por cima de tudo no
+/* Fora da tela até receber foco pelo teclado; aí aparece por cima de tudo no
    canto superior esquerdo. z-index alto o bastante pra ficar acima do cabeçalho. */
 :host {
   display: contents;
@@ -18,7 +18,8 @@
   transition: top 0.15s ease-in;
 }
 
-.link-pular-tabela:focus {
+/* Só para quem está no teclado: depois de um clique, o link tem o foco mas não cobre o cabeçalho. */
+.link-pular-tabela:focus-visible {
   top: 0.5rem;
   outline: none;
   box-shadow:

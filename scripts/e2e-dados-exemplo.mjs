@@ -3,45 +3,15 @@
 // no resumo com total, maior categoria e gráfico reais, sem precisar
 // escolher/baixar nenhum arquivo primeiro. Sobe `ng serve` temporariamente
 // e mata o servidor ao final (zero-serving).
-//
-// Playwright/Chromium: mesma convenção de scripts/capture-screenshots.mjs --
-// NUNCA roda `playwright install` neste projeto; reusa o Chromium já
-// instalado no ng-m3 (PW_PLAYWRIGHT/PW_EXECUTABLE) a partir do cache
-// compartilhado ~/.cache/ms-playwright.
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlaywrightModule } from './ng-m3-root.mjs';
+import { abrirNavegador } from './navegador.mjs';
 import { apareceu, lerReais, matarServidorProprio, portaCompartilhada, subindoServidorProprio } from './e2e-shared-server.mjs';
 
-const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-// Resolve já no topo: sem Playwright o script falha (ou pula, só com
-// EVALS_PERMITIR_PULO=1) antes de subir qualquer servidor.
-const playwrightModule = resolvePlaywrightModule(root);
-
-function resolveChromePath() {
-  if (process.env.PW_EXECUTABLE) return process.env.PW_EXECUTABLE;
-  if (process.env.PW_CHROME) return process.env.PW_CHROME;
-  const pwCache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  const dir = readdirSync(pwCache)
-    .filter((d) => d.startsWith('chromium-') && !d.includes('headless'))
-    .sort()
-    .pop();
-  if (!dir) {
-    throw new Error(
-      `nenhum chromium-* encontrado em ${pwCache} -- NÃO rode "playwright install" ` +
-        'neste cache compartilhado; defina PW_EXECUTABLE ou instale num ' +
-        'PLAYWRIGHT_BROWSERS_PATH próprio.',
-    );
-  }
-  return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
-}
 
 const port = portaCompartilhada() ?? Number(process.env.E2E_DEMO_PORT ?? 4326);
 const url = `http://localhost:${port}`;
@@ -131,16 +101,15 @@ const servidor = subindoServidorProprio()
 
 async function main() {
   await waitForServer(url);
-
-  const { chromium } = require(playwrightModule);
-  const executablePath = resolveChromePath();
-  const browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  const browser = await abrirNavegador();
   try {
     const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
     const linhasAmostra = readFileSync(amostraCsv, 'utf8')
       .trim()
       .split(/\r?\n/)
       .slice(1); // sem cabeçalho
+    // O exemplo é trazido para hoje; com o relógio no fim do último mês do arquivo, entra inteiro e sem mudar data.
+    const maiorGastoEsperado = 5602.85; // Moradia: 4 aluguéis e 4 contas de energia
     const totalEsperado = linhasAmostra.reduce((soma, linha) => soma + Number(linha.split(',').pop()), 0);
 
     const page = await browser.newPage({ locale: 'pt-BR', viewport: { width: 1440, height: 900 } });
@@ -151,6 +120,7 @@ async function main() {
     await page.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });
+    await page.clock.setFixedTime(new Date('2026-01-28T12:00:00'));
     await page.goto(url);
 
     assert('estado vazio visível antes do clique', await apareceu(page, '[data-testid="estado-vazio"]'));
@@ -187,8 +157,33 @@ async function main() {
     assert(
       'resumo destaca o maior gasto (Moradia), não a maior receita',
       (await page.locator('.cartao-frase .resumo-frase').innerText()).includes('Moradia') &&
-        lerReais(await page.locator('[data-testid="resumo-maior-gasto"]').innerText()) === 1410.6,
+        lerReais(await page.locator('[data-testid="resumo-maior-gasto"]').innerText()) === maiorGastoEsperado,
+      await page.locator('[data-testid="resumo-maior-gasto"]').innerText(),
     );
+
+    // --- No primeiro clique, sem digitar nada: orçamento, evolução e comparação já têm o que mostrar.
+    assert('o orçamento do mês já aparece preenchido', (await page.inputValue('[data-testid="orcamento-input"]')) === '3.000,00');
+    const mesesNaEvolucao = await page.locator('app-evolucao-meses').innerText();
+    assert(
+      'a evolução mostra os 4 meses até hoje',
+      ['10/2025', '11/2025', '12/2025', '01/2026'].every((mes) => mesesNaEvolucao.includes(mes)),
+      mesesNaEvolucao,
+    );
+    const recorrentes = await page.locator('[data-testid="painel-recorrentes"]').innerText();
+    assert(
+      'só o que é mesmo mensal aparece em "Todo mês"',
+      ['Aluguel Apartamento', 'Conta Energia Eletrica', 'Netflix Assinatura', 'Spotify Premium'].every((nome) => recorrentes.includes(nome)) &&
+        !/Restaurante|Posto|Mercado|Supermercado|Uber/.test(recorrentes),
+      recorrentes,
+    );
+    await page.click('[data-testid="botao-abrir-resumo-impressao"]');
+    await page.waitForSelector('[data-testid="tabela-comparativo-categorias"]');
+    assert(
+      'o resumo do mês já compara com o mês anterior',
+      (await page.locator('[data-testid="tabela-comparativo-categorias"] tbody tr').count()) >= 4,
+    );
+    await page.click('[data-testid="botao-voltar-resumo-impressao"]');
+    await page.waitForSelector('.painel-tabela table');
 
     const barras = page.locator('[data-testid="barras-resumo-mes-categoria"] .barra-linha');
     assert('gráfico por categoria tem ao menos 1 barra', (await barras.count()) > 0);
@@ -211,6 +206,7 @@ async function main() {
     await pageMobile.addInitScript(() => {
       localStorage.setItem('categorizador-transacoes:ajuda-vista', '1');
     });
+    await pageMobile.clock.setFixedTime(new Date('2026-01-28T12:00:00'));
     await pageMobile.goto(url);
     await pageMobile.locator('[data-testid="botao-carregar-exemplo"]').click();
     await pageMobile.waitForSelector('[data-testid="painel-resumo"]');

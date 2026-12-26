@@ -24,9 +24,6 @@ Critérios (definidos antes de implementar):
 8. Zero-serving: a porta do e2e fica livre depois de rodar.
 9. Limite de 16kB por arquivo de componente (CSS do componente novo).
 10. Fixtures novas (fixtures/lote/) são sintéticas (sem dado real).
-11. Sem termo de processo interno nem o identificador desta entrega em README, scripts e src
-    (ver scripts/eval_readme_portfolio.py e scripts/sem_cards_internos.py, que já cobrem isso
-    pra todo o projeto).
 
 Uso: python3 scripts/eval_importar_lote.py
 """
@@ -40,9 +37,6 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
-
-exigir_playwright_ou_pular(PROJECT, __file__)
 
 SCRIPT_E2E = PROJECT / "scripts" / "e2e-importar-lote.mjs"
 FIXTURES_DIR = PROJECT / "fixtures" / "lote"

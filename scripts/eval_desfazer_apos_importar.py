@@ -2,7 +2,7 @@
 """Eval: desfazer não apaga o que foi importado depois da ação.
 
 Critérios (definidos antes de medir):
-1. Nenhum desfazer em `app.ts` devolve a lista inteira de transações de antes
+1. Nenhum desfazer da tela devolve a lista inteira de transações de antes
    da ação; "Apagar tudo" e restaurar cópia limpam a pilha de desfazer.
 2. `app.spec.ts` cobre cada tipo de ação (correção, regra, categoria, divisão,
    etiqueta, nota) com uma importação entre agir e desfazer.
@@ -23,9 +23,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
 
-from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
-
-exigir_playwright_ou_pular(PROJECT, __file__)
+from codigo_da_tela import codigo_da_tela  # noqa: E402
 
 SCRIPT_E2E = PROJECT / "scripts" / "e2e-desfazer-apos-importar.mjs"
 PORT = 4334
@@ -46,10 +44,9 @@ def corpo_do_metodo(texto: str, assinatura: str) -> str:
 
 
 def check_codigo() -> None:
-    texto = (PROJECT / "src/app/app.ts").read_text(encoding="utf-8")
+    texto = codigo_da_tela(PROJECT)
     checks = {
-        "nenhum desfazer devolve a lista antiga": "transacoes.set(transacoesAntes)" not in texto
-        and "salvarTransacoes(transacoesAntes)" not in texto,
+        "nenhum desfazer devolve a lista antiga": not re.search(r"(?:lista\.set|transacoes\.set|gravar|salvarTransacoes)\(transacoesAntes\)", texto),
         "apagarTudo limpa a pilha": "undoService.limpar()" in corpo_do_metodo(texto, "\n  apagarTudo("),
         "restaurarBackup limpa a pilha": "undoService.limpar()" in corpo_do_metodo(texto, "\n  restaurarBackup("),
     }
