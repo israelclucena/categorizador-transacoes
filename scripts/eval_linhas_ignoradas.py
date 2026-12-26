@@ -25,6 +25,7 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parent.parent
 
 from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
+from testes_unidade import testes_passam  # noqa: E402
 
 FIXTURES_DIR = PROJECT / "fixtures" / "extratos"
 SPEC = PROJECT / "src/app/services/csv-parser.extratos.spec.ts"
@@ -80,18 +81,8 @@ def check_fixtures() -> None:
 
 
 def rodar_testes() -> None:
-    proc = subprocess.run(
-        [
-            "npx", "ng", "test", "--watch=false",
-            "--include", "src/app/services/csv-parser*.spec.ts",
-            "--include", "src/app/linhas-ignoradas/*.spec.ts",
-        ],
-        cwd=PROJECT, capture_output=True, text=True, timeout=300,
-    )
-    saida = re.sub(r"\x1b\[[0-9;]*m", "", proc.stdout + proc.stderr)
-    m = re.search(r"Tests\s+(\d+) passed", saida)
-    ok = proc.returncode == 0 and m is not None and int(m.group(1)) >= len(CASOS)
-    record("testes do leitor e do aviso passam", ok, f"{m.group(1)} testes" if ok and m else saida[-800:])
+    ok, detalhe = testes_passam(PROJECT, "src/app/services/csv-parser*.spec.ts", "src/app/linhas-ignoradas/*.spec.ts")
+    record("testes do leitor e do aviso passam", ok, detalhe)
 
 
 def porta_livre(porta: int) -> bool:

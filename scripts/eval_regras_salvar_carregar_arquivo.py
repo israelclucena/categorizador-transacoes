@@ -33,18 +33,14 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parent.parent
 
 from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
+from testes_unidade import testes_passam  # noqa: E402
 
 exigir_playwright_ou_pular(PROJECT, __file__)
 SCRIPT = PROJECT / "scripts" / "e2e-regras-salvar-carregar.mjs"
 PORT = 4329
 MINIMO_ASSERTS = 20
-ANSI_PATTERN = re.compile(r"\x1b\[[0-9;]*m")
 
 results: list[tuple[str, bool, str]] = []
-
-
-def sem_ansi(texto: str) -> str:
-    return ANSI_PATTERN.sub("", texto)
 
 
 def record(name: str, ok: bool, detail: str = "") -> None:
@@ -89,32 +85,11 @@ def rodar_e2e() -> tuple[bool, int, int, str]:
 
 
 def run_ng_test() -> None:
-    try:
-        proc = subprocess.run(
-            [
-                "npx",
-                "ng",
-                "test",
-                "--include=src/app/services/rules-file.service.spec.ts",
-                "--watch=false",
-            ],
-            cwd=PROJECT,
-            capture_output=True,
-            text=True,
-            timeout=180,
-        )
-        saida = sem_ansi(proc.stdout + proc.stderr)
-        print("\n--- saída de `ng test` (specs de rules-file.service.ts) ---")
-        print(saida[-3000:])
-        m = re.search(r"Tests\s+(\d+) passed \((\d+)\)", saida)
-        if m:
-            passados, total = int(m.group(1)), int(m.group(2))
-            ok = proc.returncode == 0 and passados == total and total > 0
-            record("ng test (rules-file.service) passa 100%", ok, f"{passados}/{total} testes")
-        else:
-            record("ng test (rules-file.service) passa 100%", False, saida[-500:])
-    except subprocess.TimeoutExpired:
-        record("ng test (rules-file.service) passa 100%", False, "timeout")
+    ok, detalhe = testes_passam(
+        PROJECT,
+        "src/app/services/rules-file.service.spec.ts",
+    )
+    record("ng test (rules-file.service) passa 100%", ok, detalhe)
 
 
 def main() -> int:

@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer } from './serve-dist.mjs';
+import { apareceu } from './e2e-shared-server.mjs';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
 
 const require = createRequire(import.meta.url);
@@ -75,7 +76,7 @@ try {
       errosConsole.length === 0,
       errosConsole.join('; '),
     );
-    assert('estado inicial mostra mensagem de "nenhuma transação"', await page.locator('.estado-vazio').isVisible());
+    assert('estado inicial mostra mensagem de "nenhuma transação"', await apareceu(page, '.estado-vazio'));
 
     const amostraCsv = path.join(root, 'public', 'dados-exemplo.csv');
     const linhasAmostra = readFileSync(amostraCsv, 'utf8').trim().split(/\r?\n/).slice(1);

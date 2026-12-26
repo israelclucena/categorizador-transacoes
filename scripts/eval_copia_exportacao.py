@@ -193,7 +193,7 @@ def main() -> int:
         # 11. a cópia builda sozinha (npm ci + lint/testes/build).
         try:
             proc_ci = subprocess.run(
-                ["npm", "ci"], cwd=dest, capture_output=True, text=True, timeout=900
+                ["npm", "ci", "--no-audit", "--no-fund"], cwd=dest, capture_output=True, text=True, timeout=900
             )
             if proc_ci.returncode != 0:
                 check("npm ci a partir da cópia", False, (proc_ci.stdout + proc_ci.stderr)[-600:])

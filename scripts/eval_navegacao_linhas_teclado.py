@@ -31,6 +31,7 @@ import re
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent.parent
@@ -96,12 +97,14 @@ def main() -> int:
         print(f"\nScore: {sum(1 for _, ok, _ in results if ok)}/{len(results)}")
         return 1
 
-    verde1, ok1, total1 = rodar_e2e(1)
+    # As duas rodadas são independentes (cada uma abre o seu navegador). Com o servidor da bateria rodam juntas;
+    # sem ele, uma de cada vez, porque cada uma sobe o próprio servidor na mesma porta.
+    with ThreadPoolExecutor(2 if os.environ.get("EVALS_SHARED_SERVER_PORT") else 1) as rodadas:
+        (verde1, ok1, total1), (verde2, ok2, total2) = rodadas.map(rodar_e2e, (1, 2))
     record(f"rodada 1 verde ({ok1}/{total1})", verde1, "" if verde1 else f"ok={ok1} total={total1}")
     ok_porta1, detalhe_porta1 = checar_zero_serving(PORT)
     record("rodada 1: porta do e2e livre depois (zero-serving)", ok_porta1, detalhe_porta1)
 
-    verde2, ok2, total2 = rodar_e2e(2)
     record(f"rodada 2 verde ({ok2}/{total2})", verde2, "" if verde2 else f"ok={ok2} total={total2}")
     ok_porta2, detalhe_porta2 = checar_zero_serving(PORT)
     record("rodada 2: porta do e2e livre depois (zero-serving)", ok_porta2, detalhe_porta2)

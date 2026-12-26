@@ -14,6 +14,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { matarServidorProprio, portaCompartilhada, subindoServidorProprio } from './e2e-shared-server.mjs';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
 
 const require = createRequire(import.meta.url);
@@ -52,7 +53,7 @@ function resolveFfmpegPath() {
 
 // Porta própria (diferente de capture-screenshots.mjs) pra poder rodar os
 // dois scripts em sequência sem esperar a porta liberar.
-const port = 4323;
+const port = portaCompartilhada() ?? 4323;
 const url = `http://localhost:${port}`;
 
 function waitForServer(target, tentativas = 60) {
@@ -72,11 +73,14 @@ function waitForServer(target, tentativas = 60) {
   });
 }
 
-const servidor = spawn(
-  'npx',
-  ['ng', 'serve', '--port', String(port), '--no-live-reload', '--no-hmr'],
-  { cwd: root, detached: true, stdio: 'ignore' },
-);
+// Dentro da bateria de evals o servidor é o compartilhado; sozinho, este script sobe e derruba o próprio.
+const servidor = subindoServidorProprio()
+  ? spawn('npx', ['ng', 'serve', '--port', String(port), '--no-live-reload', '--no-hmr'], {
+      cwd: root,
+      detached: true,
+      stdio: 'ignore',
+    })
+  : null;
 
 // locator.scrollIntoViewIfNeeded() só rola o mínimo necessário -- quando
 // a seção é mais alta que o viewport, isso pode alinhar o elemento pelo
@@ -235,14 +239,5 @@ async function main() {
 try {
   await main();
 } finally {
-  if (servidor.pid) {
-    try {
-      process.kill(-servidor.pid, 'SIGKILL');
-    } catch {
-      servidor.kill('SIGKILL');
-    }
-  }
-  // Rede de segurança: garante zero-serving mesmo se o grupo de processos
-  // do ng serve escapar (esbuild/vite podem destacar-se do pgid do npx).
-  spawn('bash', ['-c', `fuser -k ${port}/tcp 2>/dev/null || true`], { stdio: 'ignore' });
+  matarServidorProprio(servidor, port, spawn);
 }

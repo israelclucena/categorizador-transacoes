@@ -90,6 +90,7 @@ async function main() {
 
     // --- Só teclado até o seletor de lote: Tab a partir do topo da página chega no input de lote
     // sem precisar de mouse.
+    await page.waitForSelector('[data-testid="input-lote"]', { state: 'attached' });
     let alvoFocado = null;
     for (let tentativas = 0; tentativas < 40; tentativas++) {
       await page.keyboard.press('Tab');

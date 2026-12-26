@@ -33,6 +33,7 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parent.parent
 
 from ng_m3_root import exigir_playwright_ou_pular  # noqa: E402
+from testes_unidade import testes_passam  # noqa: E402
 
 exigir_playwright_ou_pular(PROJECT, __file__)
 SCRIPT = PROJECT / "scripts" / "e2e-oferta-regra.mjs"
@@ -40,11 +41,6 @@ PORT = 4328
 MINIMO_ASSERTS = 14
 
 results: list[tuple[str, bool, str]] = []
-ANSI_PATTERN = re.compile(r"\x1b\[[0-9;]*m")
-
-
-def sem_ansi(texto: str) -> str:
-    return ANSI_PATTERN.sub("", texto)
 
 
 def record(name: str, ok: bool, detail: str = "") -> None:
@@ -89,34 +85,13 @@ def rodar_e2e() -> tuple[bool, int, int, str]:
 
 
 def run_ng_test() -> None:
-    try:
-        proc = subprocess.run(
-            [
-                "npx",
-                "ng",
-                "test",
-                "--include=src/app/app.spec.ts",
-                "--include=src/app/services/sugestao-regra.service.spec.ts",
-                "--include=src/app/services/rules.service.spec.ts",
-                "--watch=false",
-            ],
-            cwd=PROJECT,
-            capture_output=True,
-            text=True,
-            timeout=180,
-        )
-        saida = sem_ansi(proc.stdout + proc.stderr)
-        print("\n--- saída de `ng test` (specs do trecho sugerido, da regra e do componente) ---")
-        print(saida[-3000:])
-        m = re.search(r"Tests\s+(\d+) passed \((\d+)\)", saida)
-        if m:
-            passados, total = int(m.group(1)), int(m.group(2))
-            ok = proc.returncode == 0 and passados == total and total > 0
-            record("ng test (sugestao-regra + rules.service + app) passa 100%", ok, f"{passados}/{total} testes")
-        else:
-            record("ng test (sugestao-regra + rules.service + app) passa 100%", False, saida[-500:])
-    except subprocess.TimeoutExpired:
-        record("ng test (sugestao-regra + rules.service + app) passa 100%", False, "timeout")
+    ok, detalhe = testes_passam(
+        PROJECT,
+        "src/app/app.spec.ts",
+        "src/app/services/sugestao-regra.service.spec.ts",
+        "src/app/services/rules.service.spec.ts",
+    )
+    record("ng test (sugestao-regra + rules.service + app) passa 100%", ok, detalhe)
 
 
 def main() -> int:

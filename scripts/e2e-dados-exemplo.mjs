@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, lerReais } from './e2e-shared-server.mjs';
+import { apareceu, lerReais, matarServidorProprio, portaCompartilhada, subindoServidorProprio } from './e2e-shared-server.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -153,7 +153,7 @@ async function main() {
     });
     await page.goto(url);
 
-    assert('estado vazio visível antes do clique', await page.locator('[data-testid="estado-vazio"]').isVisible());
+    assert('estado vazio visível antes do clique', await apareceu(page, '[data-testid="estado-vazio"]'));
     const botaoExemplo = page.locator('[data-testid="botao-carregar-exemplo"]');
     assert('botão "Carregar dados de exemplo" visível no estado vazio', await botaoExemplo.isVisible());
 

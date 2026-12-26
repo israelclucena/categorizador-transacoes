@@ -85,6 +85,12 @@ export async function subirServidorCompartilhado(root) {
   };
 }
 
+// O elemento ficou visível? Espera até 10 s: o app baixa os textos do idioma antes de desenhar a tela, então
+// olhar no instante em que a página "carregou" reprova à toa quando a máquina está ocupada.
+export async function apareceu(page, seletor) {
+  return page.locator(seletor).waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false);
+}
+
 // "R$ 2.054,60" (como a tela mostra) -> 2054.6. Texto sem esse formato vira NaN, e a asserção que
 // compara o número falha.
 export function lerReais(texto) {

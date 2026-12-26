@@ -18,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { portaCompartilhada, subindoServidorProprio, matarServidorProprio } from './e2e-shared-server.mjs';
+import { apareceu, matarServidorProprio, portaCompartilhada, subindoServidorProprio } from './e2e-shared-server.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -165,7 +165,7 @@ async function main() {
 
     // --- 1) Primeira visita: abre sozinho ---
     await page.waitForSelector('[data-testid="painel-ajuda"]');
-    assert('primeira visita: painel de ajuda abre sozinho', await page.locator('[data-testid="painel-ajuda"]').isVisible());
+    assert('primeira visita: painel de ajuda abre sozinho', await apareceu(page, '[data-testid="painel-ajuda"]'));
 
     const textoPainel = await page.locator('[data-testid="painel-ajuda"]').innerText();
     for (const passo of ['1. Importe', '2. Confira', '3. Corrija', '4. Exporte']) {

@@ -125,7 +125,12 @@ async function tabsParaSairDaTabela(page) {
   return tabs;
 }
 
+/** Computador e celular ao mesmo tempo, cada um na sua página: as varreduras de acessibilidade são a parte lenta. */
 async function conferirCemLinhas(browser) {
+  await Promise.all([conferirCemLinhasNoComputador(browser), conferirCemLinhasNoCelular(browser)]);
+}
+
+async function conferirCemLinhasNoComputador(browser) {
   const page = await abrirCemLinhas(browser, { width: 1280, height: 900 });
   await page.focus('[data-testid="link-pular-tabela"]');
   await page.keyboard.press('Enter');
@@ -146,7 +151,9 @@ async function conferirCemLinhas(browser) {
   await conferirMouse(page);
   await conferirArvoreDeAcessibilidade(page, '1280px');
   await page.close();
+}
 
+async function conferirCemLinhasNoCelular(browser) {
   const celular = await abrirCemLinhas(browser, { width: 360, height: 760 });
   await conferirArvoreDeAcessibilidade(celular, '360px');
   await celular.close();

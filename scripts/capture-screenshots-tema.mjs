@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { matarServidorProprio, portaCompartilhada, subindoServidorProprio } from './e2e-shared-server.mjs';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
 
 const require = createRequire(import.meta.url);
@@ -41,7 +42,7 @@ function resolveChromePath() {
   return path.join(pwCache, dir, 'chrome-linux64', 'chrome');
 }
 
-const port = 4322;
+const port = portaCompartilhada() ?? 4322;
 const url = `http://localhost:${port}`;
 
 function waitForServer(target, tentativas = 60) {
@@ -61,11 +62,14 @@ function waitForServer(target, tentativas = 60) {
   });
 }
 
-const servidor = spawn(
-  'npx',
-  ['ng', 'serve', '--port', String(port), '--no-live-reload', '--no-hmr'],
-  { cwd: root, detached: true, stdio: 'ignore' },
-);
+// Dentro da bateria de evals o servidor é o compartilhado; sozinho, este script sobe e derruba o próprio.
+const servidor = subindoServidorProprio()
+  ? spawn('npx', ['ng', 'serve', '--port', String(port), '--no-live-reload', '--no-hmr'], {
+      cwd: root,
+      detached: true,
+      stdio: 'ignore',
+    })
+  : null;
 
 async function main() {
   await waitForServer(url);
@@ -138,12 +142,5 @@ async function main() {
 try {
   await main();
 } finally {
-  if (servidor.pid) {
-    try {
-      process.kill(-servidor.pid, 'SIGKILL');
-    } catch {
-      servidor.kill('SIGKILL');
-    }
-  }
-  spawn('bash', ['-c', `fuser -k ${port}/tcp 2>/dev/null || true`], { stdio: 'ignore' });
+  matarServidorProprio(servidor, port, spawn);
 }

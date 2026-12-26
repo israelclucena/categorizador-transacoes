@@ -449,7 +449,8 @@ Coverage:
   seed) in one and two tabs: undoing everything returns to the start.
 - `trocas-entre-navegadores.spec.ts` — hundreds of random sequences of
   statements, exported CSV and backup copies between two browsers: the balance is
-  always that of the transactions each one received.
+  always that of the transactions each one received. The cases with no exchange
+  between them live in `extratos-em-dois-navegadores.spec.ts`.
 - `importar-de-novo.spec.ts` — what is a duplicate, what is only similar and what
   has to keep coming in, including data from the first version.
 - `contas-que-batem.spec.ts` — balance, summary, limits, budget, exports and

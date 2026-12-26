@@ -81,6 +81,16 @@ def main() -> int:
         ok = proc.returncode == 0 and "EQUIVALENTE" in proc.stdout
         check("pixels idênticos -> EQUIVALENTE (exit 0)", ok, proc.stdout + proc.stderr)
 
+        # 1b. mesmos pixels em arquivos com bytes diferentes (um comentário a
+        # mais): continua equivalente, agora comparando pixel a pixel.
+        texto = b"tEXtComment\x00outro arquivo"
+        extra = struct.pack(">I", len(texto) - 4) + texto + struct.pack(">I", zlib.crc32(texto))
+        comentado = tmp_path / "azul-comentado.png"
+        comentado.write_bytes(azul.read_bytes()[:33] + extra + azul.read_bytes()[33:])
+        proc = _rodar(azul, comentado)
+        ok = proc.returncode == 0 and "0/9600 pixels mudaram" in proc.stdout
+        check("mesmos pixels com bytes diferentes -> EQUIVALENTE por pixel", ok, proc.stdout + proc.stderr)
+
         # 2. jitter mínimo -- menos de 1% dos pixels com uma faixa vertical
         # fina alterada (simula anti-aliasing de borda de texto).
         jitter = tmp_path / "azul-jitter.png"

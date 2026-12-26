@@ -21,7 +21,7 @@ Critérios (Protocolo Gerador-Avaliador, definidos antes de rodar):
    no próprio código) -- não cria repo, não dá push.
 5. O critério novo de caminho absoluto (`--only caminho`) roda limpo contra
    o projeto real, e vira vermelho citando o caminho quando um arquivo com
-   `/home/<usuário fictício>/...` é plantado em `scripts/` -- prova que o
+   `/home/<usuário fictício>/...` é plantado em `scripts/` de uma cópia -- prova que o
    critério pega caminho de máquina de verdade, não só o texto que o
    descreve no próprio script.
 6. O critério de screenshots (`--only screenshots`) mede CONTEÚDO, não data
@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -57,33 +58,22 @@ def check(name: str, ok: bool, detail: str = "") -> None:
     print(f"[{status}] {name}" + (f" -- {detail}" if detail else ""))
 
 
-def run_script(env_extra: dict[str, str] | None = None, args: list[str] | None = None):
-    import os
-
+def run_script(env_extra: dict[str, str] | None = None, args: list[str] | None = None, projeto: Path = PROJ):
     env = os.environ.copy()
     if env_extra:
         env.update(env_extra)
     proc = subprocess.run(
-        ["bash", str(SCRIPT), *(args or [])],
-        cwd=PROJ,
+        ["bash", str(projeto / "scripts" / SCRIPT.name), *(args or [])],
+        cwd=projeto,
         capture_output=True,
         text=True,
         env=env,
-        timeout=180,
+        timeout=600,
     )
     return proc
 
 
 def main() -> int:
-    # 1. script real, sem --only, contra o projeto de verdade: 6/6 verde.
-    proc = run_script()
-    ok = proc.returncode == 0 and "Resumo: 6/6 critérios OK" in proc.stdout
-    check(
-        "pre-publicacao.sh verde (6/6) no estado atual do projeto real",
-        ok,
-        "" if ok else (proc.stdout[-600:] + proc.stderr[-300:]),
-    )
-
     # repo git isolado em /tmp, nunca o repositório real.
     with tempfile.TemporaryDirectory(prefix="eval-pre-publicacao-") as tmp:
         tmp_path = Path(tmp)
@@ -141,42 +131,53 @@ def main() -> int:
         "" if ok else proc_caminho_limpo.stdout,
     )
 
-    # 5b. planta um arquivo com caminho absoluto em scripts/ (temporário,
-    # removido no finally) e confirma que o mesmo critério vira vermelho.
-    plantado = SCRIPT.parent / "__eval_caminho_absoluto_plantado__.mjs"
-    try:
+    # 5b e 6. sabotagens numa cópia do projeto: o projeto de verdade nunca
+    # fica com arquivo plantado, nem se este eval for interrompido no meio.
+    with tempfile.TemporaryDirectory(prefix="eval-pre-publicacao-copia-") as tmp:
+        copia = Path(tmp) / "projeto"
+        shutil.copytree(PROJ, copia, ignore=shutil.ignore_patterns("node_modules", "dist", ".angular", "__pycache__"))
+        (copia / "node_modules").symlink_to((PROJ / "node_modules").resolve(), target_is_directory=True)
+        fora_do_git = {"PRE_PUB_REPO_ROOT": str(copia), "PRE_PUB_SUBDIR": "."}
+
+        # 5b. arquivo com caminho absoluto em scripts/ -> vermelho.
+        plantado = copia / "scripts" / "__eval_caminho_absoluto_plantado__.mjs"
         plantado.write_text(
             "// eval_pre_publicacao.py: arquivo plantado de propósito\n"
             "const X = '/home/usuario-fictício-eval/segredo';\n",
             encoding="utf-8",
         )
-        proc_caminho_sujo = run_script(args=["--only", "caminho"])
+        proc_caminho_sujo = run_script(fora_do_git, ["--only", "caminho"], copia)
         ok = proc_caminho_sujo.returncode != 0 and plantado.name in proc_caminho_sujo.stdout
         check(
             "arquivo plantado com /home/ fictício deixa o critério de caminho vermelho",
             ok,
             "" if ok else (proc_caminho_sujo.stdout[-600:] + proc_caminho_sujo.stderr[-300:]),
         )
-    finally:
-        plantado.unlink(missing_ok=True)
+        plantado.unlink()
 
-    # 6. sabota um screenshot JÁ versionado (sobrescreve com bytes
-    # aleatórios, sem tocar em src/ nem commitar) e confirma que o
-    # critério de conteúdo vira vermelho -- não só quando src/ "parece"
-    # mais novo que docs/screenshots/ por data de commit.
-    alvo = PROJ / "docs" / "screenshots" / "desktop-corrigido.png"
-    original = alvo.read_bytes()
-    try:
+        # 6. sabota um screenshot JÁ versionado (bytes aleatórios, sem tocar em
+        # src/): o critério de conteúdo vira vermelho citando só ele -- não só
+        # quando src/ "parece" mais novo que docs/screenshots/ por data.
+        alvo = copia / "docs" / "screenshots" / "desktop-corrigido.png"
         alvo.write_bytes(os.urandom(500))
-        proc_sabotagem = run_script(args=["--only", "screenshots"])
-        ok = proc_sabotagem.returncode != 0 and alvo.name in proc_sabotagem.stdout
+        proc_sabotagem = run_script(fora_do_git, ["--only", "screenshots"], copia)
+        acusados = re.findall(r"[\w.-]+\.png", proc_sabotagem.stdout)
+        ok = proc_sabotagem.returncode != 0 and acusados == [alvo.name]
         check(
             "screenshot versionado sabotado (bytes aleatórios, sem mexer em src/) deixa o critério vermelho",
             ok,
             "" if ok else (proc_sabotagem.stdout[-600:] + proc_sabotagem.stderr[-300:]),
         )
-    finally:
-        alvo.write_bytes(original)
+
+    # 1. script real, sem --only, contra o projeto de verdade: 6/6 verde. Por
+    # último porque inclui a suíte de testes, que na bateria pode ainda estar rodando.
+    proc = run_script()
+    ok = proc.returncode == 0 and "Resumo: 6/6 critérios OK" in proc.stdout
+    check(
+        "pre-publicacao.sh verde (6/6) no estado atual do projeto real",
+        ok,
+        "" if ok else (proc.stdout[-600:] + proc.stderr[-300:]),
+    )
 
     total = len(results)
     passed = sum(1 for _, ok, _ in results if ok)

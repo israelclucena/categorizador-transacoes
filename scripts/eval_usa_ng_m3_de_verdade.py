@@ -200,7 +200,9 @@ import { readdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const root = process.argv[2];
 const NG_M3 = process.argv[3];
-const port = 4357;
+// Dentro da bateria usa o servidor compartilhado; sozinho, sobe e derruba o próprio.
+const compartilhada = Number(process.env.EVALS_SHARED_SERVER_PORT ?? 0);
+const port = compartilhada || 4357;
 const url = `http://localhost:${port}`;
 
 function waitForServer(target, tentativas = 60) {
@@ -218,7 +220,9 @@ function waitForServer(target, tentativas = 60) {
   });
 }
 
-const servidor = spawn('npx', ['ng', 'serve', '--port', String(port), '--no-live-reload', '--no-hmr'], { cwd: root, detached: true, stdio: 'ignore' });
+const servidor = compartilhada
+  ? null
+  : spawn('npx', ['ng', 'serve', '--port', String(port), '--no-live-reload', '--no-hmr'], { cwd: root, detached: true, stdio: 'ignore' });
 
 try {
   await waitForServer(url);
@@ -251,10 +255,10 @@ try {
   console.log(JSON.stringify({ violacoes: violacoes.length, ids: violacoes.map(v => v.id) }));
   await browser.close();
 } finally {
-  if (servidor.pid) {
+  if (servidor) {
     try { process.kill(-servidor.pid, 'SIGKILL'); } catch { servidor.kill('SIGKILL'); }
+    spawn('bash', ['-c', `fuser -k ${port}/tcp 2>/dev/null || true`], { stdio: 'ignore' });
   }
-  spawn('bash', ['-c', `fuser -k ${port}/tcp 2>/dev/null || true`], { stdio: 'ignore' });
 }
 """
     tmp = Path("/tmp/eval_usa_ng_m3_axe_check.mjs")

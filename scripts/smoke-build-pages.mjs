@@ -24,6 +24,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { apareceu } from './e2e-shared-server.mjs';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
 
 const require = createRequire(import.meta.url);
@@ -149,7 +150,7 @@ try {
       page.url() === `${baseUrl}app/index.html`,
       page.url(),
     );
-    assert('demo carrega de fato (estado inicial do app visível)', await page.locator('.estado-vazio').isVisible());
+    assert('demo carrega de fato (estado inicial do app visível)', await apareceu(page, '.estado-vazio'));
 
     await page.close();
   } finally {

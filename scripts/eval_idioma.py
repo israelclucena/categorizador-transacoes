@@ -56,10 +56,6 @@ for template in sorted((PROJ / "src" / "app").rglob("*.html")):
     fixos += [f"{template.name}: {linha.strip()[:60]}" for linha in texto.splitlines() if re.search(r"[à-öø-ÿ]", linha, re.I)]
 check("nenhum template tem texto fixo em português", not fixos, "; ".join(fixos[:5]))
 
-# 3. unidade
-testes = subprocess.run(["npx", "ng", "test", "--watch=false"], cwd=PROJ, capture_output=True, text=True, timeout=600)
-check("testes de unidade passam", testes.returncode == 0, (testes.stdout + testes.stderr)[-1500:])
-
 # 4. navegador
 build = subprocess.run(["npm", "run", "build"], cwd=PROJ, capture_output=True, text=True, timeout=300)
 check("npm run build sai com exit 0", build.returncode == 0, (build.stdout + build.stderr)[-800:])
@@ -75,6 +71,10 @@ check(
 # 5. README
 for nome, frase in (("README.md", "português ou inglês"), ("README.en.md", "English or Portuguese")):
     check(f"{nome} conta que dá para escolher o idioma", frase in (PROJ / nome).read_text(encoding="utf-8"), f'falta "{frase}"')
+
+# 3. unidade (por último: na bateria a suíte pode ainda estar rodando)
+testes = subprocess.run(["npx", "ng", "test", "--watch=false"], cwd=PROJ, capture_output=True, text=True, timeout=600)
+check("testes de unidade passam", testes.returncode == 0, (testes.stdout + testes.stderr)[-1500:])
 
 print(f"\nScore: {sum(resultados)}/{len(resultados)}")
 sys.exit(0 if all(resultados) else 1)

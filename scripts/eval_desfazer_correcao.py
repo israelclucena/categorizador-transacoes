@@ -26,6 +26,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from mutacao import teste_pega_defeito
+
 ROOT = Path(__file__).resolve().parent.parent
 ANSI_PATTERN = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -136,7 +138,7 @@ def check_specs_cobertura() -> None:
 def run_ng_test() -> None:
     try:
         proc = subprocess.run(
-            ["npx", "ng", "test", "--watch=false"], cwd=ROOT, capture_output=True, text=True, timeout=180
+            ["npx", "ng", "test", "--watch=false"], cwd=ROOT, capture_output=True, text=True, timeout=600
         )
         saida = sem_ansi(proc.stdout + proc.stderr)
         print("\n--- saída de `ng test` ---")
@@ -153,34 +155,17 @@ def run_ng_test() -> None:
 
 
 def check_mutacao_restaurar_regras() -> None:
-    """Remove ao vivo a chamada a reverterRegras() do restaurar() da correção,
-    roda só o spec de mutação, confirma que fica vermelho, e devolve o arquivo
-    ao estado original (sucesso ou falha)."""
-    path = ROOT / "src/app/app.ts"
-    original = path.read_text(encoding="utf-8")
-    alvo = "        this.reverterTransacoes(reverter);\n        reverterRegras();\n      },"
-    if alvo not in original:
-        record("mutação (remover reverterRegras) deixa o spec vermelho", False, "trecho alvo não encontrado — código mudou de forma?")
-        return
-    mutado = original.replace(
-        alvo,
+    """Tira a chamada a reverterRegras() do restaurar() da correção (numa cópia
+    do projeto) e confirma que o spec de mutação reprova."""
+    ok, detalhe = teste_pega_defeito(
+        ROOT,
+        "src/app/app.ts",
+        "        this.reverterTransacoes(reverter);\n        reverterRegras();\n      },",
         "        this.reverterTransacoes(reverter);\n        // MUTATION-EVAL\n      },",
-        1,
+        "src/app/app.spec.ts",
+        "mutação",
     )
-    try:
-        path.write_text(mutado, encoding="utf-8")
-        proc = subprocess.run(
-            ["npx", "vitest", "run", "-t", "mutação", "src/app/app.spec.ts"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-        saida = sem_ansi(proc.stdout + proc.stderr)
-        ok = proc.returncode != 0 and ("1 failed" in saida or "FAIL" in saida)
-        record("mutação (remover reverterRegras) deixa o spec de mutação vermelho", ok, saida[-800:] if not ok else "confirmado: falhou como esperado")
-    finally:
-        path.write_text(original, encoding="utf-8")
+    record("mutação (remover reverterRegras) deixa o spec de mutação vermelho", ok, detalhe)
 
 
 def main() -> int:
@@ -188,8 +173,8 @@ def main() -> int:
     check_empilhamento_antes_de_mutar()
     check_ui_desfazer()
     check_specs_cobertura()
-    run_ng_test()
     check_mutacao_restaurar_regras()
+    run_ng_test()  # por último: na bateria a suíte pode ainda estar rodando
 
     total = len(results)
     ok_count = sum(1 for _, ok, _ in results if ok)

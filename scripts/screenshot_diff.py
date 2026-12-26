@@ -65,11 +65,8 @@ def _paeth(a: int, b: int, c: int) -> int:
     return c
 
 
-def decodificar_png(caminho: Path):
-    """Retorna (largura, altura, canais, bytes_rgba_por_linha)."""
-    dados = caminho.read_bytes()
-    chunks = _ler_chunks(dados)
-
+def ler_cabecalho(caminho: Path, chunks) -> tuple[int, int, int]:
+    """Retorna (largura, altura, canais), ou acusa um PNG que este script não sabe ler."""
     ihdr = next((c for t, c in chunks if t == "IHDR"), None)
     if ihdr is None:
         raise PngInvalido(f"{caminho}: sem IHDR")
@@ -84,6 +81,15 @@ def decodificar_png(caminho: Path):
         raise PngInvalido(f"{caminho}: tipo de cor {tipo_cor} não suportado (sem paleta)")
 
     canais = CHANNELS_POR_TIPO_COR[tipo_cor]
+    return largura, altura, canais
+
+
+def decodificar_png(caminho: Path):
+    """Retorna (largura, altura, canais, bytes_rgba_por_linha)."""
+    dados = caminho.read_bytes()
+    chunks = _ler_chunks(dados)
+
+    largura, altura, canais = ler_cabecalho(caminho, chunks)
 
     idat = b"".join(corpo for tipo, corpo in chunks if tipo == "IDAT")
     bruto = zlib.decompress(idat)
@@ -125,16 +131,24 @@ def decodificar_png(caminho: Path):
 
 
 def comparar(caminho_a: Path, caminho_b: Path, limiar_pixel: int, limite_fracao: float):
-    la, ha, ca, linhas_a = decodificar_png(caminho_a)
-    lb, hb, cb, linhas_b = decodificar_png(caminho_b)
-
+    # Tamanho e arquivo idêntico se resolvem sem decodificar os pixels, que é a parte lenta.
+    dados_a, dados_b = caminho_a.read_bytes(), caminho_b.read_bytes()
+    la, ha, _ = ler_cabecalho(caminho_a, _ler_chunks(dados_a))
+    lb, hb, _ = ler_cabecalho(caminho_b, _ler_chunks(dados_b))
     if (la, ha) != (lb, hb):
         return False, f"dimensões diferentes: {la}x{ha} vs {lb}x{hb}"
+    if dados_a == dados_b:
+        return True, "arquivos idênticos"
+
+    la, ha, ca, linhas_a = decodificar_png(caminho_a)
+    lb, hb, cb, linhas_b = decodificar_png(caminho_b)
 
     canais = min(ca, cb)
     total_pixels = la * ha
     mudados = 0
     for linha_a, linha_b in zip(linhas_a, linhas_b):
+        if ca == cb and linha_a == linha_b:
+            continue
         for x in range(la):
             base = x * ca
             baseb = x * cb

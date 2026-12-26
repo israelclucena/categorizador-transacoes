@@ -32,6 +32,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from mutacao import teste_pega_defeito
+
 ROOT = Path(__file__).resolve().parent.parent
 ANSI_PATTERN = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -160,7 +162,7 @@ def check_specs_novos() -> None:
 def run_ng_test() -> None:
     try:
         proc = subprocess.run(
-            ["npx", "ng", "test", "--watch=false"], cwd=ROOT, capture_output=True, text=True, timeout=180
+            ["npx", "ng", "test", "--watch=false"], cwd=ROOT, capture_output=True, text=True, timeout=600
         )
         saida = sem_ansi(proc.stdout + proc.stderr)
         print("\n--- saída de `ng test` ---")
@@ -187,34 +189,17 @@ def run_ng_build() -> None:
 
 
 def check_mutacao_cascata_regras() -> None:
-    """Remove ao vivo a chamada a renomearCategoriaEmRegras dentro de
-    renomearCategoria, roda só o spec de cascata, confirma que fica vermelho,
-    e devolve o arquivo ao estado original (sucesso ou falha)."""
-    path = ROOT / "src/app/app.ts"
-    original = path.read_text(encoding="utf-8")
-    alvo = "this.rulesService.renomearCategoriaEmRegras(nomeAnterior, nomeNovo);"
-    if alvo not in original:
-        record("mutação (remover cascata pras regras) deixa o spec vermelho", False, "trecho alvo não encontrado — código mudou de forma?")
-        return
-    mutado = original.replace(alvo, "// MUTATION-EVAL", 1)
-    try:
-        path.write_text(mutado, encoding="utf-8")
-        proc = subprocess.run(
-            ["npx", "vitest", "run", "-t", "propaga o nome novo", "src/app/app.spec.ts"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-        saida = sem_ansi(proc.stdout + proc.stderr)
-        ok = proc.returncode != 0 and ("1 failed" in saida or "FAIL" in saida)
-        record(
-            "mutação (remover cascata pras regras) deixa o spec vermelho",
-            ok,
-            saida[-800:] if not ok else "confirmado: falhou como esperado",
-        )
-    finally:
-        path.write_text(original, encoding="utf-8")
+    """Tira a chamada a renomearCategoriaEmRegras (numa cópia do projeto) e
+    confirma que o spec de cascata reprova."""
+    ok, detalhe = teste_pega_defeito(
+        ROOT,
+        "src/app/app.ts",
+        "this.rulesService.renomearCategoriaEmRegras(nomeAnterior, nomeNovo);",
+        "// MUTATION-EVAL",
+        "src/app/app.spec.ts",
+        "propaga o nome novo",
+    )
+    record("mutação (remover cascata pras regras) deixa o spec vermelho", ok, detalhe)
 
 
 def main() -> int:
@@ -223,9 +208,9 @@ def main() -> int:
     check_cascata_renomear()
     check_ui_testids()
     check_specs_novos()
-    run_ng_test()
     run_ng_build()
     check_mutacao_cascata_regras()
+    run_ng_test()  # por último: na bateria a suíte pode ainda estar rodando
 
     total = len(results)
     ok_count = sum(1 for _, ok, _ in results if ok)

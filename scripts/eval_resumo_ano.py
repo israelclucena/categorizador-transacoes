@@ -55,8 +55,6 @@ casos = (PASTA / "resumo-ano.spec.ts").read_text(encoding="utf-8")
 faltam = [c for c in ("virada", "média divide só", "transação dividida", "estorno abate", "um mês só", "sequências sorteadas") if c not in casos]
 check("os casos do ano estão nos testes", not faltam, ", ".join(faltam))
 
-testes = subprocess.run(["npx", "ng", "test", "--watch=false"], cwd=PROJ, capture_output=True, text=True, timeout=600)
-check("testes de unidade passam", testes.returncode == 0, (testes.stdout + testes.stderr)[-1500:])
 build = subprocess.run(["npm", "run", "build"], cwd=PROJ, capture_output=True, text=True, timeout=300)
 check("npm run build sai com exit 0", build.returncode == 0, (build.stdout + build.stderr)[-800:])
 e2e = subprocess.run(["node", "scripts/e2e-resumo-ano.mjs"], cwd=PROJ, capture_output=True, text=True, timeout=400)
@@ -67,6 +65,10 @@ check(
     e2e.returncode == 0 and bool(placar) and placar.group(1) == placar.group(2) and int(placar.group(2)) >= MINIMO_E2E,
     falhas or e2e.stderr[-800:],
 )
+
+# Por último: na bateria a suíte pode ainda estar rodando.
+testes = subprocess.run(["npx", "ng", "test", "--watch=false"], cwd=PROJ, capture_output=True, text=True, timeout=600)
+check("testes de unidade passam", testes.returncode == 0, (testes.stdout + testes.stderr)[-1500:])
 
 print(f"\nScore: {sum(resultados)}/{len(resultados)}")
 sys.exit(0 if all(resultados) else 1)

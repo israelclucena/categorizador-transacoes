@@ -444,7 +444,8 @@ Cobertura:
   fixa) de ações em uma e duas abas: desfazer tudo volta ao começo.
 - `trocas-entre-navegadores.spec.ts` — centenas de sequências sorteadas de
   extratos, CSV exportado e cópias entre dois navegadores: o saldo é sempre o
-  das transações que chegaram a cada um.
+  das transações que chegaram a cada um. Os casos sem troca entre os dois ficam
+  em `extratos-em-dois-navegadores.spec.ts`.
 - `importar-de-novo.spec.ts` — o que é repetido, o que é só parecido e o que
   precisa continuar entrando, inclusive com dados da primeira versão.
 - `idioma/textos.spec.ts`, `tela-em-ingles.spec.ts` e `troca-de-idioma.spec.ts`

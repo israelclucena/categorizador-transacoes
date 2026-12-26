@@ -137,6 +137,21 @@ check_segredos() {
     return
   fi
 
+  # Triagem: lê o histórico inteiro de uma vez e separa os commits em que
+  # algum dos padrões aparece (sem distinguir maiúscula, então sobra commit,
+  # nunca falta). Só esses passam pelo exame detalhado abaixo -- abrir commit
+  # por commit, quatro vezes cada, levava mais de meio minuto. --cc mostra
+  # os merges do mesmo jeito que o `git show` do exame.
+  local triagem lidos
+  triagem="$(git -C "$REPO_ROOT" log --all --cc -p -U0 --format='@@commit %H' -- "$SUBDIR" \
+    | grep -aiE "^@@commit [0-9a-f]{40}\$|$EMAIL_RE|$NIF_CPF_RE|$IBAN_RE|$TOKEN_RE")"
+  lidos="$(grep -c '^@@commit [0-9a-f]*$' <<< "$triagem")"
+  if [ "$lidos" -ne "$(wc -l <<< "$shas")" ]; then
+    check "sem segredo/dado pessoal no histórico (e-mail/NIF-CPF/IBAN/token)" 1 "a triagem leu só $lidos commits do histórico"
+    return
+  fi
+  shas="$(awk '/^@@commit [0-9a-f]+$/ { sha = $2; next } !(sha in visto) { visto[sha] = 1; print sha }' <<< "$triagem")"
+
   local sha out
   while IFS= read -r sha; do
     [ -z "$sha" ] && continue
@@ -337,9 +352,9 @@ echo "Checklist de publicação -- $SUBDIR"
 check_licenca
 check_segredos
 check_readme
-check_build
 check_screenshots
 check_caminho_absoluto
+check_build # por último: na bateria de evals a suíte de testes pode ainda estar rodando
 
 echo ""
 echo "Resumo: $PASS/$TOTAL critérios OK"

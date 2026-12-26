@@ -92,7 +92,9 @@ screenshots_dir = PROJ / "docs" / "screenshots"
 for nome_captura, pasta in (("screenshot-demo.png", screenshots_dir), ("screenshot-demo.en.png", screenshots_dir / "en")):
     captura = APRESENTACAO / nome_captura
     equivalentes = []
-    for png in sorted(pasta.glob("*.png")) if captura.is_file() else []:
+    # Quem tem os mesmos bytes vai primeiro, e a busca para no primeiro equivalente: comparar pixels é lento.
+    iguais_primeiro = lambda png: (png.read_bytes() != captura.read_bytes(), png.name)  # noqa: E731
+    for png in sorted(pasta.glob("*.png"), key=iguais_primeiro) if captura.is_file() else []:
         diff = subprocess.run(
             [sys.executable, str(SCREENSHOT_DIFF), str(captura), str(png)],
             capture_output=True,
@@ -101,6 +103,7 @@ for nome_captura, pasta in (("screenshot-demo.png", screenshots_dir), ("screensh
         )
         if diff.returncode == 0 and "EQUIVALENTE" in diff.stdout:
             equivalentes.append(png.name)
+            break
     rotulo = pasta.relative_to(PROJ)
     check(
         f"{nome_captura} é captura real (equivalente por conteúdo a um screenshot existente em {rotulo}/)",

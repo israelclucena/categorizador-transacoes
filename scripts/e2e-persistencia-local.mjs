@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePlaywrightModule } from './ng-m3-root.mjs';
-import { portaCompartilhada, subindoServidorProprio, matarServidorProprio, abrirRecolhido } from './e2e-shared-server.mjs';
+import { abrirRecolhido, apareceu, matarServidorProprio, portaCompartilhada, subindoServidorProprio } from './e2e-shared-server.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -98,7 +98,7 @@ async function main() {
     });
     await page.goto(url);
 
-    assert('aviso discreto de privacidade visível antes de importar nada', await page.locator('[data-testid="aviso-privacidade-local"]').isVisible());
+    assert('aviso discreto de privacidade visível antes de importar nada', await apareceu(page, '[data-testid="aviso-privacidade-local"]'));
 
     await page.locator('[data-testid="botao-carregar-exemplo"]').click();
     await page.waitForSelector('[data-testid="painel-resumo"]');

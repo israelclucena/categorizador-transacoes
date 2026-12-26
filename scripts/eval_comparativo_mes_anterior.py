@@ -40,6 +40,7 @@ Uso: python3 scripts/eval_comparativo_mes_anterior.py
 """
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -186,6 +187,10 @@ def check_vizinhos_nao_quebraram() -> None:
     script = ROOT / "scripts" / "eval_resumo_mensal_impressao.py"
     if not script.exists():
         record("eval vizinho eval_resumo_mensal_impressao.py existe", False, str(script))
+        return
+    if os.environ.get("EVALS_RUNNING_GUARD") == "1":
+        # A bateria roda todo scripts/eval_*.py, este incluído, e reprova se ele cair: rodar aqui seria a 2ª vez.
+        record("eval vizinho eval_resumo_mensal_impressao.py é conferido pela própria bateria", True)
         return
     try:
         proc = subprocess.run(
